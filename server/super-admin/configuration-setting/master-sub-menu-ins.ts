@@ -139,7 +139,7 @@ export async function setMasterSubMenuINSOrder(
         // Reverting to consistent pattern used in this file.
         // If INST_SUB_FACADE works for other calls, it should work here.
         // User's "/api/..." request likely referred to the full route, but our wrapper handles base URL.
-        const response = await api.post<any>(API_KEY, `${INST_SUB_FACADE}/set_order`, payload);
+        const response = await api.put<any>(API_KEY, `/${INST_SUB_FACADE}/set_order`, payload);
         console.log('Set Order Response:', JSON.stringify(response, null, 2));
 
         if (response.success) {

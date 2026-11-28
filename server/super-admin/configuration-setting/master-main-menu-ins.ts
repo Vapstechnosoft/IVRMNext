@@ -1,7 +1,12 @@
 'use server';
 
 import { api } from '@/lib/apiService';
-import type { InstitutionDTO, MasterMainMenuINSDTO, ModuleDTO } from '@/types/super-admin/configuration-setting/master-main-menu-ins';
+import type {
+    InstitutionDTO,
+    MasterMainMenuINSDTO,
+    ModuleDTO,
+    SetOrderInstitutionMenuRequest
+} from '@/types/super-admin/configuration-setting/master-main-menu-ins';
 
 const API_KEY = 'sadmin';
 
@@ -37,15 +42,15 @@ export async function getModuleDropdown() {
 export async function getMainMenuListINS() {
     try {
         interface GridResponse {
-            records: MasterMainMenuINSDTO[];
+            records?: MasterMainMenuINSDTO[];
         }
 
-        console.log('Fetching Grid Data for MasterMainMenuINS...');
-        // Requesting a large page size to get all records for client-side pagination
-        const response = await api.get<GridResponse>(API_KEY, '/InstituteMainMenuFacade/get_onload_institution_menu_list?page_size=100000000');
-        console.log('MasterMainMenuINS API Response:', JSON.stringify(response, null, 2));
+        const response = await api.get<GridResponse>(
+            API_KEY,
+            '/InstituteMainMenuFacade/get_onload_institution_menu_list?page_size=100000000'
+        );
 
-        if (response.success && response.data?.records) {
+        if (response.success && Array.isArray(response.data?.records)) {
             return {
                 success: true,
                 data: {
@@ -93,12 +98,31 @@ export async function saveMainMenuINS(
     }
 }
 
+export async function saveInstitutionMenuOrder(payload: SetOrderInstitutionMenuRequest) {
+    try {
+        const response = await api.post<unknown>(
+            API_KEY,
+            '/InstituteMainMenuFacade/set_order_institution_main_menu_list',
+            payload
+        );
+
+        if (response.success) {
+            return { success: true, message: response.message || 'Menu order updated successfully.' };
+        }
+
+        return { success: false, message: response.message || 'Failed to update menu order.' };
+    } catch (error: any) {
+        console.error('saveInstitutionMenuOrder error:', error);
+        return { success: false, message: error.message || 'Failed to update menu order.' };
+    }
+}
+
 export async function getModuleMenuList(institutionId: number, moduleId: number) {
     try {
-        let payload = {
+        const payload = {
             MI_Id: institutionId,
             IVRMM_Id: moduleId
-        }
+        };
         interface ModuleMenuResponse {
             records: import('@/types/super-admin/configuration-setting/master-main-menu-ins').MainMenuModuleDTO[];
         }

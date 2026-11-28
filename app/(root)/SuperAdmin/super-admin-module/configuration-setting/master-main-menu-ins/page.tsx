@@ -15,9 +15,14 @@ import {
     deleteMainMenuINS,
     getMainMenuListINS,
     getModuleMenuList,
+    saveInstitutionMenuOrder,
     saveMainMenuINS
 } from '@/server/super-admin/configuration-setting/master-main-menu-ins';
-import type { MainMenuModuleDTO, MasterMainMenuINSDTO } from '@/types/super-admin/configuration-setting/master-main-menu-ins';
+import type {
+    MainMenuModuleDTO,
+    MasterMainMenuINSDTO,
+    SetOrderInstitutionMenuRequest
+} from '@/types/super-admin/configuration-setting/master-main-menu-ins';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Loader2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
@@ -27,6 +32,7 @@ import { z } from 'zod';
 import MainMenuGrid from './_components/main-menu-grid';
 import ModuleMenuGrid from './_components/module-menu-grid';
 import SelectionForm from './_components/selection-form';
+import SetOrderModal, { type SetOrderMenuItem } from './_components/set-order-modal';
 const formSchema = z.object({
     institution: z.string().min(1, 'Institution is required'),
     module: z.string().min(1, 'Module is required'),
@@ -47,6 +53,10 @@ export default function MasterMainMenuINSPage() {
     const [gridData, setGridData] = useState<MasterMainMenuINSDTO[]>([]);
     const [moduleMenuData, setModuleMenuData] = useState<MainMenuModuleDTO[]>([]);
     const [activeRequests, setActiveRequests] = useState(0);
+    const [isSavingOrder, setIsSavingOrder] = useState(false);
+    const [selectedInstitutionName, setSelectedInstitutionName] = useState('');
+    const [selectedModuleName, setSelectedModuleName] = useState('');
+    const [isOrderModalOpen, setIsOrderModalOpen] = useState(false);
 
     const withLoading = useCallback(async <T,>(request: () => Promise<T>): Promise<T> => {
         setActiveRequests((count) => count + 1);
@@ -65,7 +75,19 @@ export default function MasterMainMenuINSPage() {
     const moduleId = useWatch({
         control: methods.control,
         name: 'module'
-    })
+    });
+
+    const filteredGridData = institutionId
+        ? gridData.filter((item) => {
+              const rowInstitutionId = item.mI_Id ?? item.MI_Id ?? item.mi_id;
+              const matchesInstitution =
+                  rowInstitutionId != null ? String(rowInstitutionId) === institutionId : item.mI_Name === selectedInstitutionName;
+              const matchesModule = !moduleId || item.modulename.trim().toLowerCase() === selectedModuleName.trim().toLowerCase();
+              return matchesInstitution && matchesModule;
+          })
+        : moduleId
+          ? gridData.filter((item) => item.modulename.trim().toLowerCase() === selectedModuleName.trim().toLowerCase())
+          : gridData;
 
     useEffect(() => {
         const fetchGridData = async () => {
@@ -95,59 +117,45 @@ export default function MasterMainMenuINSPage() {
                 console.error('Error in fetchGridData:', error);
                 toast.error('Failed to load main menu list');
             }
-
-           
         };
         fetchGridData();
     }, [withLoading]);
 
     useEffect(() => {
-    const fetchModuleMenuList = async () => {
-        if (!institutionId || !moduleId) {
-            setModuleMenuData([]);
-            return;
-        }
-
-        try {
-            const response = await withLoading(() =>
-                getModuleMenuList(Number(institutionId), Number(moduleId))
-            );
-
-            if (response.success && response.data?.moduleList) {
-                const uniqueData = Array.from(
-                    new Map(
-                        response.data.moduleList
-                            .filter(
-                                (item) =>
-                                    item &&
-                                    item.ivrmmM_Id != null
-                            )
-                            .map((item) => [
-                                String(item.ivrmmM_Id),
-                                item
-                            ])
-                    ).values()
-                );
-
-                setModuleMenuData(uniqueData);
-            } else {
+        const fetchModuleMenuList = async () => {
+            if (!institutionId || !moduleId) {
                 setModuleMenuData([]);
-                toast.error(response.message || 'Failed to load module menu list');
+                return;
             }
-        } catch (error) {
-            console.error(
-                'Error fetching Module Menu List:',
-                error
-            );
 
-            setModuleMenuData([]);
-        }
-    };
+            try {
+                const response = await withLoading(() => getModuleMenuList(Number(institutionId), Number(moduleId)));
 
-    fetchModuleMenuList();
-}, [institutionId, moduleId, withLoading]);
-const [deleteTarget, setDeleteTarget] = useState<MasterMainMenuINSDTO | null>(null);
-const [isDeleting, setIsDeleting] = useState(false);
+                if (response.success && response.data?.moduleList) {
+                    const uniqueData = Array.from(
+                        new Map(
+                            response.data.moduleList
+                                .filter((item) => item && item.ivrmmM_Id != null)
+                                .map((item) => [String(item.ivrmmM_Id), item])
+                        ).values()
+                    );
+
+                    setModuleMenuData(uniqueData);
+                } else {
+                    setModuleMenuData([]);
+                    toast.error(response.message || 'Failed to load module menu list');
+                }
+            } catch (error) {
+                console.error('Error fetching Module Menu List:', error);
+
+                setModuleMenuData([]);
+            }
+        };
+
+        fetchModuleMenuList();
+    }, [institutionId, moduleId, withLoading]);
+    const [deleteTarget, setDeleteTarget] = useState<MasterMainMenuINSDTO | null>(null);
+    const [isDeleting, setIsDeleting] = useState(false);
 
     // const handleDelete = async (item: MasterMainMenuINSDTO) => {
     //     if (confirm(`Are you sure you want to delete ${item.ivrmmmI_MenuName}?`)) {
@@ -165,20 +173,20 @@ const [isDeleting, setIsDeleting] = useState(false);
     //     }
     // };
     // Opens the popup
-const handleDelete = (item: MasterMainMenuINSDTO) => {
-    setDeleteTarget(item);
-};
+    const handleDelete = (item: MasterMainMenuINSDTO) => {
+        setDeleteTarget(item);
+    };
 
-// Runs when the user confirms in the popup
-const confirmDelete = async () => {
-    if (!deleteTarget) return;
+    // Runs when the user confirms in the popup
+    const confirmDelete = async () => {
+        if (!deleteTarget) return;
 
     setIsDeleting(true);
     try {
         const res = await deleteMainMenuINS(deleteTarget.ivrmmmI_Id);
 
-            if (res.success) {
-                toast.success('Deleted successfully');
+                if (res.success) {
+                    toast.success('Deleted successfully');
 
                 // const response = await getMainMenuListINS();
                 // if (response.success && response.data?.gridDetails) {
@@ -263,7 +271,61 @@ const confirmDelete = async () => {
     };
 
     const handleOrder = () => {
-        alert('Set Order functionality coming soon');
+        setIsOrderModalOpen(true);
+    };
+
+    const handleSaveOrder = async (items: SetOrderMenuItem[]) => {
+        const selectedInstitutionId = Number(methods.getValues('institution'));
+        const selectedModuleId = Number(methods.getValues('module'));
+
+        if (!selectedInstitutionId ) {
+            toast.error('Select an institution and module before setting the order.');
+            return false;
+        }
+
+        if (items.some((item) => !item.ivrmmmI_MenuName.trim())) {
+            toast.error('Menu names cannot be empty.');
+            return false;
+        }
+
+        const orderValues = items.map((item) => item.ivrmmmI_MenuOrder);
+        if (orderValues.some((order) => !Number.isInteger(order) || order < 0) || new Set(orderValues).size !== orderValues.length) {
+            toast.error('Each menu must have a unique order greater than or equal to zero.');
+            return false;
+        }
+
+        const payload: SetOrderInstitutionMenuRequest = {
+            menuList: items.map((item) => ({
+                ivrmmmI_Id: item.ivrmmmI_Id,
+                ivrmmmI_MenuName: item.ivrmmmI_MenuName,
+                ivrmmmI_Icon: item.ivrmmmI_Icon ?? '',
+                ivrmmmI_Color: item.ivrmmmI_Color ?? '',
+                ivrmmmI_MenuOrder: item.ivrmmmI_MenuOrder
+            }))
+        };
+
+        setIsSavingOrder(true);
+        try {
+            const result = await withLoading(() => saveInstitutionMenuOrder(payload));
+            if (!result.success) {
+                toast.error(result.message);
+                return false;
+            }
+
+            await withLoading(async () => {
+                const response = await getMainMenuListINS();
+                if (response.success && response.data?.gridDetails) {
+                    setGridData(response.data.gridDetails);
+                } else {
+                    toast.error(response.message || 'Failed to refresh the menu list');
+                }
+            });
+
+            toast.success(result.message);
+            return true;
+        } finally {
+            setIsSavingOrder(false);
+        }
     };
 
     const onSubmit = (data: FormValues) => {
@@ -283,62 +345,68 @@ const confirmDelete = async () => {
                 <CardContent>
                     <FormProvider {...methods}>
                         <form onSubmit={methods.handleSubmit(onSubmit)} className='space-y-6'>
-                            <SelectionForm withLoading={withLoading} />
+                            <SelectionForm
+                                withLoading={withLoading}
+                                onInstitutionChange={setSelectedInstitutionName}
+                                onModuleChange={setSelectedModuleName}
+                            />
 
                             {/* New Module Menu Grid (Selection) */}
                             <ModuleMenuGrid data={moduleMenuData} onSave={handleSaveModules} onCancel={handleClear} />
 
                             {/* Existing Saved Grid */}
-                            {gridData.length > 0 && (
-                                <MainMenuGrid data={gridData} onDelete={handleDelete} onOrder={handleOrder} onClear={handleClear} />
+                            {filteredGridData.length > 0 && (
+                                <MainMenuGrid data={filteredGridData} onDelete={handleDelete} onOrder={handleOrder} onClear={handleClear} />
                             )}
-                            {gridData.length === 0 && <div className='p-4 text-center text-gray-500'>No records found.</div>}
+                            {filteredGridData.length === 0 && <div className='p-4 text-center text-gray-500'>No records found.</div>}
                         </form>
                     </FormProvider>
                 </CardContent>
             </Card>
 
+            <SetOrderModal
+                isOpen={isOrderModalOpen}
+                data={filteredGridData}
+                onClose={() => setIsOrderModalOpen(false)}
+                onSave={handleSaveOrder}
+            />
+
             {activeRequests > 0 && (
-                <output
-                    className='fixed inset-0 z-[100] flex items-center justify-center bg-background/50'
-                    aria-live='polite'>
+                <output className='fixed inset-0 z-[100] flex items-center justify-center bg-background/50' aria-live='polite'>
                     <span className='flex items-center gap-3 rounded-md border bg-background px-5 py-4 shadow-lg'>
                         <Loader2 className='h-6 w-6 animate-spin text-primary' />
-                        <span className='font-medium'>Loading...</span>
+                        <span className='font-medium'>{isSavingOrder ? 'Saving...' : 'Loading...'}</span>
                     </span>
                 </output>
             )}
 
-<AlertDialog
-    open={!!deleteTarget}
-    onOpenChange={(open) => {
-        if (!open && !isDeleting) setDeleteTarget(null);
-    }}
->
-    <AlertDialogContent>
-        <AlertDialogHeader>
-            <AlertDialogTitle>Delete menu?</AlertDialogTitle>
-            <AlertDialogDescription>
-                Are you sure you want to delete{' '}
-                <span className="font-semibold">{deleteTarget?.ivrmmmI_MenuName}</span>?
-                This action cannot be undone.
-            </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-            <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-                disabled={isDeleting}
-                onClick={(e) => {
-                    e.preventDefault(); // keep the dialog open until the request finishes
-                    confirmDelete();
-                }}
-                className="bg-red-600 hover:bg-red-700"
-            >
-                {isDeleting ? 'Deleting...' : 'Delete'}
-            </AlertDialogAction>
-        </AlertDialogFooter>
-    </AlertDialogContent>
-</AlertDialog>
+            <AlertDialog
+                open={!!deleteTarget}
+                onOpenChange={(open) => {
+                    if (!open && !isDeleting) setDeleteTarget(null);
+                }}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Delete menu?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Are you sure you want to delete <span className='font-semibold'>{deleteTarget?.ivrmmmI_MenuName}</span>? This
+                            action cannot be undone.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                            disabled={isDeleting}
+                            onClick={(e) => {
+                                e.preventDefault(); // keep the dialog open until the request finishes
+                                confirmDelete();
+                            }}
+                            className='bg-red-600 hover:bg-red-700'>
+                            {isDeleting ? 'Deleting...' : 'Delete'}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </div>
     );
 }
