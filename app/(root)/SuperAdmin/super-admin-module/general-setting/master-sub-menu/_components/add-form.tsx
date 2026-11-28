@@ -95,9 +95,7 @@ export default function AddMasterSubMenuForm({ onSuccess, initialData }: AddMast
                 }
 
                 const moduleId = Number(data.ivrmM_Id ?? data.IVRMM_Id ?? data.ivrmm_Id ?? initialData.ivrmM_Id ?? 0);
-                const mainMenuId = Number(
-                    data.IVRMMM_Id_select ?? data.ivrmmm_Id_select ?? data.ivrmmM_Id ?? initialData.ivrmmM_Id ?? 0
-                );
+                const mainMenuId = Number(data.IVRMMM_Id_select ?? data.ivrmmm_Id_select ?? data.ivrmmM_Id ?? initialData.ivrmmM_Id ?? 0);
                 if (!moduleId) {
                     throw new Error('Module ID was not returned for this sub-menu');
                 }
@@ -242,8 +240,7 @@ export default function AddMasterSubMenuForm({ onSuccess, initialData }: AddMast
                                     <Select
                                         value={field.value ? field.value.toString() : ''}
                                         onValueChange={(value) => field.onChange(Number(value))}
-                                        disabled={!selectedModuleId || isMainMenuLoading}
-                                    >
+                                        disabled={!selectedModuleId || isMainMenuLoading}>
                                         <SelectTrigger className='w-full'>
                                             {isMainMenuLoading ? (
                                                 <span className='flex items-center gap-2 text-muted-foreground'>

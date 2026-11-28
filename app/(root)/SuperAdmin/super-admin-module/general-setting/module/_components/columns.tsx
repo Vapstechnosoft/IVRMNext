@@ -16,7 +16,7 @@ import { useFormContext } from '@/components/ui/form/form-provider';
 import { activateDeactivateMasterModule } from '@/server/super-admin/super-admin-module/general-setting/module';
 import type { IMasterModule } from '@/types/super-admin/super-admin-module/general-setting/module';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Edit, Pencil } from 'lucide-react';
+import { Edit } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { useModuleContext } from './module-context';
@@ -47,7 +47,7 @@ const ActionCell = ({ row }: { row: any }) => {
                 <Button variant='ghost' size='icon' className='h-8 w-8 text-primary' onClick={() => openEditForm(row.original)}>
                     <Edit className='h-4 w-4' />
                 </Button>
-                
+
                 <Button
                     variant='ghost'
                     size='sm'
