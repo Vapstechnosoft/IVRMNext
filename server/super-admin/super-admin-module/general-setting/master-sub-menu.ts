@@ -120,7 +120,7 @@ export async function saveMasterSubMenu(data: any) {
 
 export async function deleteMasterSubMenu(id: number) {
     try {
-        const response = await api.post('sadmin', `${FACADE_URL}/delete_master_sub_menu/${id}`, {});
+        const response = await api.delete('sadmin', `${FACADE_URL}/delete_master_sub_menu/${id}`, {});
         if (response.success) {
             revalidatePath('/SuperAdmin/super-admin-module/general-setting/master-sub-menu');
         }

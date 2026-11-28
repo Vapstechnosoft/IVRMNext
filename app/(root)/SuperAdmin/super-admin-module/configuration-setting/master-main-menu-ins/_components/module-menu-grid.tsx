@@ -11,7 +11,7 @@ import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
 // Static lists for Icon and Color as per user requirement
-const ICON_LIST = [
+export const ICON_LIST = [
     { id: 'Graduation-Cap', value: 'graduation-cap' },
     { id: 'Users+', value: 'user-plus' },
     { id: 'users', value: 'users' },
@@ -43,7 +43,7 @@ const ICON_LIST = [
     { id: 'Pie-chart', value: 'pie-chart' }
 ];
 
-const COLOR_LIST = [
+export const COLOR_LIST = [
     { id: 'color1', value: 'color1' },
     { id: 'color2', value: 'color2' },
     { id: 'color3', value: 'color3' },

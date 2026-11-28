@@ -24,7 +24,7 @@ export default function SavedGrid({ data, onDelete, onSaveOrder }: SavedGridProp
     });
 
     const [currentPage, setCurrentPage] = useState(1);
-    const [itemsPerPage, setItemsPerPage] = useState(5);
+    const [itemsPerPage, setItemsPerPage] = useState(10);
 
     const [isOpen, setIsOpen] = useState(true);
     const [isOrderModalOpen, setIsOrderModalOpen] = useState(false);
