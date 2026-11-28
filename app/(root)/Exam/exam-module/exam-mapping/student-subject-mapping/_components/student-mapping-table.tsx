@@ -99,6 +99,7 @@ interface Props {
     isloading?: boolean;
     onUpdateMapping: (payload: Payload) => Promise<void>;
     maxApplicableSubjects?: number;
+    minApplicableSubjects?: number;
     // Additional props for payload
     estsU_Id: number;
     // mI_Id: number;
@@ -153,7 +154,8 @@ const StudentSubjectMappingTable = forwardRef<StudentMappingTableHandle, Props>(
             userId,
             left_Flag,
             deactive_Flag,
-            maxApplicableSubjects = 1
+            maxApplicableSubjects,
+            minApplicableSubjects = 1
         },
         ref
     ) => {
@@ -170,6 +172,7 @@ const StudentSubjectMappingTable = forwardRef<StudentMappingTableHandle, Props>(
         const [studentToDelete, setStudentToDelete] = useState<{ id: number; name: string } | null>(null);
         const [showDeleteDialog, setShowDeleteDialog] = useState(false);
         const [showMaxSubjectsDialog, setShowMaxSubjectsDialog] = useState(false);
+        const [showMinSubjectsDialog, setShowMinSubjectsDialog] = useState(false);
 
         /** Create a single subject mapping object for payload */
         const createSubjectMapping = useCallback(
@@ -371,11 +374,17 @@ const StudentSubjectMappingTable = forwardRef<StudentMappingTableHandle, Props>(
 
                 const subjectKey = `${studentId}_${subjectId}`;
                 const isCurrentlyChecked = Boolean(checkedState[subjectKey]);
+                const checkedCount = subjects.filter((subject) => checkedState[`${studentId}_${subject.id}`]).length;
+                if (!checked && isCurrentlyChecked && checkedCount <= minApplicableSubjects) {
+                    setShowMinSubjectsDialog(true);
+                    return;
+                }
                 if (
                     checked &&
                     !isCurrentlyChecked &&
+                    maxApplicableSubjects !== undefined &&
                     maxApplicableSubjects > 0 &&
-                    subjects.filter((subject) => checkedState[`${studentId}_${subject.id}`]).length >= maxApplicableSubjects
+                    checkedCount >= maxApplicableSubjects
                 ) {
                     setShowMaxSubjectsDialog(true);
                     return;
@@ -388,7 +397,17 @@ const StudentSubjectMappingTable = forwardRef<StudentMappingTableHandle, Props>(
                     onUpdateMapping(buildPayload(next, initialState, disabledStudents));
                 }
             },
-            [checkedState, disabledStudents, selectedStudents, maxApplicableSubjects, subjects, onUpdateMapping, buildPayload, initialState]
+            [
+                checkedState,
+                disabledStudents,
+                selectedStudents,
+                maxApplicableSubjects,
+                minApplicableSubjects,
+                subjects,
+                onUpdateMapping,
+                buildPayload,
+                initialState
+            ]
         );
 
         /** Handle student row selection checkbox change */
@@ -427,6 +446,7 @@ const StudentSubjectMappingTable = forwardRef<StudentMappingTableHandle, Props>(
             (subjectId: number, checked: boolean) => {
                 const next = { ...checkedState };
                 let exceededMax = false;
+                let belowMinimum = false;
 
                 filteredStudents.forEach((student) => {
                     if (disabledStudents.has(student.amsT_Id) || !selectedStudents.has(student.amsT_Id)) return;
@@ -434,9 +454,14 @@ const StudentSubjectMappingTable = forwardRef<StudentMappingTableHandle, Props>(
                     const subjectKey = `${student.amsT_Id}_${subjectId}`;
                     const isCurrentlyChecked = Boolean(next[subjectKey]);
                     const checkedCount = subjects.filter((subject) => next[`${student.amsT_Id}_${subject.id}`]).length;
+                    if (!checked && isCurrentlyChecked && checkedCount <= minApplicableSubjects) {
+                        belowMinimum = true;
+                        return;
+                    }
                     if (
                         checked &&
                         !isCurrentlyChecked &&
+                        maxApplicableSubjects !== undefined &&
                         maxApplicableSubjects > 0 &&
                         checkedCount >= maxApplicableSubjects
                     ) {
@@ -449,6 +474,7 @@ const StudentSubjectMappingTable = forwardRef<StudentMappingTableHandle, Props>(
 
                 setCheckedState(next);
                 if (exceededMax) setShowMaxSubjectsDialog(true);
+                if (belowMinimum) setShowMinSubjectsDialog(true);
 
                 if (onUpdateMapping) {
                     onUpdateMapping(buildPayload(next, initialState, disabledStudents));
@@ -461,6 +487,7 @@ const StudentSubjectMappingTable = forwardRef<StudentMappingTableHandle, Props>(
                 selectedStudents,
                 subjects,
                 maxApplicableSubjects,
+                minApplicableSubjects,
                 onUpdateMapping,
                 buildPayload,
                 initialState
@@ -742,6 +769,18 @@ const StudentSubjectMappingTable = forwardRef<StudentMappingTableHandle, Props>(
                         <AlertDialogHeader>
                             <AlertDialogTitle>
                                 Beyond The Max.Applicable Subjects You can't Select
+                            </AlertDialogTitle>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                            <AlertDialogAction>OK</AlertDialogAction>
+                        </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
+                <AlertDialog open={showMinSubjectsDialog} onOpenChange={setShowMinSubjectsDialog}>
+                    <AlertDialogContent>
+                        <AlertDialogHeader>
+                            <AlertDialogTitle>
+                                At least {minApplicableSubjects} subjects must be selected for each student
                             </AlertDialogTitle>
                         </AlertDialogHeader>
                         <AlertDialogFooter>

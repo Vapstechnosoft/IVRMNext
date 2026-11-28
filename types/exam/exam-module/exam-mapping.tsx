@@ -692,6 +692,9 @@ export interface IBackendSearchResponse {
     emgR_Id: number;
     grade_details: IBackendGradeDetail[];
     studentList: IBackendStudent[];
+    studentlist?: IBackendStudent[];
+    student_list?: IBackendStudent[];
+    student_details?: IBackendStudent[];
     get_student_wise_papertype_list: any[];
     subsubject_gradedetails: IBackendGradeDetail[];
     subexam_gradedetails: IBackendGradeDetail[];

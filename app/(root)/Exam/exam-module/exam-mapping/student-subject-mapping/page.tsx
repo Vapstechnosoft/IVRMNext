@@ -139,7 +139,16 @@ function StudentSubjectMappingContent() {
         selectedSubjectGroup?.emG_MaxAplSubjects ?? selectedSubjectGroup?.EMG_MaxAplSubjects
     );
     const maxApplicableSubjects =
-        Number.isFinite(configuredMaxApplicableSubjects) && configuredMaxApplicableSubjects > 0 ? configuredMaxApplicableSubjects : 1;
+        Number.isFinite(configuredMaxApplicableSubjects) && configuredMaxApplicableSubjects > 0
+            ? configuredMaxApplicableSubjects
+            : undefined;
+    const configuredMinApplicableSubjects = Number(
+        selectedSubjectGroup?.emG_MinAplSubjects ?? selectedSubjectGroup?.EMG_MinAplSubjects
+    );
+    const minApplicableSubjects =
+        Number.isFinite(configuredMinApplicableSubjects) && configuredMinApplicableSubjects > 0
+            ? configuredMinApplicableSubjects
+            : 1;
 
     // const MI_Id = 30;
 
@@ -394,6 +403,10 @@ function StudentSubjectMappingContent() {
     const handleSave = async () => {
         if (students.length === 0) {
             toast.error('No students to save');
+            return;
+        }
+        if (payload?.get_list.some((student) => student.sub_list.length < minApplicableSubjects)) {
+            toast.error(`Each student must have at least ${minApplicableSubjects} subjects selected`);
             return;
         }
         try {
@@ -778,6 +791,7 @@ function StudentSubjectMappingContent() {
                                     asmS_Id={getValues('asmS_Id') || 0}
                                     emG_Id={getValues('subject_group_id') || 0}
                                     maxApplicableSubjects={maxApplicableSubjects}
+                                    minApplicableSubjects={minApplicableSubjects}
                                     emE_Id={getValues('eme_Id') || 0}
                                     userId={userId}
                                     left_Flag={getValues('Left_Flag') ?? true}
