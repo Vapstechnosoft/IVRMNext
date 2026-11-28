@@ -1,5 +1,10 @@
 export interface MasterMainMenuINSDTO {
     ivrmmmI_Id: number;
+    mI_Id?: number;
+    MI_Id?: number;
+    mi_id?: number;
+    ivrmM_Id?: number;
+    ivrmmM_Id?: number;
     mI_Name: string;
     modulename: string; // Changed from ivrmM_ModuleName to match API
     ivrmmmI_MenuName: string;
@@ -36,8 +41,21 @@ export interface SaveMainMenuINSRequest {
     ivrmmmI_MenuName: string;
     ivrmmmI_Icon: string;
     ivrmmmI_Color: string;
+    ivrmmmI_MenuOrder?: number;
     selectedMasterMenuDetails: {
         ivrmmM_Id: number;
         ivrmmmI_MenuName: string;
     }[];
+}
+
+export interface SetOrderInstitutionMenuItem {
+    ivrmmmI_Id: number;
+    ivrmmmI_MenuName: string;
+    ivrmmmI_Icon: string;
+    ivrmmmI_Color: string;
+    ivrmmmI_MenuOrder: number;
+}
+
+export interface SetOrderInstitutionMenuRequest {
+    menuList: SetOrderInstitutionMenuItem[];
 }

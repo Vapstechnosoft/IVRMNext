@@ -11,9 +11,11 @@ import { toast } from 'sonner';
 
 interface SelectionFormProps {
     withLoading: <T>(request: () => Promise<T>) => Promise<T>;
+    onInstitutionChange: (institutionName: string) => void;
+    onModuleChange: (moduleName: string) => void;
 }
 
-export default function SelectionForm({ withLoading }: SelectionFormProps) {
+export default function SelectionForm({ withLoading, onInstitutionChange, onModuleChange }: SelectionFormProps) {
     const {
         control,
         formState: { errors }
@@ -83,7 +85,14 @@ export default function SelectionForm({ withLoading }: SelectionFormProps) {
                             control={control}
                             name='institution'
                             render={({ field }) => (
-                                <Select onValueChange={field.onChange} value={field.value}>
+                                <Select
+                                    onValueChange={(value) => {
+                                        field.onChange(value);
+                                        onInstitutionChange(
+                                            institutions.find((item) => String(item.mI_Id) === value)?.mI_Name ?? ''
+                                        );
+                                    }}
+                                    value={field.value}>
                                     <SelectTrigger>
                                         <SelectValue placeholder='Select Institution' />
                                     </SelectTrigger>
@@ -111,7 +120,12 @@ export default function SelectionForm({ withLoading }: SelectionFormProps) {
                             control={control}
                             name='module'
                             render={({ field }) => (
-                                <Select onValueChange={field.onChange} value={field.value}>
+                                <Select
+                                    onValueChange={(value) => {
+                                        field.onChange(value);
+                                        onModuleChange(modules.find((item) => String(item.ivrmM_Id) === value)?.ivrmM_ModuleName ?? '');
+                                    }}
+                                    value={field.value}>
                                     <SelectTrigger>
                                         <SelectValue placeholder='Select Module' />
                                     </SelectTrigger>
