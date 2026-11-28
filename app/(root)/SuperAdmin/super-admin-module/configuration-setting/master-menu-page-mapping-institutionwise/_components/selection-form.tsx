@@ -52,6 +52,7 @@ export default function SelectionForm() {
                 const response = await getModuleDropdown(Number.parseInt(selectedMI_Id));
                 if (response.success && response.data?.moduleList) {
                     setModules(response.data.moduleList);
+                    console.log('Modules loaded:', response.data.moduleList);
                 } else {
                     setModules([]);
                 }
@@ -69,6 +70,7 @@ export default function SelectionForm() {
                 const response = await getMainMenuDropdown(Number.parseInt(selectedMI_Id), Number.parseInt(selectedIVRMM_Id));
                 if (response.success && response.data?.mainMenuList) {
                     setMainMenus(response.data.mainMenuList);
+                    console.log('Main Menus loaded:', response.data.mainMenuList);
                 } else {
                     setMainMenus([]);
                 }
@@ -82,10 +84,11 @@ export default function SelectionForm() {
     // Load Sub Menus when Main Menu changes
     useEffect(() => {
         const loadSubMenus = async () => {
-            if (selectedMI_Id && selectedIVRMM_Id) {
+            if (selectedMI_Id && selectedIVRMM_Id && selectedIVRMMMI_Id) {
                 const response = await getSubMenuDropdown(Number.parseInt(selectedMI_Id), Number.parseInt(selectedIVRMM_Id));
                 if (response.success && response.data?.subMenuList) {
                     setSubMenus(response.data.subMenuList);
+                    console.log('Sub Menus loaded:', response.data.subMenuList);
                 } else {
                     setSubMenus([]);
                 }

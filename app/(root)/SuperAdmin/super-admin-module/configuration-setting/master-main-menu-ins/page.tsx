@@ -180,12 +180,15 @@ const confirmDelete = async () => {
             if (res.success) {
                 toast.success('Deleted successfully');
 
-                const response = await getMainMenuListINS();
-                if (response.success && response.data?.gridDetails) {
-                    setGridData(response.data.gridDetails);
-                } else {
-                    toast.error(response.message || 'Failed to refresh main menu list');
-                }
+                // const response = await getMainMenuListINS();
+                // if (response.success && response.data?.gridDetails) {
+                //     setGridData(response.data.gridDetails);
+                // } else {
+                //     toast.error(response.message || 'Failed to refresh main menu list');
+                // }
+
+                window.setTimeout(() => window.location.reload(), 100);
+
             } else {
                 toast.error('Failed to delete: ' + res.message);
             }
@@ -236,18 +239,20 @@ const confirmDelete = async () => {
                 }
             }
 
-            if (successCount > 0) {
-                const response = await getMainMenuListINS();
-                if (response.success && response.data?.gridDetails) {
-                    setGridData(response.data.gridDetails);
-                } else {
-                    toast.error(response.message || 'Failed to refresh main menu list');
-                }
-            }
+            // if (successCount > 0) {
+            //     const response = await getMainMenuListINS();
+            //     if (response.success && response.data?.gridDetails) {
+            //         setGridData(response.data.gridDetails);
+            //     } else {
+            //         toast.error(response.message || 'Failed to refresh main menu list');
+            //     }
+            // }
         });
 
         if (successCount > 0) {
             toast.success(`Saved ${successCount} items successfully.${failCount > 0 ? ` Failed: ${failCount}` : ''}`);
+            window.setTimeout(() => window.location.reload(), 100);
+
         } else if (failCount > 0) {
             toast.error('Failed to save selected items.');
         }

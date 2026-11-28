@@ -1,5 +1,15 @@
 'use client';
 
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle
+} from '@/components/ui/alert-dialog';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
     deleteMasterMenuPageMapping,
@@ -44,6 +54,8 @@ type FormValues = z.infer<typeof formSchema>;
 export default function MasterMenuPageMappingInstitutionwisePage() {
     const [gridData, setGridData] = useState<GridDetailDTO[]>([]);
     const [isLoading, setIsLoading] = useState(false);
+    const [deleteTarget, setDeleteTarget] = useState<GridDetailDTO[] | null>(null);
+    const [isDeleting, setIsDeleting] = useState(false);
     const [totalItems, setTotalItems] = useState(0);
 
     // nuqs states for URL-synced pagination
@@ -269,42 +281,45 @@ export default function MasterMenuPageMappingInstitutionwisePage() {
         handleCancel();
     };
 
-    const handleDelete = useCallback(
-        async (selectedItems: GridDetailDTO[]) => {
-            if (!selectedItems.length) return;
+    const handleDelete = (selectedItems: GridDetailDTO[]) => {
+        if (selectedItems.length > 0) setDeleteTarget(selectedItems);
+    };
 
-            const confirmation = window.confirm(`Are you sure you want to delete ${selectedItems.length} selected mapping(s)?`);
-            if (!confirmation) return;
+    const confirmDelete = async () => {
+        if (!deleteTarget?.length) return;
 
-            setIsLoading(true);
-            try {
-                const payload = {
-                    pageMappingIds: selectedItems.map((item) => item.ivrmmmpmI_Id),
-                    mi_id: Number.parseInt(selectedMI_Id)
-                };
+        setIsDeleting(true);
+        setIsLoading(true);
+        try {
+            const payload = {
+                MI_Id: deleteTarget[0]?.mI_Id ?? (selectedMI_Id ? Number.parseInt(selectedMI_Id, 10) : 0),
+                privilagedata: deleteTarget.map((item) => ({
+                    IVRMMMPMI_Id: item.ivrmmmpmI_Id
+                }))
+            };
 
-                const response = await deleteMasterMenuPageMapping(payload);
+            const response = await deleteMasterMenuPageMapping(payload);
 
-                if (response.success) {
-                    toast.success(response.message || 'Mapping(s) deleted successfully');
-                    fetchGrid();
-                } else {
-                    const detail = response.message || 'Unknown error';
-                    const raw = JSON.stringify(response);
-                    toast.error(`Delete Failed: ${detail}. Data: ${raw.substring(0, 100)}...`, {
-                        duration: 10000
-                    });
-                }
-            } catch (error: any) {
-                console.error('handleDelete error:', error);
-                toast.error(error.message || 'An unexpected error occurred');
-            } finally {
-                setIsLoading(false);
-                handleToggleAll(false);
+            if (response.success) {
+                toast.success(response.message || 'Mapping(s) deleted successfully');
+                await fetchGrid();
+            } else {
+                const detail = response.message || 'Unknown error';
+                const raw = JSON.stringify(response);
+                toast.error(`Delete Failed: ${detail}. Data: ${raw.substring(0, 100)}...`, {
+                    duration: 10000
+                });
             }
-        },
-        [selectedMI_Id, fetchGrid, handleToggleAll]
-    );
+        } catch (error: any) {
+            console.error('handleDelete error:', error);
+            toast.error(error.message || 'An unexpected error occurred');
+        } finally {
+            setIsLoading(false);
+            setIsDeleting(false);
+            setDeleteTarget(null);
+            handleToggleAll(false);
+        }
+    };
 
     const onSubmit = async (data: FormValues) => {
         if (selectedPages.length === 0) {
@@ -329,7 +344,7 @@ export default function MasterMenuPageMappingInstitutionwisePage() {
             if (response.success) {
                 toast.success(response.message || 'Mapping saved successfully');
                 handleCancel();
-                fetchGrid();
+                await fetchGrid();
             } else {
                 toast.error(response.message || 'Failed to save mapping');
             }
@@ -403,6 +418,34 @@ export default function MasterMenuPageMappingInstitutionwisePage() {
                     </CardContent>
                 </Card>
             )}
+
+            <AlertDialog
+                open={!!deleteTarget}
+                onOpenChange={(open) => {
+                    if (!open && !isDeleting) setDeleteTarget(null);
+                }}>
+                <AlertDialogContent className='border-red-100 shadow-2xl'>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle className='font-bold text-slate-800'>Delete selected mappings?</AlertDialogTitle>
+                        <AlertDialogDescription className='text-slate-600'>
+                            This action cannot be undone. This will permanently delete {deleteTarget?.length ?? 0} selected mapping
+                            {deleteTarget?.length === 1 ? '' : 's'}.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                            disabled={isDeleting}
+                            onClick={(event) => {
+                                event.preventDefault();
+                                confirmDelete();
+                            }}
+                            className='bg-red-600 text-white hover:bg-red-700'>
+                            {isDeleting ? 'Deleting...' : 'Delete'}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
 
             <SetOrderModal
                 isOpen={isSetOrderModalOpen}

@@ -9,6 +9,7 @@ import {
 } from '@/server/super-admin/configuration-setting/institution-module-page';
 import type { InstitutionRolePrivilegeDTO, PageDTO } from '@/types/super-admin/configuration-setting/institution-module-page';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { Loader2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
@@ -38,16 +39,24 @@ export default function InstitutionModulePage() {
     });
 
     const [gridData, setGridData] = useState<InstitutionRolePrivilegeDTO[]>([]);
-    const [isGridLoading, setIsGridLoading] = useState(true);
     const [pageListData, setPageListData] = useState<PageDTO[]>([]);
     const [cartData, setCartData] = useState<PageDTO[]>([]);
     const [deleteCartData, setDeleteCartData] = useState<InstitutionRolePrivilegeDTO[]>([]);
+    const [activeRequests, setActiveRequests] = useState(0);
     const selectedModule = methods.watch('module');
 
-    const refreshSavedGrid = useCallback(async (failureMessage = 'Failed to refresh saved pages') => {
-        setIsGridLoading(true);
+    const withLoading = useCallback(async <T,>(request: () => Promise<T>): Promise<T> => {
+        setActiveRequests((count) => count + 1);
         try {
-            const response = await getInstitutionRolePrivileges();
+            return await request();
+        } finally {
+            setActiveRequests((count) => count - 1);
+        }
+    }, []);
+
+    const refreshSavedGrid = useCallback(async (failureMessage = 'Failed to refresh saved pages') => {
+        try {
+            const response = await withLoading(() => getInstitutionRolePrivileges());
             if (response.success && response.data?.institutionRolePrivilegesList) {
                 setGridData(response.data.institutionRolePrivilegesList);
             } else {
@@ -55,10 +64,8 @@ export default function InstitutionModulePage() {
             }
         } catch {
             toast.error(failureMessage);
-        } finally {
-            setIsGridLoading(false);
         }
-    }, []);
+    }, [withLoading]);
 
     // ... (existing handleAddToCart, etc)
 
@@ -76,12 +83,10 @@ export default function InstitutionModulePage() {
         };
         console.log('Delete Payload:', JSON.stringify(payload, null, 2));
 
-        const result = await deleteInstitutionRolePrivileges(payload);
+        const result = await withLoading(() => deleteInstitutionRolePrivileges(payload));
         if (result.success) {
             toast.success(result.message);
-            // Clear delete cart
-            setDeleteCartData([]);
-            await refreshSavedGrid();
+            window.setTimeout(() => window.location.reload(), 100);
         } else {
             toast.error(result.message);
         }
@@ -145,10 +150,10 @@ export default function InstitutionModulePage() {
             menuid: [] // As per requirements
         };
 
-        const result = await saveInstitutionRolePrivileges(payload);
+        const result = await withLoading(() => saveInstitutionRolePrivileges(payload));
         if (result.success) {
             toast.success(result.message);
-            window.location.reload();
+            window.setTimeout(() => window.location.reload(), 100);
         } else {
             toast.error(result.message);
         }
@@ -166,7 +171,7 @@ export default function InstitutionModulePage() {
         const fetchPageList = async () => {
             if (selectedModule) {
                 console.log('Module Selected:', selectedModule, 'Fetching Page List...');
-                const response = await getPageList(Number(selectedModule));
+                const response = await withLoading(() => getPageList(Number(selectedModule)));
                 if (response.success && response.data?.pageList) {
                     setPageListData(response.data.pageList);
                 } else {
@@ -177,7 +182,7 @@ export default function InstitutionModulePage() {
             }
         };
         fetchPageList();
-    }, [selectedModule]);
+    }, [selectedModule, withLoading]);
 
     const onSubmit = (data: FormValues) => {
         console.log('Form Submitted', data);
@@ -192,7 +197,7 @@ export default function InstitutionModulePage() {
                 <CardContent>
                     <FormProvider {...methods}>
                         <form onSubmit={methods.handleSubmit(onSubmit)} className='space-y-6'>
-                            <SelectionForm />
+                            <SelectionForm withLoading={withLoading} />
                             <div className='grid grid-cols-1 gap-6 md:grid-cols-2'>
                                 <div>
                                     {/* Page List Grid appears when Module is selected */}
@@ -216,7 +221,7 @@ export default function InstitutionModulePage() {
 
                             {/* Delete Grid (appears when items are selected in SavedGrid) */}
 
-                            <SavedGrid data={gridData} isLoading={isGridLoading} onSelectionChange={handleSavedGridSelection} />
+                            <SavedGrid data={gridData} onSelectionChange={handleSavedGridSelection} />
 
                             {deleteCartData.length > 0 && (
                                 <DeleteGrid data={deleteCartData} onDelete={handleDelete} onCancel={handleCancelDelete} />
@@ -225,6 +230,16 @@ export default function InstitutionModulePage() {
                     </FormProvider>
                 </CardContent>
             </Card>
+            {activeRequests > 0 && (
+                <output
+                    className='fixed inset-0 z-[100] flex items-center justify-center bg-background/50'
+                    aria-live='polite'>
+                    <span className='flex items-center gap-3 rounded-md border bg-background px-5 py-4 shadow-lg'>
+                        <Loader2 className='h-6 w-6 animate-spin text-primary' />
+                        <span className='font-medium'>Loading...</span>
+                    </span>
+                </output>
+            )}
         </div>
     );
 }
