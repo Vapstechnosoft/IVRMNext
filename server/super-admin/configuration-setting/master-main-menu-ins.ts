@@ -60,10 +60,10 @@ export async function getMainMenuListINS() {
     }
 }
 
-export async function deleteMainMenuINS(payload: MasterMainMenuINSDTO) {
+export async function deleteMainMenuINS(id: number) {
     // Placeholder Delete
     try {
-        const response = await api.post(API_KEY, `${FACADE}/delete_main_menu_ins`, payload);
+        const response = await api.delete(API_KEY, `${FACADE}/delete_master_main_Menu/${id}`);
         if (response.success) {
             return { success: true, message: 'Deleted successfully' };
         }

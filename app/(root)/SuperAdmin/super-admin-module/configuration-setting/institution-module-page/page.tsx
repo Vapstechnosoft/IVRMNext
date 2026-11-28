@@ -53,8 +53,8 @@ export default function InstitutionModulePage() {
         console.log('Deleting items:', itemsToDelete);
 
         const payload = {
-            privilagedata: itemsToDelete.map((item) => ({
-                ivrmirP_Id: item.ivrmirP_Id
+            PrivilegeData: itemsToDelete.map((item) => ({
+                IVRMIRP_Id: item.ivrmirP_Id
             }))
         };
         console.log('Delete Payload:', JSON.stringify(payload, null, 2));

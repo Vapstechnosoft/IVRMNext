@@ -162,7 +162,7 @@ const confirmDelete = async () => {
 
     setIsDeleting(true);
     try {
-        const res = await deleteMainMenuINS(deleteTarget);
+        const res = await deleteMainMenuINS(deleteTarget.ivrmmmI_Id);
 
         if (res.success) {
             toast.success('Deleted successfully');
