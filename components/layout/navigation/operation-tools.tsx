@@ -27,9 +27,13 @@ export function OperationTools() {
 
     const filteredModules = React.useMemo(() => {
         if (!accessibleModules?.data) return [];
-        if (!searchQuery.trim()) return accessibleModules.data;
+        const orderedModules = [...accessibleModules.data].sort((a, b) => {
+            const orderDifference = (a.order ?? Number.MAX_SAFE_INTEGER) - (b.order ?? Number.MAX_SAFE_INTEGER);
+            return orderDifference || (a.apiOrder ?? Number.MAX_SAFE_INTEGER) - (b.apiOrder ?? Number.MAX_SAFE_INTEGER);
+        });
+        if (!searchQuery.trim()) return orderedModules;
         const q = searchQuery.toLowerCase().trim();
-        return accessibleModules.data.filter((module: any) => {
+        return orderedModules.filter((module: any) => {
             if (module.name?.toLowerCase().includes(q)) return true;
             return module.menu?.some((menu: any) => {
                 if (menu.name?.toLowerCase().includes(q)) return true;
@@ -59,7 +63,16 @@ export function OperationTools() {
         () => accessibleModules?.data?.find((m: any) => m.id === selectedModuleId),
         [accessibleModules, selectedModuleId]
     );
-
+    const selectedModuleMenus = React.useMemo(
+        () =>
+            selectedModule?.menu.map((menu: any) => ({
+                ...menu,
+                sub_menu: [...(menu.sub_menu || [])].sort(
+                    (a: any, b: any) => (a.order ?? Number.MAX_SAFE_INTEGER) - (b.order ?? Number.MAX_SAFE_INTEGER)
+                )
+            })),
+        [selectedModule]
+    );
     const handlePageClick = (page: any, menu: any, subMenu: any) => {
         const navData = {
             module: selectedModule?.name || '',
@@ -164,9 +177,9 @@ export function OperationTools() {
                             <div className='scrollbar-hide flex-1 overflow-y-auto px-4 py-4'>
                                 <div className='space-y-1'>
                                     {isLoading ? (
-                                        <div className='flex flex-col items-center justify-center py-10 space-y-4'>
+                                        <div className='flex flex-col items-center justify-center space-y-4 py-10'>
                                             <div className='h-8 w-8 animate-spin rounded-full border-4 border-orange-500 border-t-transparent' />
-                                            <p className='text-sm font-medium text-slate-500 animate-pulse'>Loading modules...</p>
+                                            <p className='animate-pulse font-medium text-slate-500 text-sm'>Loading modules...</p>
                                         </div>
                                     ) : filteredModules.length > 0 ? (
                                         filteredModules.map((module: any) => {
@@ -174,7 +187,7 @@ export function OperationTools() {
                                             const isActive = selectedModuleId === module.id;
                                             return (
                                                 // biome-ignore lint/a11y/useButtonType: <explanation>
-                                                   <button
+                                                <button
                                                     key={module.id}
                                                     onMouseEnter={() => setSelectedModuleId(module.id)}
                                                     onClick={() => setSelectedModuleId(module.id)}
@@ -183,7 +196,8 @@ export function OperationTools() {
                                                         isActive
                                                             ? 'bg-white shadow-[0_10px_30px_-10px_rgba(255,100,0,0.15)] md:translate-x-2'
                                                             : 'hover:bg-slate-100/80'
-                                                    )}>
+                                                    )}
+                                                >
                                                     {isActive && (
                                                         <motion.div
                                                             layoutId='sidebar-active'
@@ -208,7 +222,11 @@ export function OperationTools() {
                                                             {module.name}
                                                         </p>
                                                         <p className='font-bold text-[10px] text-slate-400 uppercase tracking-wider'>
-                                                            {module.menu.reduce((acc: number, curr: any) => acc + (curr.sub_menu?.length || 0), 0)} Sections
+                                                            {module.menu.reduce(
+                                                                (acc: number, curr: any) => acc + (curr.sub_menu?.length || 0),
+                                                                0
+                                                            )}{' '}
+                                                            Sections
                                                         </p>
                                                     </div>
                                                     <ArrowRight
@@ -224,8 +242,8 @@ export function OperationTools() {
                                         })
                                     ) : (
                                         <div className='flex flex-col items-center justify-center py-10 text-center opacity-50'>
-                                            <Boxes className='h-10 w-10 text-slate-300 mb-3' />
-                                            <p className='text-sm font-medium text-slate-500'>No modules found</p>
+                                            <Boxes className='mb-3 h-10 w-10 text-slate-300' />
+                                            <p className='font-medium text-slate-500 text-sm'>No modules found</p>
                                         </div>
                                     )}
                                 </div>
@@ -261,7 +279,7 @@ export function OperationTools() {
                                         exit={{ opacity: 0, x: -20 }}
                                         transition={{ duration: 0.3 }}
                                         className='grid gap-12 sm:grid-cols-1 lg:grid-cols-2'>
-                                        {selectedModule?.menu.map((menu: any, menuIdx: number) => (
+                                        {selectedModuleMenus?.map((menu: any, menuIdx: number) => (
                                             <div key={menuIdx} className='space-y-8'>
                                                 <div className='flex items-center gap-4'>
                                                     <div className='h-px flex-1 bg-slate-100' />
@@ -317,7 +335,9 @@ export function OperationTools() {
                                                                     const q = searchQuery.toLowerCase().trim();
                                                                     const displayPages = q
                                                                         ? uniquePages.filter((page: any) =>
-                                                                              (page.title || page.name || page.url || '').toLowerCase().includes(q)
+                                                                              (page.title || page.name || page.url || '')
+                                                                                  .toLowerCase()
+                                                                                  .includes(q)
                                                                           )
                                                                         : uniquePages;
 
@@ -327,10 +347,11 @@ export function OperationTools() {
                                                                         const PageIcon = getIconByName(page.icon) || Boxes;
                                                                         return (
                                                                             // biome-ignore lint/a11y/useButtonType: <explanation>
-                                                                                <button
+                                                                            <button
                                                                                 key={page.id ? `page-${page.id}` : pageIdx}
                                                                                 onClick={() => handlePageClick(page, menu, subMenu)}
-                                                                                className='group/btn relative flex items-center justify-between overflow-hidden rounded-2xl px-3 py-2 text-left transition-all hover:bg-slate-50 hover:text-orange-600'>
+                                                                                className='group/btn relative flex items-center justify-between overflow-hidden rounded-2xl px-3 py-2 text-left transition-all hover:bg-slate-50 hover:text-orange-600'
+                                                                            >
                                                                                 <div className='flex items-center gap-3'>
                                                                                     <div className='flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100/50 text-slate-400 transition-colors group-hover/btn:bg-orange-100 group-hover/btn:text-orange-600'>
                                                                                         <PageIcon className='h-3.5 w-3.5' />

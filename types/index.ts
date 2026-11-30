@@ -74,6 +74,8 @@ export interface IUserAccessibleModules {
     id: number;
     name: string;
     icon: string;
+    order?: number;
+    apiOrder?: number;
     menu: AccessibleMenu[];
 }
 
@@ -88,6 +90,8 @@ export interface AccessibleSubMenu {
     id: number;
     name: string;
     icon: string;
+    order?: number;
+    sub_menu?: AccessibleSubMenu[];
     pages: AccessiblePage[];
 }
 

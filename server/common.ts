@@ -830,6 +830,10 @@ export async function getUserAccessibleModules() {
         const pages = extractArray(pageListRes);
         const mainModules = extractArray(mainModulesRes);
         const subModules = extractArray(subModulesRes);
+        const mainModuleApiOrder = new Map<number, number>();
+        mainModules.forEach((module: any, index: number) => {
+            mainModuleApiOrder.set(Number(module.menuId || module.moduleId || 0), index);
+        });
 
         // Dynamic Title Case helper
         const toTitleCase = (str: string): string => {
@@ -1048,10 +1052,12 @@ export async function getUserAccessibleModules() {
 
                 if (itemPages.length > 0 || subMenuItems.length > 0) {
                     const subName = toTitleCase(cleanMenuTitle(sub.ivrmM_ModuleName || sub.name || ''));
+                    const order = Number(sub.order);
                     validChildren.push({
                         id: subMenuId,
                         name: subName,
                         icon: mapIcon(sub.ivrmmmI_Icon || sub.icon || 'Settings'),
+                        order: sub.order == null || !Number.isFinite(order) ? undefined : order,
                         sub_menu: subMenuItems,
                         pages: hasGrandChildren ? [] : [...itemPages].sort(sortByOrder)
                     });
@@ -1067,6 +1073,7 @@ export async function getUserAccessibleModules() {
             .map((m: any) => {
                 const moduleId = Number(m.moduleId ?? m.ivrmM_Id ?? 0);
                 const menuId = Number(m.menuId ?? 0);
+                const order = Number(m.order);
 
                 let subMenuStructure = buildSubMenu(moduleId, menuId);
 
@@ -1100,6 +1107,8 @@ export async function getUserAccessibleModules() {
                     id: menuId || moduleId,
                     name: cleanedModuleName,
                     icon: mapIcon(m.ivrmmmI_Icon || m.icon || 'Boxes'),
+                    order: m.order == null || !Number.isFinite(order) ? undefined : order,
+                    apiOrder: mainModuleApiOrder.get(menuId || moduleId),
                     menu: [
                         {
                             id: 1,
