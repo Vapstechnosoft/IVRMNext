@@ -90,9 +90,9 @@ export default function MasterMainMenuINSPage() {
           : gridData;
     const seenMenuKeys = new Set<string>();
     const filteredGridData = institutionAndModuleFilteredData.filter((item) => {
-        const rowInstitutionId = item.mI_Id ?? item.MI_Id ?? item.mi_id;
         const duplicateKey = JSON.stringify([
-            rowInstitutionId != null ? String(rowInstitutionId) : item.mI_Name.trim().toLocaleLowerCase(),
+            item.mI_Name.trim().toLocaleLowerCase(),
+            item.modulename.trim().toLocaleLowerCase(),
             item.ivrmmmI_MenuName.trim().toLocaleLowerCase()
         ]);
         if (seenMenuKeys.has(duplicateKey)) return false;
@@ -299,11 +299,11 @@ export default function MasterMainMenuINSPage() {
             return false;
         }
 
-        const orderValues = items.map((item) => item.ivrmmmI_MenuOrder);
-        if (orderValues.some((order) => !Number.isInteger(order) || order < 0) || new Set(orderValues).size !== orderValues.length) {
-            toast.error('Each menu must have a unique order greater than or equal to zero.');
-            return false;
-        }
+        // const orderValues = items.map((item) => item.ivrmmmI_MenuOrder);
+        // if (orderValues.some((order) => !Number.isInteger(order) || order < 0) || new Set(orderValues).size !== orderValues.length) {
+        //     toast.error('Each menu must have a unique order greater than or equal to zero.');
+        //     return false;
+        // }
 
         const payload: SetOrderInstitutionMenuRequest = {
             menuList: items.map((item) => ({
