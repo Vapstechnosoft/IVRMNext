@@ -40,7 +40,7 @@ function MasterSubMenuPageContent() {
     const [totalItems, setTotalItems] = useState(0);
 
     // Sync with URL params
-    const [page] = useQueryState(tableSearchVariables.page, parseAsInteger.withOptions({ shallow: false }).withDefault(1));
+    const [page, setPage] = useQueryState(tableSearchVariables.page, parseAsInteger.withOptions({ shallow: false }).withDefault(1));
     const [pageSize] = useQueryState(
         tableSearchVariables.page_size,
         parseAsInteger.withOptions({ shallow: false, history: 'push' }).withDefault(10)
@@ -50,7 +50,10 @@ function MasterSubMenuPageContent() {
         tableSearchVariables.sort_direction,
         parseAsString.withOptions({ shallow: false }).withDefault('')
     );
-    const [searchQuery] = useQueryState(tableSearchVariables.search, parseAsString.withOptions({ shallow: false }).withDefault(''));
+    const [searchQuery, setSearchQuery] = useQueryState(
+        tableSearchVariables.search,
+        parseAsString.withOptions({ shallow: false }).withDefault('')
+    );
 
     const fetchData = () => {
         setIsLoading(true);
@@ -73,7 +76,15 @@ function MasterSubMenuPageContent() {
         fetchData();
     }, [page, pageSize, sortBy, sortDirection, searchQuery]);
 
-    const refreshData = () => {
+    const refreshData = async () => {
+        if (searchQuery) {
+            const updates: Promise<unknown>[] = [setSearchQuery(null)];
+            if (page !== 1) {
+                updates.push(setPage(1));
+            }
+            await Promise.all(updates);
+            return;
+        }
         fetchData();
     };
 

@@ -56,7 +56,10 @@ function MasterMenuPageMappingPageContent() {
         tableSearchVariables.sort_direction,
         parseAsString.withOptions({ shallow: false }).withDefault('')
     );
-    const [searchQuery] = useQueryState(tableSearchVariables.search, parseAsString.withOptions({ shallow: false }).withDefault(''));
+    const [searchQuery, setSearchQuery] = useQueryState(
+        tableSearchVariables.search,
+        parseAsString.withOptions({ shallow: false }).withDefault('')
+    );
 
     // Fetch modules once on mount
     useEffect(() => {
@@ -105,11 +108,23 @@ function MasterMenuPageMappingPageContent() {
         fetchData();
     }, [fetchData]);
 
-    const refreshData = () => {
+    const refreshData = async () => {
+        if (searchQuery) {
+            const updates: Promise<unknown>[] = [setSearchQuery(null)];
+            if (page !== 1) {
+                updates.push(setPage(1));
+            }
+            await Promise.all(updates);
+            return;
+        }
         fetchData();
     };
 
     const refreshAfterDelete = async () => {
+        if (searchQuery) {
+            await refreshData();
+            return;
+        }
         const lastPageAfterDelete = Math.max(1, Math.ceil((totalItems - 1) / pageSize));
         if (page > lastPageAfterDelete) {
             await setPage(lastPageAfterDelete);

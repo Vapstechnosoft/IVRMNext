@@ -5,6 +5,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useDebounce } from '@/hooks/utils/use-debounce';
 import type { GridDetailDTO } from '@/types/super-admin/configuration-setting/master-menu-page-mapping-institutionwise';
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Loader2, Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -37,17 +38,19 @@ export default function MappingGrid({
     initialSearch = ''
 }: MappingGridProps) {
     const [localSearch, setLocalSearch] = useState(initialSearch);
+    const debouncedSearch = useDebounce(localSearch, 400);
 
     // Sync local search with prop
     useEffect(() => {
         setLocalSearch(initialSearch);
     }, [initialSearch]);
 
-    const handleSearchSubmit = (val: string) => {
-        setLocalSearch(val);
-        onSearchChange(val);
-        onPageChange(1); // Reset to first page on search
-    };
+    useEffect(() => {
+        if (debouncedSearch !== initialSearch) {
+            onSearchChange(debouncedSearch);
+            onPageChange(1);
+        }
+    }, [debouncedSearch, initialSearch, onSearchChange, onPageChange]);
 
     const totalPages = Math.ceil(totalItems / pageSize);
     const startIndex = (page - 1) * pageSize;
@@ -65,19 +68,7 @@ export default function MappingGrid({
                         className='pl-8'
                         value={localSearch}
                         onChange={(e) => setLocalSearch(e.target.value)}
-                        onKeyDown={(e) => {
-                            if (e.key === 'Enter') handleSearchSubmit(localSearch);
-                        }}
                     />
-                    {localSearch !== initialSearch && (localSearch.length > 2 || localSearch === '') && (
-                        <Button
-                            variant='ghost'
-                            size='sm'
-                            className='absolute top-0 right-0 h-full px-2 font-semibold text-primary text-xs hover:bg-transparent'
-                            onClick={() => handleSearchSubmit(localSearch)}>
-                            Apply
-                        </Button>
-                    )}
                 </div>
             </div>
 

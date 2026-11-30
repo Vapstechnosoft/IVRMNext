@@ -8,10 +8,13 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
+import { blobToFile, enhanceAndConvertToWav } from '@/lib/audio-utils';
+import { cn } from '@/lib/utils';
 import { chatGPT, languageTranslator, whatsAppBulkCall, whatsAppCall } from '@/server/intelligent-apps';
-import { ChevronDown, Play, Sparkles, Square, Upload, Volume2 } from 'lucide-react';
+import { ChevronDown, Mic, Play, Sparkles, Square, Upload, Volume2 } from 'lucide-react';
 import Script from 'next/script';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
 
 export function IntelligentAppsMenu() {
     // Force Rebuild: Intelligent Apps Menu
@@ -181,6 +184,139 @@ function ChatGPTDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
     ]);
     const [loading, setLoading] = useState(false);
 
+    // Speech-to-Text Integration
+    const [isRecording, setIsRecording] = useState(false);
+    const [isTranscribing, setIsTranscribing] = useState(false);
+    const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+    const chunksRef = useRef<BlobPart[]>([]);
+    const recordingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+    const startRecording = async () => {
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            const recorder = new MediaRecorder(stream);
+            chunksRef.current = [];
+
+            recorder.ondataavailable = (e) => {
+                if (e.data.size > 0) chunksRef.current.push(e.data);
+            };
+
+            recorder.onstop = async () => {
+                const blob = new Blob(chunksRef.current, { type: 'audio/webm' });
+                stream.getTracks().forEach((t) => t.stop());
+
+                if (blob.size < 1000) {
+                    toast.error('No audio detected. Please speak louder.');
+                    setIsTranscribing(false);
+                    return;
+                }
+
+                setIsTranscribing(true);
+
+                try {
+                    const wavBlob = await enhanceAndConvertToWav(blob);
+                    const file = blobToFile(wavBlob, 'chatgpt-voice.wav');
+
+                    const apiFormData = new FormData();
+                    apiFormData.append('audio', file);
+
+                    let transcript = '';
+
+                    // 1. Primary: Direct call to external STT API as requested
+                    try {
+                        const externalRes = await fetch('https://stt-mobile.onrender.com/transcribe', {
+                            method: 'POST',
+                            body: apiFormData
+                        });
+
+                        if (externalRes.ok) {
+                            const resData = await externalRes.json();
+                            if (resData) {
+                                if (typeof resData === 'string') {
+                                    transcript = resData;
+                                } else {
+                                    transcript =
+                                        resData.text ||
+                                        resData.transcript ||
+                                        resData.transcription ||
+                                        resData.transcribedText ||
+                                        resData.data?.text ||
+                                        resData.data?.transcript ||
+                                        '';
+                                }
+                            }
+                        }
+                    } catch (directErr) {
+                        console.warn(
+                            '[ChatGPT Voice] Direct external fetch failed (CORS/network), falling back to /api/header-voice:',
+                            directErr
+                        );
+                    }
+
+                    // 2. Fallback: Internal Next.js proxy route /api/header-voice
+                    if (!transcript?.trim()) {
+                        const res = await fetch('/api/header-voice', {
+                            method: 'POST',
+                            body: apiFormData
+                        });
+
+                        if (res.ok) {
+                            const result = await res.json();
+                            if (result.text?.trim()) {
+                                transcript = result.text.trim();
+                            }
+                        }
+                    }
+
+                    if (transcript?.trim()) {
+                        const recognizedText = transcript.trim();
+                        setMessage((prev) => (prev ? `${prev} ${recognizedText}` : recognizedText));
+                        toast.success('Voice recognized!');
+                    } else {
+                        toast.error('Speech not recognized. Please try again.');
+                    }
+                } catch (err: any) {
+                    console.error('Transcription error:', err);
+                    toast.error(`Transcription failed: ${err.message}`);
+                } finally {
+                    setIsTranscribing(false);
+                }
+            };
+
+            recorder.start();
+            mediaRecorderRef.current = recorder;
+            setIsRecording(true);
+
+            // Longer timeout for speech input (10 seconds)
+            recordingTimeoutRef.current = setTimeout(() => {
+                if (mediaRecorderRef.current?.state === 'recording') {
+                    stopRecording();
+                }
+            }, 10000);
+        } catch (err: any) {
+            console.error('Microphone error:', err);
+            toast.error(`Microphone access denied: ${err.message}`);
+        }
+    };
+
+    const stopRecording = () => {
+        if (recordingTimeoutRef.current) clearTimeout(recordingTimeoutRef.current);
+        if (mediaRecorderRef.current?.state === 'recording') {
+            mediaRecorderRef.current.stop();
+            setIsRecording(false);
+        }
+    };
+
+    // Clean up recording on unmount or dialog close
+    useEffect(() => {
+        return () => {
+            if (recordingTimeoutRef.current) clearTimeout(recordingTimeoutRef.current);
+            if (mediaRecorderRef.current?.state === 'recording') {
+                mediaRecorderRef.current.stop();
+            }
+        };
+    }, []);
+
     const handleSend = async () => {
         if (!message.trim()) return;
 
@@ -226,20 +362,48 @@ function ChatGPTDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
 
                 <div className='mt-auto border-t p-4'>
                     <div className='flex items-end gap-2'>
-                        <Textarea
-                            placeholder='Message ChatGPT...'
-                            value={message}
-                            onChange={(e) => setMessage(e.target.value)}
-                            className='max-h-[100px] min-h-[20px] flex-1 resize-none px-3 py-2 text-sm leading-tight'
-                            rows={1}
-                            style={{ height: '38px', minHeight: '38px' }}
-                            onKeyDown={(e) => {
-                                if (e.key === 'Enter' && !e.shiftKey) {
-                                    e.preventDefault();
-                                    handleSend();
+                        <div className='relative flex-1'>
+                            <Textarea
+                                placeholder={
+                                    isRecording ? 'Listening... Speak now' : isTranscribing ? 'Transcribing audio...' : 'Message ChatGPT...'
                                 }
-                            }}
-                        />
+                                value={message}
+                                onChange={(e) => setMessage(e.target.value)}
+                                className={cn(
+                                    'max-h-[140px] min-h-[140px] w-full resize-none px-3 py-2 pr-12 pb-10 text-sm leading-tight transition-all',
+                                    isRecording && 'bg-purple-50/50 ring-2 ring-purple-500 dark:bg-purple-950/20'
+                                )}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter' && !e.shiftKey) {
+                                        e.preventDefault();
+                                        handleSend();
+                                    }
+                                }}
+                            />
+                            <button
+                                type='button'
+                                onClick={isRecording ? stopRecording : startRecording}
+                                disabled={loading || isTranscribing}
+                                className={cn(
+                                    'absolute bottom-2.5 right-2.5 flex h-8 w-8 items-center justify-center rounded-lg transition-all duration-300',
+                                    isRecording
+                                        ? 'z-10 scale-110 animate-bounce bg-purple-600 text-white shadow-[0_0_15px_rgba(139,92,246,0.6)]'
+                                        : 'text-muted-foreground/60 hover:bg-purple-50 hover:text-purple-600 dark:hover:bg-zinc-700 dark:hover:text-purple-400'
+                                )}
+                                title={isRecording ? 'Stop recording' : 'Voice input (Speech to Text)'}>
+                                {isTranscribing ? (
+                                    <div className='flex items-center justify-center gap-1'>
+                                        <div className='h-1 w-1 animate-bounce rounded-full bg-purple-400 [animation-delay:-0.3s]' />
+                                        <div className='h-1 w-1 animate-bounce rounded-full bg-purple-500 [animation-delay:-0.15s]' />
+                                        <div className='h-1 w-1 animate-bounce rounded-full bg-purple-600' />
+                                    </div>
+                                ) : isRecording ? (
+                                    <Mic className='h-4 w-4 animate-pulse text-white' />
+                                ) : (
+                                    <Mic className='h-4 w-4 transition-colors' />
+                                )}
+                            </button>
+                        </div>
                         <Button
                             size='icon'
                             onClick={handleSend}

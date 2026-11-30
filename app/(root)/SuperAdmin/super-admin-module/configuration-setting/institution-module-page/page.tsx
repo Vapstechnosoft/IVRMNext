@@ -9,15 +9,16 @@ import {
 } from '@/server/super-admin/configuration-setting/institution-module-page';
 import type { InstitutionRolePrivilegeDTO, PageDTO } from '@/types/super-admin/configuration-setting/institution-module-page';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useEffect, useState } from 'react';
+import { Loader2 } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
+import { toast } from 'sonner';
 import { z } from 'zod';
 import DeleteGrid from './_components/delete-grid';
 import PageListGrid from './_components/page-list-grid';
 import PrivilegeGrid from './_components/privilege-grid';
 import SavedGrid from './_components/saved-grid';
 import SelectionForm from './_components/selection-form';
-import { toast } from 'sonner';
 
 const formSchema = z.object({
     institution: z.string().min(1, 'Select institute'),
@@ -41,7 +42,30 @@ export default function InstitutionModulePage() {
     const [pageListData, setPageListData] = useState<PageDTO[]>([]);
     const [cartData, setCartData] = useState<PageDTO[]>([]);
     const [deleteCartData, setDeleteCartData] = useState<InstitutionRolePrivilegeDTO[]>([]);
+    const [activeRequests, setActiveRequests] = useState(0);
     const selectedModule = methods.watch('module');
+
+    const withLoading = useCallback(async <T,>(request: () => Promise<T>): Promise<T> => {
+        setActiveRequests((count) => count + 1);
+        try {
+            return await request();
+        } finally {
+            setActiveRequests((count) => count - 1);
+        }
+    }, []);
+
+    const refreshSavedGrid = useCallback(async (failureMessage = 'Failed to refresh saved pages') => {
+        try {
+            const response = await withLoading(() => getInstitutionRolePrivileges());
+            if (response.success && response.data?.institutionRolePrivilegesList) {
+                setGridData(response.data.institutionRolePrivilegesList);
+            } else {
+                toast.error(response.message || failureMessage);
+            }
+        } catch {
+            toast.error(failureMessage);
+        }
+    }, [withLoading]);
 
     // ... (existing handleAddToCart, etc)
 
@@ -53,22 +77,16 @@ export default function InstitutionModulePage() {
         console.log('Deleting items:', itemsToDelete);
 
         const payload = {
-            privilagedata: itemsToDelete.map((item) => ({
-                ivrmirP_Id: item.ivrmirP_Id
+            PrivilegeData: itemsToDelete.map((item) => ({
+                IVRMIRP_Id: item.ivrmirP_Id
             }))
         };
         console.log('Delete Payload:', JSON.stringify(payload, null, 2));
 
-        const result = await deleteInstitutionRolePrivileges(payload);
+        const result = await withLoading(() => deleteInstitutionRolePrivileges(payload));
         if (result.success) {
             toast.success(result.message);
-            // Clear delete cart
-            setDeleteCartData([]);
-            // Refresh grid
-            const response = await getInstitutionRolePrivileges();
-            if (response.success && response.data?.institutionRolePrivilegesList) {
-                setGridData(response.data.institutionRolePrivilegesList);
-            }
+            window.setTimeout(() => window.location.reload(), 100);
         } else {
             toast.error(result.message);
         }
@@ -132,13 +150,10 @@ export default function InstitutionModulePage() {
             menuid: [] // As per requirements
         };
 
-        const result = await saveInstitutionRolePrivileges(payload);
+        const result = await withLoading(() => saveInstitutionRolePrivileges(payload));
         if (result.success) {
             toast.success(result.message);
-            setCartData([]);
-            // Optionally refresh grid
-            // const response = await getInstitutionRolePrivileges();
-            // if(response.success && response.data?.institutionRolePrivilegesList) setGridData(response.data.institutionRolePrivilegesList);
+            window.setTimeout(() => window.location.reload(), 100);
         } else {
             toast.error(result.message);
         }
@@ -149,22 +164,14 @@ export default function InstitutionModulePage() {
     };
 
     useEffect(() => {
-        const fetchGridData = async () => {
-            console.log('Fetching grid data...');
-            const response = await getInstitutionRolePrivileges();
-            console.log('Grid Data Response:', response);
-            if (response.success && response.data?.institutionRolePrivilegesList) {
-                setGridData(response.data.institutionRolePrivilegesList);
-            }
-        };
-        fetchGridData();
-    }, []);
+        refreshSavedGrid('Failed to load saved pages');
+    }, [refreshSavedGrid]);
 
     useEffect(() => {
         const fetchPageList = async () => {
             if (selectedModule) {
                 console.log('Module Selected:', selectedModule, 'Fetching Page List...');
-                const response = await getPageList(Number(selectedModule));
+                const response = await withLoading(() => getPageList(Number(selectedModule)));
                 if (response.success && response.data?.pageList) {
                     setPageListData(response.data.pageList);
                 } else {
@@ -175,7 +182,7 @@ export default function InstitutionModulePage() {
             }
         };
         fetchPageList();
-    }, [selectedModule]);
+    }, [selectedModule, withLoading]);
 
     const onSubmit = (data: FormValues) => {
         console.log('Form Submitted', data);
@@ -190,7 +197,7 @@ export default function InstitutionModulePage() {
                 <CardContent>
                     <FormProvider {...methods}>
                         <form onSubmit={methods.handleSubmit(onSubmit)} className='space-y-6'>
-                            <SelectionForm />
+                            <SelectionForm withLoading={withLoading} />
                             <div className='grid grid-cols-1 gap-6 md:grid-cols-2'>
                                 <div>
                                     {/* Page List Grid appears when Module is selected */}
@@ -213,15 +220,26 @@ export default function InstitutionModulePage() {
                             </div>
 
                             {/* Delete Grid (appears when items are selected in SavedGrid) */}
+
+                            <SavedGrid data={gridData} onSelectionChange={handleSavedGridSelection} />
+
                             {deleteCartData.length > 0 && (
                                 <DeleteGrid data={deleteCartData} onDelete={handleDelete} onCancel={handleCancelDelete} />
                             )}
-
-                            <SavedGrid data={gridData} onSelectionChange={handleSavedGridSelection} />
                         </form>
                     </FormProvider>
                 </CardContent>
             </Card>
+            {activeRequests > 0 && (
+                <output
+                    className='fixed inset-0 z-[100] flex items-center justify-center bg-background/50'
+                    aria-live='polite'>
+                    <span className='flex items-center gap-3 rounded-md border bg-background px-5 py-4 shadow-lg'>
+                        <Loader2 className='h-6 w-6 animate-spin text-primary' />
+                        <span className='font-medium'>Loading...</span>
+                    </span>
+                </output>
+            )}
         </div>
     );
 }
