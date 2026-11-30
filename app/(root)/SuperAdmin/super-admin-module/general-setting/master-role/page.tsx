@@ -8,7 +8,7 @@ import { tableSearchVariables } from '@/lib/data-table.config';
 import { getMasterRoles } from '@/server/super-admin/super-admin-module/general-setting/master-role';
 import type { IMasterRole } from '@/types/super-admin/super-admin-module/general-setting/master-role';
 import { Plus, X } from 'lucide-react';
-import { parseAsInteger, useQueryState } from 'nuqs';
+import { parseAsInteger, parseAsString, useQueryState } from 'nuqs';
 import React, { useEffect, useState } from 'react';
 import AddMasterRoleForm from './_components/add-form';
 import { masterRoleColumns } from './_components/columns';
@@ -30,13 +30,15 @@ function MasterRolePageContent() {
     // Pagination State
     const [page] = useQueryState(tableSearchVariables.page, parseAsInteger.withOptions({ shallow: false }).withDefault(1));
     const [pageSize] = useQueryState(tableSearchVariables.page_size, parseAsInteger.withOptions({ shallow: false }).withDefault(10));
+    const [searchQuery] = useQueryState(tableSearchVariables.search, parseAsString.withOptions({ shallow: false }).withDefault(''));
     const [totalItems, setTotalItems] = useState(0);
 
     const fetchData = React.useCallback(async () => {
         setIsLoading(true);
         const searchParams = {
             page: page,
-            page_size: pageSize
+            page_size: pageSize,
+            search_query: searchQuery
         };
 
         try {
@@ -50,7 +52,7 @@ function MasterRolePageContent() {
         } finally {
             setIsLoading(false);
         }
-    }, [page, pageSize]);
+    }, [page, pageSize, searchQuery]);
 
     useEffect(() => {
         fetchData();
@@ -88,7 +90,7 @@ function MasterRolePageContent() {
 }
 
 function FormSections({ onRefresh }: { onRefresh: () => void }) {
-    const { isAddFormOpen, isEditFormOpen, closeAddForm, closeEditForm } = useFormContext<IMasterRole>();
+    const { isAddFormOpen, isEditFormOpen, closeAddForm, closeEditForm, addFormRef, editFormRef } = useFormContext<IMasterRole>();
 
     const closeForm = isEditFormOpen ? closeEditForm : closeAddForm;
     const title = isEditFormOpen ? 'Edit Master Role' : 'Add Master Role';
@@ -102,24 +104,26 @@ function FormSections({ onRefresh }: { onRefresh: () => void }) {
     return (
         <>
             {isOpen && (
-                <CollapsibleSection
-                    title={title}
-                    defaultOpen={true}
-                    variant='outline'
-                    size='lg'
-                    className='slide-in-from-top-2 animate-in shadow-lg'>
-                    <div className='relative'>
-                        <Button
-                            type='button'
-                            onClick={closeForm}
-                            variant='ghost'
-                            size='sm'
-                            className='-top-[3.5rem] absolute right-12 w-fit border p-2 shadow-md hover:bg-destructive/10'>
-                            <X className='h-4 w-4 text-destructive' /> Close
-                        </Button>
-                        <AddMasterRoleForm onSuccess={handleSuccess} />
-                    </div>
-                </CollapsibleSection>
+                <div ref={isEditFormOpen ? editFormRef : addFormRef}>
+                    <CollapsibleSection
+                        title={title}
+                        defaultOpen={true}
+                        variant='outline'
+                        size='lg'
+                        className='slide-in-from-top-2 animate-in shadow-lg'>
+                        <div className='relative'>
+                            <Button
+                                type='button'
+                                onClick={closeForm}
+                                variant='ghost'
+                                size='sm'
+                                className='-top-[3.5rem] absolute right-12 w-fit border p-2 shadow-md hover:bg-destructive/10'>
+                                <X className='h-4 w-4 text-destructive' /> Close
+                            </Button>
+                            <AddMasterRoleForm onSuccess={handleSuccess} />
+                        </div>
+                    </CollapsibleSection>
+                </div>
             )}
         </>
     );

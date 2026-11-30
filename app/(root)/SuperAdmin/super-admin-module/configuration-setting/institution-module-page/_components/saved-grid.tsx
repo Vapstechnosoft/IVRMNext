@@ -18,7 +18,7 @@ export default function SavedGrid({ data: initialData, onSelectionChange }: Save
     const [isOpen, setIsOpen] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
     const [currentPage, setCurrentPage] = useState(1);
-    const [itemsPerPage, setItemsPerPage] = useState(5); // Removed itemsPerPage from state init to avoid complexity if constant
+    const [itemsPerPage, setItemsPerPage] = useState(10); // Removed itemsPerPage from state init to avoid complexity if constant
     const [selectAll, setSelectAll] = useState(false);
 
     useEffect(() => {
@@ -178,14 +178,24 @@ export default function SavedGrid({ data: initialData, onSelectionChange }: Save
                                             <td className='border p-2 text-center'>{item.ivrmM_ModuleName}</td>
                                             <td className='border p-2 text-center'>{item.ivrmmP_PageName}</td>
                                             <td className='border p-2 text-center'>{item.ivrmrT_Role}</td>
-                                            <td className='border p-2 text-center text-green-600'>{item.ivrmirP_AddFlag ? '✔' : '✖'}</td>
-                                            <td className='border p-2 text-center text-green-600'>{item.ivrmirP_DeleteFlag ? '✔' : '✖'}</td>
-                                            <td className='border p-2 text-center text-green-600'>{item.ivrmirP_UpdateFlag ? '✔' : '✖'}</td>
+                                            <td className='border p-2 text-center text-green-600'>
+                                                {item.ivrmirP_AddFlag ? '✔' : '✖'}
+                                            </td>
+                                            <td className='border p-2 text-center text-green-600'>
+                                                {item.ivrmirP_DeleteFlag ? '✔' : '✖'}
+                                            </td>
+                                            <td className='border p-2 text-center text-green-600'>
+                                                {item.ivrmirP_UpdateFlag ? '✔' : '✖'}
+                                            </td>
                                             <td className='border p-2 text-center text-green-600'>
                                                 {item.ivrmirP_ProcessFlag ? '✔' : '✖'}
                                             </td>
-                                            <td className='border p-2 text-center text-green-600'>{item.ivrmirP_ReportFlag ? '✔' : '✖'}</td>
-                                            <td className='border p-2 text-center text-green-600'>{item.ivrmirP_SearchFlag ? '✔' : '✖'}</td>
+                                            <td className='border p-2 text-center text-green-600'>
+                                                {item.ivrmirP_ReportFlag ? '✔' : '✖'}
+                                            </td>
+                                            <td className='border p-2 text-center text-green-600'>
+                                                {item.ivrmirP_SearchFlag ? '✔' : '✖'}
+                                            </td>
                                         </tr>
                                     ))}
                                     {paginatedData.length === 0 && (

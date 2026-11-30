@@ -3,6 +3,7 @@
 import { Checkbox } from '@/components/ui/checkbox';
 import { GenericDataTable } from '@/components/ui/data-table/generic-data-table';
 import { InputText } from '@/components/ui/extension/input-text';
+import { CollapsibleSection } from '@/components/ui/form/collapsible-section';
 import type { IMobileRolePrivilege } from '@/types/super-admin/configuration-setting/mobileroleprivileges';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useState } from 'react';
@@ -50,13 +51,15 @@ export function MasterPagesGrid({ data, onSelect }: MasterPagesGridProps) {
     ];
 
     return (
-        <div className='overflow-hidden rounded-xl border border-slate-200 bg-white shadow-md'>
-            <div className='flex items-center justify-between border-b bg-gradient-to-r bg-slate-50/50 from-slate-50 to-white p-4'>
-                <h3 className='flex items-center gap-2 font-bold text-slate-800'>
-                    <span className='h-6 w-2 rounded-full bg-[#7C3AED]'></span>
-                    Available Master Pages
-                </h3>
-                <div className='w-72'>
+        <CollapsibleSection
+            title='Available Master Pages'
+            description='Choose additional pages to include in this role.'
+            defaultOpen={true}
+            variant='default'
+            size='lg'
+            className='shadow-lg transition-shadow duration-300 hover:shadow-xl'
+            rightElement={
+                <div className='w-full md:w-72'>
                     <InputText
                         placeholder='Search pages...'
                         value={searchTerm}
@@ -67,8 +70,7 @@ export function MasterPagesGrid({ data, onSelect }: MasterPagesGridProps) {
                         className='border-slate-200 bg-white'
                     />
                 </div>
-            </div>
-            <div className='p-4'>
+            }>
                 <GenericDataTable
                     columns={columns}
                     data={filteredData}
@@ -76,7 +78,6 @@ export function MasterPagesGrid({ data, onSelect }: MasterPagesGridProps) {
                     isPaginationRequired={true}
                     totalItems={filteredData.length}
                 />
-            </div>
-        </div>
+        </CollapsibleSection>
     );
 }

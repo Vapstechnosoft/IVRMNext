@@ -11,7 +11,6 @@ import {
     AlertDialogTitle
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
-import { PageHeader } from '@/components/ui/layout/page-header';
 import { SectionCard } from '@/components/ui/layout/section-card';
 import { tableSearchVariables } from '@/lib/data-table.config';
 import {
@@ -31,7 +30,7 @@ import type {
 } from '@/types/super-admin/configuration-setting/mobileroleprivileges';
 import { Loader2, RefreshCcw, Save } from 'lucide-react';
 import { parseAsInteger, parseAsString, useQueryState } from 'nuqs';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { MasterPagesGlobalGrid } from './_components/master-pages-global-grid';
 import { MasterPagesGrid } from './_components/master-pages-grid';
@@ -59,6 +58,8 @@ export default function MobileRolePrivilegesPage() {
     const [gridRecords, setGridRecords] = useState<IMobilePrivilegeRecord[]>([]);
     const [totalRecords, setTotalRecords] = useState(0);
     const [isGridLoading, setIsGridLoading] = useState(false);
+    const allGridRecordsRef = useRef<IMobilePrivilegeRecord[] | null>(null);
+    const gridRequestIdRef = useRef(0);
 
     const [page] = useQueryState(tableSearchVariables.page, parseAsInteger.withDefault(1));
     const [pageSize] = useQueryState(tableSearchVariables.page_size, parseAsInteger.withDefault(10));
@@ -79,17 +80,84 @@ export default function MobileRolePrivilegesPage() {
 
     // Fetch Main Grid Data
     const fetchGridData = useCallback(async (p: number, ps: number, s = '') => {
+        const requestId = ++gridRequestIdRef.current;
         setIsGridLoading(true);
         try {
-            const res = await getOnLoadGrid(p, ps, s);
+            const normalizedSearch = s.trim().toLocaleLowerCase();
+            if (normalizedSearch) {
+                let allRecords = allGridRecordsRef.current;
+                if (!allRecords) {
+                    const searchPageSize = Math.max(ps, 50);
+                    const firstPage = await getOnLoadGrid(1, searchPageSize);
+                    if (requestId !== gridRequestIdRef.current) return;
+                    if (!firstPage.success) {
+                        toast.error(firstPage.message);
+                        return;
+                    }
+
+                    allRecords = [...firstPage.data];
+                    const recordCount = firstPage.total || firstPage.data.length;
+                    const totalPages = Math.ceil(recordCount / searchPageSize);
+                    const matchesSearch = (records: IMobilePrivilegeRecord[]) =>
+                        records.filter((record) =>
+                            [record.institutename, record.ivrmrT_Role, record.ivrmmaP_AppPageName].some((value) =>
+                                value?.toLocaleLowerCase().includes(normalizedSearch)
+                            )
+                        );
+
+                    const initialMatches = matchesSearch(allRecords);
+                    setGridRecords(initialMatches.slice((p - 1) * ps, p * ps));
+                    setTotalRecords(initialMatches.length);
+                    setIsGridLoading(false);
+
+                    const pagesPerBatch = 8;
+                    for (let firstPageInBatch = 2; firstPageInBatch <= totalPages; firstPageInBatch += pagesPerBatch) {
+                        const pageNumbers = Array.from(
+                            { length: Math.min(pagesPerBatch, totalPages - firstPageInBatch + 1) },
+                            (_, index) => firstPageInBatch + index
+                        );
+                        const results = await Promise.all(pageNumbers.map((pageNumber) => getOnLoadGrid(pageNumber, searchPageSize)));
+                        if (requestId !== gridRequestIdRef.current) return;
+                        for (const result of results) {
+                            if (!result.success) {
+                                toast.error(result.message);
+                                return;
+                            }
+                            allRecords.push(...result.data);
+                        }
+                    }
+                    allGridRecordsRef.current = allRecords;
+                }
+
+                if (requestId !== gridRequestIdRef.current) return;
+                const filteredRecords = allRecords.filter((record) =>
+                    [record.institutename, record.ivrmrT_Role, record.ivrmmaP_AppPageName].some((value) =>
+                        value?.toLocaleLowerCase().includes(normalizedSearch)
+                    )
+                );
+                const startIndex = (p - 1) * ps;
+                setGridRecords(filteredRecords.slice(startIndex, startIndex + ps));
+                setTotalRecords(filteredRecords.length);
+                return;
+            }
+
+            const res = await getOnLoadGrid(p, ps);
+            if (requestId !== gridRequestIdRef.current) return;
             if (res.success) {
                 setGridRecords(res.data);
                 setTotalRecords(res.total);
+            } else {
+                toast.error(res.message);
             }
         } catch (error) {
-            console.error('Grid fetch error:', error);
+            if (requestId === gridRequestIdRef.current) {
+                console.error('Grid fetch error:', error);
+                toast.error('Failed to fetch mobile role privileges');
+            }
         } finally {
-            setIsGridLoading(false);
+            if (requestId === gridRequestIdRef.current) {
+                setIsGridLoading(false);
+            }
         }
     }, []);
 
@@ -292,13 +360,7 @@ export default function MobileRolePrivilegesPage() {
     }
 
     return (
-        <div className='container mx-auto space-y-10 p-6'>
-            <PageHeader
-                title='Mobile Role Privileges'
-                highlightWord='Privileges'
-                description='Securely map institution roles to mobile application pages and define granular access levels.'
-            />
-
+        <div className='container mx-auto min-h-screen space-y-4 p-1'>
             <div className='w-full'>
                 <MobileRolePrivilegesSelectionForm
                     institutions={institutions}
@@ -325,7 +387,19 @@ export default function MobileRolePrivilegesPage() {
                 </SectionCard>
             )}
 
-            {cartPrivileges.length > 0 && (
+           
+
+            {selectedMI && selectedRole && (
+                <SectionCard delay={700}>
+                    <MasterPagesGlobalGrid
+                        data={masterGlobalRecords}
+                        totalCount={masterGlobalTotal}
+                        onSelect={handleGlobalPageSelect}
+                        isLoading={isMasterGlobalLoading}
+                    />
+                </SectionCard>
+            )}
+ {cartPrivileges.length > 0 && (
                 <SectionCard className='space-y-6'>
                     <PrivilegesGrid
                         title='Selected Master Pages'
@@ -355,22 +429,12 @@ export default function MobileRolePrivilegesPage() {
                     </div>
                 </SectionCard>
             )}
-
-            {selectedMI && selectedRole && (
-                <SectionCard delay={700}>
-                    <MasterPagesGlobalGrid
-                        data={masterGlobalRecords}
-                        totalCount={masterGlobalTotal}
-                        onSelect={handleGlobalPageSelect}
-                        isLoading={isMasterGlobalLoading}
-                    />
-                </SectionCard>
-            )}
-
-            <SectionCard delay={1000} className='pt-10'>
+            <SectionCard delay={1000}>
                 <MobileRolePrivilegeListGrid
                     data={gridRecords}
                     totalCount={totalRecords}
+                    page={page}
+                    pageSize={pageSize}
                     onDelete={handleDeleteClick}
                     isLoading={isGridLoading}
                 />
