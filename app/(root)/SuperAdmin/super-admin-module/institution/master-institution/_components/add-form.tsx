@@ -58,7 +58,7 @@ export default function AddMasterInstitutionForm({
             mI_Address3: '',
             ivrmmcT_Name: '',
             mI_Pincode: '',
-            mI_FaxNo: '',
+            mI_FaxNo: 0,
 
             // Arrays (No flags)
             phones: [{ mipN_PhoneNo: '' }],
@@ -127,7 +127,7 @@ export default function AddMasterInstitutionForm({
 
     const { data: trustNameResponse, isLoading: isTrustNamesLoading } = useTrustNameDropdown();
     const trustNameList = (trustNameResponse?.data || []) as any[];
-
+const faxField = register('mI_FaxNo');
     // Populate data when initialData is provided
     useEffect(() => {
         if (initialData) {
@@ -143,7 +143,7 @@ export default function AddMasterInstitutionForm({
                 ivrmmC_Id: initialData.ivrmmC_Id,
                 ivrmmS_Id: initialData.ivrmmS_Id,
                 mI_Pincode: initialData.mI_Pincode ? String(initialData.mI_Pincode) : '',
-                mI_FaxNo: initialData.mI_FaxNo || '',
+                mI_FaxNo: initialData.mI_FaxNo || 0,
                 mI_Name: initialData.mI_Name || '',
                 mI_Affiliation: initialData.mI_Affiliation || '',
                 mI_Subdomain: initialData.mI_Subdomain || '',
@@ -631,7 +631,16 @@ export default function AddMasterInstitutionForm({
                         </div>
 
                         <InputText label='City' required {...register('ivrmmcT_Name')} error={errors.ivrmmcT_Name?.message} />
-                        <InputText label='Fax' {...register('mI_FaxNo')} error={errors.mI_FaxNo?.message} />
+                        <InputText
+    label='Fax'
+    {...faxField}
+    inputMode='numeric'
+    onChange={(e) => {
+        e.target.value = e.target.value.replace(/\D/g, '');
+        faxField.onChange(e);
+    }}
+    error={errors.mI_FaxNo?.message}
+/>
 
                         {/* Phones */}
                         <div className='space-y-2'>

@@ -77,7 +77,7 @@ export default function MasterMainMenuINSPage() {
         name: 'module'
     });
 
-    const filteredGridData = institutionId
+    const institutionAndModuleFilteredData = institutionId
         ? gridData.filter((item) => {
               const rowInstitutionId = item.mI_Id ?? item.MI_Id ?? item.mi_id;
               const matchesInstitution =
@@ -88,6 +88,17 @@ export default function MasterMainMenuINSPage() {
         : moduleId
           ? gridData.filter((item) => item.modulename.trim().toLowerCase() === selectedModuleName.trim().toLowerCase())
           : gridData;
+    const seenMenuKeys = new Set<string>();
+    const filteredGridData = institutionAndModuleFilteredData.filter((item) => {
+        const rowInstitutionId = item.mI_Id ?? item.MI_Id ?? item.mi_id;
+        const duplicateKey = JSON.stringify([
+            rowInstitutionId != null ? String(rowInstitutionId) : item.mI_Name.trim().toLocaleLowerCase(),
+            item.ivrmmmI_MenuName.trim().toLocaleLowerCase()
+        ]);
+        if (seenMenuKeys.has(duplicateKey)) return false;
+        seenMenuKeys.add(duplicateKey);
+        return true;
+    });
 
     useEffect(() => {
         const fetchGridData = async () => {

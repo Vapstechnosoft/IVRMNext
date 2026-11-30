@@ -5,7 +5,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { Input } from '@/components/ui/input';
 import type { MasterSubMenuINSDTO } from '@/types/super-admin/configuration-setting/master-sub-menu-ins';
 import { ArrowUpDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Minus, Search, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import type { SetOrderRequest } from '@/types/super-admin/configuration-setting/master-sub-menu-ins';
 import SetOrderModal from './set-order-modal';
@@ -14,9 +14,10 @@ interface SavedGridProps {
     data: MasterSubMenuINSDTO[];
     onDelete: (item: MasterSubMenuINSDTO) => void;
     onSaveOrder?: (payload: SetOrderRequest) => Promise<void>;
+    searchResetKey: number;
 }
 
-export default function SavedGrid({ data, onDelete, onSaveOrder }: SavedGridProps) {
+export default function SavedGrid({ data, onDelete, onSaveOrder, searchResetKey }: SavedGridProps) {
     const [searchTerm, setSearchTerm] = useState('');
     const [sortConfig, setSortConfig] = useState<{ key: keyof MasterSubMenuINSDTO; direction: 'asc' | 'desc' } | null>({
         key: 'ivrmmmI_MenuOrder',
@@ -28,6 +29,11 @@ export default function SavedGrid({ data, onDelete, onSaveOrder }: SavedGridProp
 
     const [isOpen, setIsOpen] = useState(true);
     const [isOrderModalOpen, setIsOrderModalOpen] = useState(false);
+
+    useEffect(() => {
+        setSearchTerm('');
+        setCurrentPage(1);
+    }, [searchResetKey]);
 
     const handleSort = (key: keyof MasterSubMenuINSDTO) => {
         let direction: 'asc' | 'desc' = 'asc';

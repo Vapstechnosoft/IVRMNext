@@ -29,6 +29,7 @@ import type {
     SetOrderRequest
 } from '@/types/super-admin/configuration-setting/master-menu-page-mapping-institutionwise';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { Loader2 } from 'lucide-react';
 import { parseAsInteger, parseAsString, useQueryState } from 'nuqs';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
@@ -53,14 +54,15 @@ type FormValues = z.infer<typeof formSchema>;
 
 export default function MasterMenuPageMappingInstitutionwisePage() {
     const [gridData, setGridData] = useState<GridDetailDTO[]>([]);
-    const [isLoading, setIsLoading] = useState(false);
     const [deleteTarget, setDeleteTarget] = useState<GridDetailDTO[] | null>(null);
     const [isDeleting, setIsDeleting] = useState(false);
     const [totalItems, setTotalItems] = useState(0);
+    const [activeRequests, setActiveRequests] = useState(0);
 
     // nuqs states for URL-synced pagination
     const [page, setPage] = useQueryState('page', parseAsInteger.withDefault(1).withOptions({ shallow: false }));
     const [pageSize, setPageSize] = useQueryState('page_size', parseAsInteger.withDefault(10).withOptions({ shallow: false }));
+    const [searchResetKey, setSearchResetKey] = useState(0);
     const [searchQuery, setSearchQuery] = useQueryState(
         'search',
         parseAsString.withDefault('').withOptions({ shallow: false, throttleMs: 500 })
@@ -78,6 +80,15 @@ export default function MasterMenuPageMappingInstitutionwisePage() {
 
     const selectedPages = useMemo(() => masterPages.filter((p) => p.checked), [masterPages]);
     const selectedDeleteItems = useMemo(() => gridData.filter((item) => item.checked), [gridData]);
+
+    const withLoading = useCallback(async <T,>(request: () => Promise<T>): Promise<T> => {
+        setActiveRequests((count) => count + 1);
+        try {
+            return await request();
+        } finally {
+            setActiveRequests((count) => count - 1);
+        }
+    }, []);
 
     const methods = useForm<FormValues>({
         resolver: zodResolver(formSchema),
@@ -102,10 +113,12 @@ export default function MasterMenuPageMappingInstitutionwisePage() {
 
         setIsMasterPagesLoading(true);
         try {
-            const response = await getMasterPageGrid(
-                Number.parseInt(selectedMI_Id),
-                Number.parseInt(selectedIVRMM_Id),
-                Number.parseInt(selectedIVRMMMI_Id)
+            const response = await withLoading(() =>
+                getMasterPageGrid(
+                    Number.parseInt(selectedMI_Id),
+                    Number.parseInt(selectedIVRMM_Id),
+                    Number.parseInt(selectedIVRMMMI_Id)
+                )
             );
 
             if (response.success) {
@@ -120,7 +133,7 @@ export default function MasterMenuPageMappingInstitutionwisePage() {
         } finally {
             setIsMasterPagesLoading(false);
         }
-    }, [selectedMI_Id, selectedIVRMM_Id, selectedIVRMMMI_Id]);
+    }, [selectedMI_Id, selectedIVRMM_Id, selectedIVRMMMI_Id, withLoading]);
 
     useEffect(() => {
         fetchMasterPages();
@@ -135,10 +148,12 @@ export default function MasterMenuPageMappingInstitutionwisePage() {
 
         setIsSavedMappingsLoading(true);
         try {
-            const response = await getSavedMappingGrid(
-                Number.parseInt(selectedMI_Id),
-                Number.parseInt(selectedIVRMM_Id),
-                Number.parseInt(selectedIVRMMMI_Id)
+            const response = await withLoading(() =>
+                getSavedMappingGrid(
+                    Number.parseInt(selectedMI_Id),
+                    Number.parseInt(selectedIVRMM_Id),
+                    Number.parseInt(selectedIVRMMMI_Id)
+                )
             );
 
             if (response.success) {
@@ -152,7 +167,7 @@ export default function MasterMenuPageMappingInstitutionwisePage() {
         } finally {
             setIsSavedMappingsLoading(false);
         }
-    }, [selectedMI_Id, selectedIVRMM_Id, selectedIVRMMMI_Id]);
+    }, [selectedMI_Id, selectedIVRMM_Id, selectedIVRMMMI_Id, withLoading]);
 
     useEffect(() => {
         fetchSavedMappings();
@@ -160,14 +175,13 @@ export default function MasterMenuPageMappingInstitutionwisePage() {
 
     // Fetch Grid Data (Server-side)
     const fetchGrid = useCallback(async () => {
-        setIsLoading(true);
         try {
             const params = {
                 page: page,
                 page_size: pageSize,
                 search_query: searchQuery
             };
-            const response = await getOnloadGrid(params);
+            const response = await withLoading(() => getOnloadGrid(params));
 
             if (response.success) {
                 const gridDetails = response.data?.gridDetails || [];
@@ -183,10 +197,8 @@ export default function MasterMenuPageMappingInstitutionwisePage() {
             toast.error(error.message || 'An error occurred while fetching grid data');
             setGridData([]);
             setTotalItems(0);
-        } finally {
-            setIsLoading(false);
         }
-    }, [page, pageSize, searchQuery]);
+    }, [page, pageSize, searchQuery, withLoading]);
 
     useEffect(() => {
         fetchGrid();
@@ -220,6 +232,17 @@ export default function MasterMenuPageMappingInstitutionwisePage() {
         setSetOrderList([]);
     };
 
+    const resetAfterMutation = async () => {
+        const queryStateNeedsReset = page !== 1 || searchQuery !== '';
+        handleCancel();
+        setSearchResetKey((key) => key + 1);
+        await Promise.all([setPage(1), setSearchQuery(null)]);
+
+        if (!queryStateNeedsReset) {
+            await fetchGrid();
+        }
+    };
+
     const handleSetOrder = async () => {
         if (!selectedMI_Id || !selectedIVRMM_Id || !selectedIVRMMMI_Id) {
             toast.warning('Please select Institution, Module and Sub Menu.');
@@ -228,10 +251,12 @@ export default function MasterMenuPageMappingInstitutionwisePage() {
 
         setIsSetOrderLoading(true);
         try {
-            const response = await getSetOrderList(
-                Number.parseInt(selectedMI_Id),
-                Number.parseInt(selectedIVRMM_Id),
-                Number.parseInt(selectedIVRMMMI_Id)
+            const response = await withLoading(() =>
+                getSetOrderList(
+                    Number.parseInt(selectedMI_Id),
+                    Number.parseInt(selectedIVRMM_Id),
+                    Number.parseInt(selectedIVRMMMI_Id)
+                )
             );
 
             if (response.success) {
@@ -249,7 +274,6 @@ export default function MasterMenuPageMappingInstitutionwisePage() {
     };
 
     const onSaveOrder = async (updatedList: SetOrderDTO[]) => {
-        setIsLoading(true);
         try {
             const payload: SetOrderRequest = {
                 pages: updatedList.map((item) => ({
@@ -260,7 +284,7 @@ export default function MasterMenuPageMappingInstitutionwisePage() {
                 }))
             };
 
-            const response = await saveSetOrder(payload);
+            const response = await withLoading(() => saveSetOrder(payload));
             console.log('onSaveOrder Server Response:', response);
             if (response.success) {
                 toast.success(response.message || 'Order updated successfully');
@@ -272,8 +296,6 @@ export default function MasterMenuPageMappingInstitutionwisePage() {
         } catch (error: any) {
             console.error('onSaveOrder error:', error);
             toast.error(error.message || 'An error occurred while saving the order');
-        } finally {
-            setIsLoading(false);
         }
     };
 
@@ -289,7 +311,6 @@ export default function MasterMenuPageMappingInstitutionwisePage() {
         if (!deleteTarget?.length) return;
 
         setIsDeleting(true);
-        setIsLoading(true);
         try {
             const payload = {
                 MI_Id: deleteTarget[0]?.mI_Id ?? (selectedMI_Id ? Number.parseInt(selectedMI_Id, 10) : 0),
@@ -298,11 +319,11 @@ export default function MasterMenuPageMappingInstitutionwisePage() {
                 }))
             };
 
-            const response = await deleteMasterMenuPageMapping(payload);
+            const response = await withLoading(() => deleteMasterMenuPageMapping(payload));
 
             if (response.success) {
                 toast.success(response.message || 'Mapping(s) deleted successfully');
-                await fetchGrid();
+                await resetAfterMutation();
             } else {
                 const detail = response.message || 'Unknown error';
                 const raw = JSON.stringify(response);
@@ -314,7 +335,6 @@ export default function MasterMenuPageMappingInstitutionwisePage() {
             console.error('handleDelete error:', error);
             toast.error(error.message || 'An unexpected error occurred');
         } finally {
-            setIsLoading(false);
             setIsDeleting(false);
             setDeleteTarget(null);
             handleToggleAll(false);
@@ -338,21 +358,17 @@ export default function MasterMenuPageMappingInstitutionwisePage() {
         };
 
         console.log('Save Payload:', payload);
-        setIsLoading(true);
         try {
-            const response = await saveMasterMenuPageMapping(payload);
+            const response = await withLoading(() => saveMasterMenuPageMapping(payload));
             if (response.success) {
                 toast.success(response.message || 'Mapping saved successfully');
-                handleCancel();
-                await fetchGrid();
+                await resetAfterMutation();
             } else {
                 toast.error(response.message || 'Failed to save mapping');
             }
         } catch (error: any) {
             console.error('onSubmit error:', error);
             toast.error(error.message || 'An error occurred while saving the mapping');
-        } finally {
-            setIsLoading(false);
         }
     };
 
@@ -365,7 +381,7 @@ export default function MasterMenuPageMappingInstitutionwisePage() {
                 <CardContent>
                     <FormProvider {...methods}>
                         <form onSubmit={methods.handleSubmit(onSubmit)} className='space-y-6'>
-                            <SelectionForm />
+                            <SelectionForm withLoading={withLoading} />
                             {selectedIVRMMMI_Id && (
                                 <MasterPagesGrid
                                     data={masterPages}
@@ -399,7 +415,6 @@ export default function MasterMenuPageMappingInstitutionwisePage() {
                         data={gridData}
                         onToggleRow={handleToggleRow}
                         onToggleAll={handleToggleAll}
-                        isLoading={isLoading}
                         totalItems={totalItems}
                         page={page}
                         pageSize={pageSize}
@@ -407,6 +422,7 @@ export default function MasterMenuPageMappingInstitutionwisePage() {
                         onPageSizeChange={setPageSize}
                         onSearchChange={setSearchQuery}
                         initialSearch={searchQuery}
+                        searchResetKey={searchResetKey}
                     />
                 </CardContent>
             </Card>
@@ -459,6 +475,14 @@ export default function MasterMenuPageMappingInstitutionwisePage() {
                 // I might need to lift the institutions state or just use a placeholder for now.
                 // Actually, let's just pass undefined or use a prop if I find it.
             />
+            {activeRequests > 0 && (
+                <output className='fixed inset-0 z-[100] flex items-center justify-center bg-background/50' aria-live='polite'>
+                    <span className='flex items-center gap-3 rounded-md border bg-background px-5 py-4 shadow-lg'>
+                        <Loader2 className='h-6 w-6 animate-spin text-primary' />
+                        <span className='font-medium'>Loading...</span>
+                    </span>
+                </output>
+            )}
         </div>
     );
 }
