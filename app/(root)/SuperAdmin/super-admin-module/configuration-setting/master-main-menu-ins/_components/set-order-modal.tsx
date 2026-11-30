@@ -45,6 +45,22 @@ function SortableMenuRow({ item, index, draggedIndex, onChange, onDragStart, onD
                 <div className='flex items-center gap-2'>
                     <button
                         type='button'
+                        aria-label={`Reorder ${item.modulename}`}
+                        className='cursor-grab rounded p-1 hover:bg-slate-100 active:cursor-grabbing'>
+                        <GripVertical className='h-4 w-4 text-slate-500' />
+                    </button>
+                    <Input
+                        value={item.modulename}
+                        onChange={(event) => onChange(item.ivrmmmI_Id, 'modulename', event.target.value)}
+                        aria-label='Menu name'
+                        className='h-9 min-w-32'
+                    />
+                </div>
+            </td>
+            <td className='border p-2'>
+                <div className='flex items-center gap-2'>
+                    <button
+                        type='button'
                         aria-label={`Reorder ${item.ivrmmmI_MenuName}`}
                         className='cursor-grab rounded p-1 hover:bg-slate-100 active:cursor-grabbing'>
                         <GripVertical className='h-4 w-4 text-slate-500' />
@@ -188,6 +204,7 @@ export default function SetOrderModal({ isOpen, data, onClose, onSave }: SetOrde
                         <thead className='sticky top-0 bg-primary text-primary-foreground'>
                             <tr>
                                 <th className='border p-2'>SLNO</th>
+                                <th className='border p-2'>Module Name</th>
                                 <th className='border p-2'>Menu Name</th>
                                 <th className='border p-2'>Icon</th>
                                 <th className='border p-2'>Color</th>

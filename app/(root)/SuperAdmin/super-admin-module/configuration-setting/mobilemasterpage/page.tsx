@@ -17,7 +17,7 @@ import {
 } from '@/server/super-admin/configuration-setting/mobilemasterpage';
 import type { IMobileMasterPage } from '@/types/super-admin/configuration-setting/mobilemasterpage';
 import { Loader2 } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { MobileMasterPageForm } from './_components/mobile-master-page-form';
 import { MobileMasterPageGrid } from './_components/mobile-master-page-grid';
@@ -25,7 +25,9 @@ import { MobileMasterPageGrid } from './_components/mobile-master-page-grid';
 export default function MobileMasterPage() {
     const [data, setData] = useState<IMobileMasterPage[]>([]);
     const [loading, setLoading] = useState(true);
+    const [hasLoaded, setHasLoaded] = useState(false);
     const [selectedRow, setSelectedRow] = useState<IMobileMasterPage | null>(null);
+    const [editingRowId, setEditingRowId] = useState<number | null>(null);
     const [rowToDelete, setRowToDelete] = useState<IMobileMasterPage | null>(null);
     const [isDeleting, setIsDeleting] = useState(false);
 
@@ -34,27 +36,72 @@ export default function MobileMasterPage() {
     const [pageSize, setPageSize] = useState(10);
     const [total, setTotal] = useState(0);
     const [searchTerm, setSearchTerm] = useState('');
+    const fetchRequestId = useRef(0);
+    const allRecordsRef = useRef<IMobileMasterPage[] | null>(null);
 
     const fetchData = useCallback(
         async (page = 1, search = '') => {
+            const requestId = ++fetchRequestId.current;
             setLoading(true);
             try {
+                const normalizedSearch = search.trim().toLocaleLowerCase();
+                if (normalizedSearch) {
+                    let allRecords = allRecordsRef.current;
+                    if (!allRecords) {
+                        const firstPage = await getMobileMasterPages({ page: 1, page_size: pageSize });
+                        if (requestId !== fetchRequestId.current) return;
+                        if (!firstPage.success) {
+                            toast.error(firstPage.message);
+                            return;
+                        }
+
+                        allRecords = [...firstPage.data];
+                        const totalPages = Math.ceil((firstPage.total ?? firstPage.data.length) / pageSize);
+                        for (let nextPage = 2; nextPage <= totalPages; nextPage++) {
+                            const result = await getMobileMasterPages({ page: nextPage, page_size: pageSize });
+                            if (requestId !== fetchRequestId.current) return;
+                            if (!result.success) {
+                                toast.error(result.message);
+                                return;
+                            }
+                            allRecords.push(...result.data);
+                        }
+                        allRecordsRef.current = allRecords;
+                    }
+
+                    if (requestId !== fetchRequestId.current) return;
+                    const filteredRecords = allRecords.filter(
+                        (row) =>
+                            row.ivrmmaP_AppPageName?.toLocaleLowerCase().includes(normalizedSearch) ||
+                            row.ivrmmaP_Displayname?.toLocaleLowerCase().includes(normalizedSearch)
+                    );
+                    const firstIndex = (page - 1) * pageSize;
+                    setData(filteredRecords.slice(firstIndex, firstIndex + pageSize));
+                    setTotal(filteredRecords.length);
+                    setCurrentPage(page);
+                    return;
+                }
+
                 const result = await getMobileMasterPages({
                     page: page,
-                    page_size: pageSize,
-                    search_query: search
+                    page_size: pageSize
                 });
-                if (result.success) {
+                if (requestId === fetchRequestId.current && result.success) {
                     setData(result.data);
                     setTotal(result.total ?? 0);
                     setCurrentPage(result.page ?? 1);
-                } else {
+                } else if (requestId === fetchRequestId.current) {
                     toast.error(result.message);
                 }
             } catch (error) {
-                toast.error('Failed to fetch data');
+                if (requestId === fetchRequestId.current) {
+                    toast.error('Failed to fetch data');
+                }
             } finally {
-                setLoading(false);
+                if (requestId === fetchRequestId.current) {
+                    setLoading(false);
+                    setHasLoaded(true);
+                }
             }
         },
         [pageSize]
@@ -65,6 +112,7 @@ export default function MobileMasterPage() {
     }, [fetchData, currentPage, searchTerm]);
 
     const handleEdit = async (row: IMobileMasterPage) => {
+        setEditingRowId(row.ivrmmaP_Id);
         try {
             const result = await getMobileMasterPageById(row.ivrmmaP_Id);
             if (result.success && result.data) {
@@ -75,6 +123,8 @@ export default function MobileMasterPage() {
             }
         } catch (error) {
             toast.error('Failed to fetch record details for editing');
+        } finally {
+            setEditingRowId(null);
         }
     };
 
@@ -90,6 +140,7 @@ export default function MobileMasterPage() {
             const result = await deleteMobileMasterPage(rowToDelete.ivrmmaP_Id);
             if (result.success) {
                 toast.success(result.message);
+                allRecordsRef.current = null;
                 fetchData(currentPage, searchTerm);
             } else {
                 toast.error(result.message);
@@ -104,6 +155,7 @@ export default function MobileMasterPage() {
 
     const handleFormSuccess = () => {
         setSelectedRow(null);
+        allRecordsRef.current = null;
         fetchData(currentPage, searchTerm);
     };
 
@@ -112,62 +164,69 @@ export default function MobileMasterPage() {
     };
 
     return (
-        <div className='fade-in mx-auto flex max-w-7xl animate-in flex-col gap-8 p-6 duration-500'>
-            {/* Form Section */}
-            <section className='w-full'>
-                <MobileMasterPageForm selectedRow={selectedRow} onSuccess={handleFormSuccess} onCancel={handleFormCancel} />
-            </section>
+        <div className='min-h-screen'>
+            <div className='container space-y-4 p-1'>
+                {/* Form Section */}
+                <section className='w-full'>
+                    <MobileMasterPageForm selectedRow={selectedRow} onSuccess={handleFormSuccess} onCancel={handleFormCancel} />
+                </section>
 
-            {/* Grid Section */}
-            <section className='w-full'>
-                {loading ? (
-                    <div className='flex h-64 flex-col items-center justify-center rounded-xl border border-[#7C3AED]/10 bg-white/50 shadow-sm backdrop-blur-sm'>
-                        <Loader2 className='mb-4 h-10 w-10 animate-spin text-[#7C3AED]' />
-                        <p className='animate-pulse font-medium text-[#7C3AED]'>Loading amazing pages...</p>
-                    </div>
-                ) : (
-                    <MobileMasterPageGrid
-                        data={data}
-                        total={total}
-                        currentPage={currentPage}
-                        pageSize={pageSize}
-                        searchTerm={searchTerm}
-                        onSearchChange={(val: string) => {
-                            setSearchTerm(val);
-                            setCurrentPage(1);
-                        }}
-                        onPageChange={setCurrentPage}
-                        onEdit={handleEdit}
-                        onDelete={handleDeleteClick}
-                    />
-                )}
-            </section>
+                {/* Grid Section */}
+                <section className='w-full'>
+                    {loading && !hasLoaded ? (
+                        <div className='flex h-64 flex-col items-center justify-center rounded-xl border border-[#7C3AED]/10 bg-white/50 shadow-sm backdrop-blur-sm'>
+                            <Loader2 className='mb-4 h-10 w-10 animate-spin text-[#7C3AED]' />
+                            <p className='animate-pulse font-medium text-[#7C3AED]'>Loading pages...</p>
+                        </div>
+                    ) : (
+                        <MobileMasterPageGrid
+                            data={data}
+                            total={total}
+                            currentPage={currentPage}
+                            pageSize={pageSize}
+                            searchTerm={searchTerm}
+                            isLoading={loading}
+                            onSearchChange={(val: string) => {
+                                setSearchTerm(val);
+                                setCurrentPage(1);
+                            }}
+                            onPageChange={setCurrentPage}
+                            onEdit={handleEdit}
+                            editingRowId={editingRowId}
+                            onDelete={handleDeleteClick}
+                        />
+                    )}
+                </section>
 
-            {/* Delete Confirmation Dialog */}
-            <AlertDialog open={!!rowToDelete} onOpenChange={(open) => !open && setRowToDelete(null)}>
-                <AlertDialogContent className='border-[#7C3AED]/20 shadow-2xl'>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle className='font-bold text-[#1E293B]'>Are you absolutely sure?</AlertDialogTitle>
-                        <AlertDialogDescription className='text-[#64748B]'>
-                            This action cannot be undone. This will permanently delete the page{' '}
-                            <span className='font-bold text-[#7C3AED]'>"{rowToDelete?.ivrmmaP_AppPageName}"</span>.
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel className='border-[#7C3AED] text-[#7C3AED] hover:bg-[#F3E8FF]'>Cancel</AlertDialogCancel>
-                        <AlertDialogAction onClick={confirmDelete} disabled={isDeleting} className='bg-red-500 text-white hover:bg-red-600'>
-                            {isDeleting ? (
-                                <>
-                                    <Loader2 className='mr-2 h-4 w-4 animate-spin' />
-                                    Deleting...
-                                </>
-                            ) : (
-                                'Yes, Delete'
-                            )}
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+                {/* Delete Confirmation Dialog */}
+                <AlertDialog open={!!rowToDelete} onOpenChange={(open) => !open && setRowToDelete(null)}>
+                    <AlertDialogContent className='border-[#7C3AED]/20 shadow-2xl'>
+                        <AlertDialogHeader>
+                            <AlertDialogTitle className='font-bold text-[#1E293B]'>Are you absolutely sure?</AlertDialogTitle>
+                            <AlertDialogDescription className='text-[#64748B]'>
+                                This action cannot be undone. This will permanently delete the page{' '}
+                                <span className='font-bold text-[#7C3AED]'>"{rowToDelete?.ivrmmaP_AppPageName}"</span>.
+                            </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                            <AlertDialogCancel className='border-[#7C3AED] text-[#7C3AED] hover:bg-[#F3E8FF]'>Cancel</AlertDialogCancel>
+                            <AlertDialogAction
+                                onClick={confirmDelete}
+                                disabled={isDeleting}
+                                className='bg-red-500 text-white hover:bg-red-600'>
+                                {isDeleting ? (
+                                    <>
+                                        <Loader2 className='mr-2 h-4 w-4 animate-spin' />
+                                        Deleting...
+                                    </>
+                                ) : (
+                                    'Yes, Delete'
+                                )}
+                            </AlertDialogAction>
+                        </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
+            </div>
         </div>
     );
 }

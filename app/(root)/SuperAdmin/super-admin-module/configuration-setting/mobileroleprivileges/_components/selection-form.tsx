@@ -1,6 +1,6 @@
 'use client';
 
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { FormError, Label } from '@/components/ui/extension/field';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import type { InstitutionDropdown, RoleDropdown } from '@/types/super-admin/configuration-setting/mobileroleprivileges';
@@ -26,7 +26,6 @@ interface MobileRolePrivilegesSelectionFormProps {
 
 export function MobileRolePrivilegesSelectionForm({ institutions, roles, onSubmit, isLoading }: MobileRolePrivilegesSelectionFormProps) {
     const {
-        handleSubmit,
         setValue,
         watch,
         formState: { errors }
@@ -55,67 +54,63 @@ export function MobileRolePrivilegesSelectionForm({ institutions, roles, onSubmi
     };
 
     return (
-        <Card className='w-full'>
-            <CardHeader className='bg-slate-50/50 pb-4'>
-                <CardTitle className='flex items-center font-bold text-slate-800 text-xl'>
-                    <div className='mr-3 h-8 w-2 rounded-full bg-[#7C3AED]' />
-                    Mobile Role Privileges Selection
-                </CardTitle>
-            </CardHeader>
-            <CardContent className='pt-6'>
-                <form className='space-y-6'>
-                    <div className='grid grid-cols-1 gap-6 md:grid-cols-2'>
-                        <div className='space-y-2'>
-                            <Label className='font-semibold text-sm'>
-                                Institution Name <span className='text-red-500'>*</span>
-                            </Label>
-                            <Select onValueChange={(value) => setValue('mI_Id', value)} value={selectedMI}>
-                                <SelectTrigger className='w-full border-slate-200 bg-white transition-all hover:border-[#7C3AED]/30 focus:ring-[#7C3AED]/20'>
-                                    <SelectValue
-                                        placeholder={
-                                            institutions.length > 0 ? `Select Institute (${institutions.length})` : 'Select Institute'
-                                        }
-                                    />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {institutions.map((inst) => (
-                                        <SelectItem key={inst.mI_Id} value={inst.mI_Id.toString()}>
-                                            {inst.mI_Name}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                            {errors.mI_Id?.message && <FormError>{errors.mI_Id.message}</FormError>}
-                        </div>
-
-                        <div className='space-y-2'>
-                            <Label className='font-semibold text-sm'>
-                                Role Name <span className='text-red-500'>*</span>
-                            </Label>
-                            <Select onValueChange={(value) => setValue('ivrmrT_Id', value)} value={selectedRole}>
-                                <SelectTrigger className='w-full border-slate-200 bg-white transition-all hover:border-[#7C3AED]/30 focus:ring-[#7C3AED]/20'>
-                                    <SelectValue placeholder={roles.length > 0 ? `Select Role (${roles.length})` : 'Select Role'} />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {roles.map((role) => (
-                                        <SelectItem key={role.ivrmrT_Id} value={role.ivrmrT_Id.toString()}>
-                                            {role.ivrmrT_Role}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                            {errors.ivrmrT_Id?.message && <FormError>{errors.ivrmrT_Id.message}</FormError>}
-                        </div>
+        <Card className='w-full rounded-lg border bg-white px-5 py-4 shadow-sm'>
+            <form className='space-y-3'>
+                <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 sm:items-center'>
+                    <div className='flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4'>
+                        <Label className='whitespace-nowrap font-semibold text-sm'>
+                            Institution Name <span className='text-red-500'>*</span>
+                        </Label>
+                        <Select onValueChange={(value) => setValue('mI_Id', value)} value={selectedMI}>
+                            <SelectTrigger className='w-full border-slate-200 bg-white sm:flex-1'>
+                                <SelectValue
+                                    placeholder={
+                                        institutions.length > 0 ? `Select Institute (${institutions.length})` : 'Select Institute'
+                                    }
+                                />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {institutions.map((inst) => (
+                                    <SelectItem key={inst.mI_Id} value={inst.mI_Id.toString()}>
+                                        {inst.mI_Name}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
                     </div>
 
-                    {isLoading && (
-                        <div className='flex animate-pulse items-center justify-center gap-2 py-2 font-medium text-slate-500'>
-                            <Loader2 className='h-4 w-4 animate-spin text-[#7C3AED]' />
-                            Fetching records...
-                        </div>
-                    )}
-                </form>
-            </CardContent>
+                    <div className='flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4'>
+                        <Label className='whitespace-nowrap font-semibold text-sm'>
+                            Role Name <span className='text-red-500'>*</span>
+                        </Label>
+                        <Select onValueChange={(value) => setValue('ivrmrT_Id', value)} value={selectedRole}>
+                            <SelectTrigger className='w-full border-slate-200 bg-white sm:flex-1'>
+                                <SelectValue placeholder={roles.length > 0 ? `Select Role (${roles.length})` : 'Select Role'} />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {roles.map((role) => (
+                                    <SelectItem key={role.ivrmrT_Id} value={role.ivrmrT_Id.toString()}>
+                                        {role.ivrmrT_Role}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                </div>
+
+                {(errors.mI_Id?.message || errors.ivrmrT_Id?.message) && (
+                    <div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
+                        <div>{errors.mI_Id?.message && <FormError>{errors.mI_Id.message}</FormError>}</div>
+                        <div>{errors.ivrmrT_Id?.message && <FormError>{errors.ivrmrT_Id.message}</FormError>}</div>
+                    </div>
+                )}
+                {isLoading && (
+                    <div className='flex animate-pulse items-center justify-center gap-2 py-1 font-medium text-slate-500'>
+                        <Loader2 className='h-4 w-4 animate-spin text-[#7C3AED]' />
+                        Fetching records...
+                    </div>
+                )}
+            </form>
         </Card>
     );
 }
