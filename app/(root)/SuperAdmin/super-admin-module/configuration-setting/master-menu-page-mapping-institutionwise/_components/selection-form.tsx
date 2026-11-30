@@ -17,7 +17,11 @@ import type {
 import { useEffect, useState } from 'react';
 import { Controller, useFormContext } from 'react-hook-form';
 
-export default function SelectionForm() {
+interface SelectionFormProps {
+    withLoading: <T,>(request: () => Promise<T>) => Promise<T>;
+}
+
+export default function SelectionForm({ withLoading }: SelectionFormProps) {
     const {
         control,
         watch,
@@ -37,19 +41,19 @@ export default function SelectionForm() {
     // Load Institutions on Mount
     useEffect(() => {
         const loadInstitutions = async () => {
-            const response = await getInstitutionDropdown();
+            const response = await withLoading(() => getInstitutionDropdown());
             if (response.success && response.data?.institutionList) {
                 setInstitutions(response.data.institutionList);
             }
         };
         loadInstitutions();
-    }, []);
+    }, [withLoading]);
 
     // Load Modules when Institution changes
     useEffect(() => {
         const loadModules = async () => {
             if (selectedMI_Id) {
-                const response = await getModuleDropdown(Number.parseInt(selectedMI_Id));
+                const response = await withLoading(() => getModuleDropdown(Number.parseInt(selectedMI_Id)));
                 if (response.success && response.data?.moduleList) {
                     setModules(response.data.moduleList);
                     console.log('Modules loaded:', response.data.moduleList);
@@ -61,13 +65,15 @@ export default function SelectionForm() {
             }
         };
         loadModules();
-    }, [selectedMI_Id]);
+    }, [selectedMI_Id, withLoading]);
 
     // Load Main Menus when Module changes
     useEffect(() => {
         const loadMainMenus = async () => {
             if (selectedMI_Id && selectedIVRMM_Id) {
-                const response = await getMainMenuDropdown(Number.parseInt(selectedMI_Id), Number.parseInt(selectedIVRMM_Id));
+                const response = await withLoading(() =>
+                    getMainMenuDropdown(Number.parseInt(selectedMI_Id), Number.parseInt(selectedIVRMM_Id))
+                );
                 if (response.success && response.data?.mainMenuList) {
                     setMainMenus(response.data.mainMenuList);
                     console.log('Main Menus loaded:', response.data.mainMenuList);
@@ -79,13 +85,15 @@ export default function SelectionForm() {
             }
         };
         loadMainMenus();
-    }, [selectedIVRMM_Id, selectedMI_Id]);
+    }, [selectedIVRMM_Id, selectedMI_Id, withLoading]);
 
     // Load Sub Menus when Main Menu changes
     useEffect(() => {
         const loadSubMenus = async () => {
             if (selectedMI_Id && selectedIVRMM_Id && selectedIVRMMMI_Id) {
-                const response = await getSubMenuDropdown(Number.parseInt(selectedMI_Id), Number.parseInt(selectedIVRMM_Id));
+                const response = await withLoading(() =>
+                    getSubMenuDropdown(Number.parseInt(selectedMI_Id), Number.parseInt(selectedIVRMM_Id))
+                );
                 if (response.success && response.data?.subMenuList) {
                     setSubMenus(response.data.subMenuList);
                     console.log('Sub Menus loaded:', response.data.subMenuList);
@@ -97,7 +105,7 @@ export default function SelectionForm() {
             }
         };
         loadSubMenus();
-    }, [selectedIVRMMMI_Id, selectedMI_Id]);
+    }, [selectedIVRMMMI_Id, selectedMI_Id, selectedIVRMM_Id, withLoading]);
 
     return (
         <div className='mx-auto grid max-w-4xl grid-cols-1 gap-6 md:grid-cols-2'>
