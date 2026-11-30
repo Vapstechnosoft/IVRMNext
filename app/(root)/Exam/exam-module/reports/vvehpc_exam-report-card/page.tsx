@@ -60,23 +60,23 @@ export default function ProgressCardReportPage() {
             } catch (apiErr: any) {
                 console.warn('API error from getExamReportCard:', apiErr);
                 const errMsg = String(apiErr?.message || '');
-                if (errMsg.includes('ESTMP_TotalObtMarks') || errMsg.includes('System.Decimal')) {
-                    toast.warning(
-                        'Student marks calculation has not been processed in the database for this exam. Generating preview progress card with student details.',
-                        { duration: 8000 }
-                    );
-                    flatRows = generateStaticData(payload);
-                    isPreview = true;
-                } else {
-                    throw apiErr;
-                }
+                // if (errMsg.includes('ESTMP_TotalObtMarks') || errMsg.includes('System.Decimal')) {
+                //     toast.warning(
+                //         'Student marks calculation has not been processed in the database for this exam. Generating preview progress card with student details.',
+                //         { duration: 8000 }
+                //     );
+                //     flatRows = generateStaticData(payload);
+                //     isPreview = true;
+                // } else {
+                //     throw apiErr;
+                // }
             }
 
-            if (!flatRows || flatRows.length === 0) {
-                console.warn('No records returned, generating preview cards for selected student(s)');
-                flatRows = generateStaticData(payload);
-                isPreview = true;
-            }
+            // if (!flatRows || flatRows.length === 0) {
+            //     console.warn('No records returned, generating preview cards for selected student(s)');
+            //     flatRows = generateStaticData(payload);
+            //     isPreview = true;
+            // }
 
             console.log('progress card report response Data', flatRows);
 
@@ -160,7 +160,8 @@ export default function ProgressCardReportPage() {
             setYear(firstRow.asmaY_Year ?? firstRow.ASMAY_Year ?? payload.selectedYearName ?? new Date().getFullYear().toString());
             setIsReportVisible(true);
             if (!isPreview) {
-                toast.success(`${studentMap.size} progress card(s) generated successfully!`);
+                toast.warning('No Progress Card Found for the selected student(s).');
+                // toast.success(`${studentMap.size} progress card(s) generated successfully!`);
             }
         } catch (e: any) {
             console.error('Progress Card Report Error:', e);
@@ -288,7 +289,7 @@ export default function ProgressCardReportPage() {
     return (
         <div className='container mx-auto space-y-6 p-4'>
             <CollapsibleSection title='Progress Card Report' defaultOpen>
-                <ProgressCardReportForm onSuccess={handleReportSuccess} />
+                <ProgressCardReportForm onSuccess={handleReportSuccess} onPrint={handlePrint} canPrint={isReportVisible} />
             </CollapsibleSection>
 
             {isReportVisible && (
@@ -301,7 +302,6 @@ export default function ProgressCardReportPage() {
                         examName={examName}
                         examCode={examCode}
                         year={year}
-                        onPrint={handlePrint}
                     />
                 </CollapsibleSection>
             )}
