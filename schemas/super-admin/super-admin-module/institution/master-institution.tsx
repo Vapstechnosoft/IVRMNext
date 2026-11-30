@@ -59,7 +59,11 @@ export const institutionMasterSchema = {
         mI_Address2: createStringSchema('Address2', 6, 40),
         ivrmmC_Id: z.number({ required_error: 'Select Country' }).min(1, 'Select Country'),
         ivrmmcT_Name: createStringOnlySchema('City', 3, 50),
-        mI_FaxNo: z.string().optional(),
+mI_FaxNo: z.coerce
+    .number({ invalid_type_error: 'Fax number must contain only digits' })
+    .int()
+    .nonnegative()
+    .optional(),
 
         mI_FontSize: z.string().optional(),
         mI_SchoolCollegeFlag: z.string().optional(),

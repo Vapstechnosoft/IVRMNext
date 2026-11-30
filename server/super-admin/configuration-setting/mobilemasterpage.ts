@@ -5,7 +5,7 @@ import { mobileMasterPageSchema } from '@/schemas/super-admin/configuration-sett
 import type { IMobileMasterPage } from '@/types/super-admin/configuration-setting/mobilemasterpage';
 import { revalidatePath } from 'next/cache';
 
-const FACADE = 'Mobile_Master_Page';
+const FACADE = '/Mobile_Master_Page';
 
 export async function getMobileMasterPages(searchParams: any = {}) {
     try {
