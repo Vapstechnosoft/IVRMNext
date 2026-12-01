@@ -102,7 +102,7 @@ export default function CumulativeReportPrintView({
             .reduce((acc, s) => acc + (Number(s.estmpS_MaxMarks) || 0), 0);
         if (subjectsMax > 0) return subjectsMax;
 
-        return (student.estmP_TotalMaxMarks != null && student.estmP_TotalMaxMarks !== 0 && student.estmP_TotalMaxMarks !== '0')
+        return (student.estmP_TotalMaxMarks != null && student.estmP_TotalMaxMarks !== 0)
             ? student.estmP_TotalMaxMarks
             : '-';
     };
@@ -123,10 +123,10 @@ export default function CumulativeReportPrintView({
             return acc;
         }, 0) ?? 0;
         if (hasMarks) return validObt;
-        return (student.estmP_TotalObtMarks != null && student.estmP_TotalObtMarks !== 0 && student.estmP_TotalObtMarks !== '0') ? student.estmP_TotalObtMarks : '-';
+         return (student.estmP_TotalMaxMarks != null && student.estmP_TotalMaxMarks !== 0)
+            ? student.estmP_TotalMaxMarks
+            : '-';
     };
-
-    const schoolName = headerInfo.mI_Name || institution?.mI_Name || "BALDWIN BOYS' HIGH SCHOOL";
 
     return (
         <>
@@ -191,15 +191,6 @@ export default function CumulativeReportPrintView({
                         print-color-adjust: exact !important;
                     }
 
-                    .print-header-title {
-                        font-size: 16px !important;
-                        font-weight: 800 !important;
-                        text-align: center !important;
-                        text-transform: uppercase !important;
-                        margin-bottom: 2px !important;
-                        color: #000 !important;
-                    }
-
                     .print-header-subtitle {
                         font-size: 12px !important;
                         font-weight: 700 !important;
@@ -254,7 +245,7 @@ export default function CumulativeReportPrintView({
                         </div>
                     ) : null}
 
-                    <div className='print-header-title'>{schoolName}</div>
+                    {/* <div className='print-header-title'>{schoolName}</div> */}
                     <div className='print-header-subtitle'>CLASS WISE CUMULATIVE REPORT</div>
 
                     <div className='print-meta-grid'>

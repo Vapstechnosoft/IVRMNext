@@ -75,16 +75,6 @@ export const BaseExamSubjectSchema = {
                 message: 'Min marks must be ≤ Max marks',
                 path: ['eyceS_MinMarks']
             }
-        )
-        .refine(
-            (data) =>
-                data.eyceS_MarksEntryMax === undefined ||
-                data.eyceS_MaxMarks === undefined ||
-                data.eyceS_MarksEntryMax <= data.eyceS_MaxMarks,
-            {
-                message: 'Marks entry max cannot exceed Max marks',
-                path: ['eyceS_MarksEntryMax']
-            }
         ),
 
     delete: z.object({
@@ -950,16 +940,6 @@ export default function SubjectTableWithValidation({
                 errorsForRow.eyceS_MinMarks = 'Min marks must be ≤ Max marks';
             }
 
-            if (
-                row.eyceS_MarksEntryMax !== '' &&
-                row.eyceS_MaxMarks !== '' &&
-                row.eyceS_MarksEntryMax !== null &&
-                row.eyceS_MaxMarks !== null &&
-                Number(row.eyceS_MarksEntryMax) > Number(row.eyceS_MaxMarks)
-            ) {
-                errorsForRow.eyceS_MarksEntryMax = 'Max entry marks cannot exceed Max marks';
-            }
-
             if (Object.keys(errorsForRow).length > 0) {
                 rowErrors[row.ismS_Id] = errorsForRow;
             }
@@ -1257,15 +1237,7 @@ export default function SubjectTableWithValidation({
                         />
                     )}
                 </>
-            ) : (
-                <div className='rounded-lg border border-amber-200 bg-amber-50/60 p-6 text-center'>
-                    <p className='font-semibold text-amber-900 text-sm'>No Subjects Mapped to this Category</p>
-                    <p className='mt-1 text-amber-700 text-xs'>
-                        Please map subjects for this academic year and category in{' '}
-                        <span className='font-medium underline'>Yearly Category Subject Mapping</span> first.
-                    </p>
-                </div>
-            )}
+            ) : null}
         </div>
     );
 }

@@ -271,7 +271,7 @@ export default function MasterMainMenuINSPage() {
             toast.success(`Saved ${successCount} items successfully.${failCount > 0 ? ` Failed: ${failCount}` : ''}`);
             window.setTimeout(() => window.location.reload(), 100);
         } else if (failCount > 0) {
-            toast.error('Failed to save selected items.');
+            toast.error('Duplicate records are found /Failed to save selected items');
         }
     };
 

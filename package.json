@@ -28,6 +28,7 @@
         "hutchings-beta1": "env-cmd -f .env.hutchings-beta1 next dev",
         "stjames-beta1": "env-cmd -f .env.stjames-beta1 next dev",
         "shared1-beta": "env-cmd -f .env.shared1-beta next dev",
+        "shared1-live": "env-cmd -f .env.shared1-live next dev",
         "shared2-beta": "env-cmd -f .env.shared2-beta next dev",
         "shared3-beta": "env-cmd -f .env.shared3-beta next dev",
         "shared-beta": "env-cmd -f .env.shared-beta next dev",
