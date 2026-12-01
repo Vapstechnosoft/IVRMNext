@@ -53,6 +53,7 @@
         "build-nda-beta": "cp .env.nda-beta .env.local && next build",
         "build-stjames-beta1": "cp .env.stjames-beta1 .env.local && next build",
         "build-shared1-beta": "cp .env.shared1-beta .env.local && next build",
+        "build-shared1-live": "cp .env.shared1-live .env.local && cross-env NODE_OPTIONS=--max-old-space-size=4096 next build",
         "build-calcutta-beta": "cp .env.calcutta-beta .env.local && next build",
         "build-shared2-beta": "cp .env.shared2-beta .env.local && next build",
         "build-shared3-beta": "cp .env.shared3-beta .env.local && next build",
