@@ -184,13 +184,7 @@ export default function MasterSubMenuINSPage() {
                 const response = await setMasterSubMenuINSOrder(payload);
                 if (response.success) {
                     toast.success(response.message);
-                    const mi_id = institutionId ? Number.parseInt(institutionId) : 0;
-                    const gridResponse = await getMasterSubMenuINSList(mi_id);
-                    if (gridResponse.success && gridResponse.data?.gridDetails) {
-                        setGridData(gridResponse.data.gridDetails);
-                    } else {
-                        toast.error(gridResponse.message || 'Failed to refresh grid data');
-                    }
+                    window.location.reload();
                 } else {
                     toast.error(response.message);
                 }
@@ -218,12 +212,7 @@ export default function MasterSubMenuINSPage() {
 
             {subMenuData.length > 0 && <SubMenuList data={subMenuData} onSave={handleSaveSubMenus} onClear={handleClearSubMenus} />}
 
-            <SavedGrid
-                data={gridData}
-                onDelete={handleDelete}
-                onSaveOrder={handleSaveOrder}
-                searchResetKey={gridSearchResetKey}
-            />
+            <SavedGrid data={gridData} onDelete={handleDelete} onSaveOrder={handleSaveOrder} searchResetKey={gridSearchResetKey} />
 
             {activeRequests > 0 && (
                 <output className='fixed inset-0 z-[100] flex items-center justify-center bg-background/50' aria-live='polite'>

@@ -118,7 +118,7 @@ export async function getMasterSubMenuINSList(mi_id = 0) {
         if (mi_id > 0) {
             url += `?mi_id=${mi_id}&page_size=10000`;
         } else {
-            url += `?page_size=10000`;
+            url += '?page_size=10000';
         }
 
         console.log(`Fetching Master Sub Menu INS List. MI_ID: ${mi_id}, URL: ${url}`);
