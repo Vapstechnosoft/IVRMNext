@@ -18,172 +18,502 @@ interface ReceiptViewPageProps {
     asmayYear: string;
 }
 
+function getCaseInsensitiveProp(obj: Record<string, any> | null | undefined, key: string): any {
+    if (!obj || typeof obj !== 'object') return undefined;
+    if (key in obj) return obj[key];
+    const norm = key.toLowerCase();
+    for (const [k, v] of Object.entries(obj)) {
+        if (k.toLowerCase() === norm) return v;
+    }
+    return undefined;
+}
+
+const ITEM_FIELD_SYNONYMS: Record<string, (item: Record<string, any>) => any> = {
+    fmh_feename: (i) => i.fmH_FeeName ?? i.fmh_feename ?? i.feeName ?? 'Fee Amount',
+    feename: (i) => i.fmH_FeeName ?? i.fmh_feename ?? i.feeName ?? 'Fee Amount',
+    ftp_paid_amt: (i) => i.ftP_Paid_Amt ?? i.paid_amount ?? i.fyppM_TotalPaidAmount ?? 0,
+    paidamount: (i) => i.ftP_Paid_Amt ?? i.paid_amount ?? i.fyppM_TotalPaidAmount ?? 0,
+    paid_amount: (i) => i.ftP_Paid_Amt ?? i.paid_amount ?? i.fyppM_TotalPaidAmount ?? 0,
+    totalcharges: (i) => i.totalcharges ?? i.totalCharges ?? i.feeAmount ?? i.fmA_Amount ?? 0,
+    fma_amount: (i) => i.fmA_Amount ?? i.feeAmount ?? i.totalcharges ?? 0,
+    feeamount: (i) => i.feeAmount ?? i.fmA_Amount ?? i.totalcharges ?? 0,
+    rebate_amount: (i) => i.Rebate_Amount ?? i.rebate_amount ?? i.rebateAmount ?? 0,
+    ftp_concession_amt: (i) => i.ftP_Concession_Amt ?? i.concession_amount ?? i.concessionAmount ?? 0,
+    concession: (i) => i.ftP_Concession_Amt ?? i.concession_amount ?? i.concessionAmount ?? 0,
+    fss_tobepaid: (i) => i.fsS_ToBePaid ?? i.to_be_paid ?? i.tobepaid ?? 0,
+    fti_name: (i) => i.ftI_Name ?? i.fti_name ?? i.fmt_name ?? '--',
+    installment: (i) => i.ftI_Name ?? i.fti_name ?? i.fmt_name ?? '--',
+    fyp_bank_or_cash: (i) => i.fyP_Bank_Or_Cash ?? i.ivrmmoD_Flag ?? 'C',
+    fyppm_totalpaidamount: (i) => i.fyppM_TotalPaidAmount ?? i.ftP_Paid_Amt ?? 0,
+    fyppm_ddchequeno: (i) => i.fyppM_DDChequeNo ?? i.fyP_DD_Cheque_No ?? '--',
+    fyppm_ddchequedate: (i) => i.fyppM_DDChequeDate ?? i.fyP_DD_Cheque_Date ?? '',
+    fyp_date: (i) => i.fyP_Date ?? ''
+};
+
+function lookupScopeValue(scope: Record<string, any>, rawPath: string): any {
+    const path = rawPath.trim();
+    if (!path) return undefined;
+
+    if (path.includes('.')) {
+        const parts = path.split('.');
+        let current: any = getCaseInsensitiveProp(scope, parts[0]);
+        for (let idx = 1; idx < parts.length; idx += 1) {
+            if (current === null || current === undefined) return undefined;
+            const nextVal = getCaseInsensitiveProp(current, parts[idx]);
+            if (nextVal !== undefined) {
+                current = nextVal;
+            } else if (idx === 1 && parts.length === 2) {
+                const synonymFn = ITEM_FIELD_SYNONYMS[parts[1].toLowerCase()];
+                current = synonymFn ? synonymFn(current) : undefined;
+            } else {
+                return undefined;
+            }
+        }
+        return current;
+    }
+
+    const direct = getCaseInsensitiveProp(scope, path);
+    if (direct !== undefined) return direct;
+
+    const norm = path.toLowerCase();
+    switch (norm) {
+        case 'receiptno':
+        case 'receipt_no':
+        case 'fyp_receipt_no':
+            return scope.receiptno;
+        case 'paid_date':
+        case 'fyp_date':
+            return scope.Paid_Date ?? scope.FYP_Date;
+        case 'amst_admno':
+        case 'admno':
+        case 'regno':
+            return scope.AMST_AdmNo;
+        case 'asmay_year':
+            return scope.asmaY_Year;
+        case 'amst_firstname':
+        case 'studentname':
+        case 'name':
+            return scope.AMST_FirstName;
+        case 'asmcl_classname':
+        case 'classname':
+        case 'class':
+            return scope.ASMCL_ClassName;
+        case 'asmc_sectionname':
+        case 'sectionname':
+        case 'section':
+            return scope.ASMC_SectionName;
+        case 'amst_fathername':
+        case 'fathername':
+        case 'father':
+            return scope.AMST_FatherName;
+        case 'amst_mothername':
+        case 'mothername':
+        case 'mother':
+            return scope.AMST_MotherName;
+        case 'imgname':
+        case 'logo':
+        case 'institute_logo':
+            return scope.imgname;
+        case 'words':
+        case 'amountinwords':
+            return scope.words;
+        case 'atota':
+        case 'totalamount':
+        case 'paidamount':
+            return scope.atotA;
+        case 'due_amount':
+        case 'dueamount':
+        case 'pendingamount':
+            return scope.due_amount;
+        case 'paymentmode':
+        case 'modeofpayment':
+            return scope.paymentmode;
+        default:
+            return undefined;
+    }
+}
+
+function parseValueLiteral(token: string, scope: Record<string, any>): any {
+    const trimmed = token.trim();
+    if (trimmed === 'null') return null;
+    if (trimmed === 'undefined') return undefined;
+    if (trimmed === 'true') return true;
+    if (trimmed === 'false') return false;
+    if ((trimmed.startsWith("'") && trimmed.endsWith("'")) || (trimmed.startsWith('"') && trimmed.endsWith('"'))) {
+        return trimmed.slice(1, -1);
+    }
+    if (/^-?\d+(\.\d+)?$/.test(trimmed)) return Number(trimmed);
+    return lookupScopeValue(scope, trimmed);
+}
+
+function looseAngularEqual(left: any, right: any): boolean {
+    if (left === right) return true;
+    if ((left === null || left === undefined) && (right === null || right === undefined)) return true;
+    if (left === null || left === undefined || right === null || right === undefined) return false;
+    if (typeof left === 'number' && right === '') return false;
+    if (left === '' && typeof right === 'number') return false;
+    if ((typeof left === 'number' || typeof right === 'number') && String(left).trim() !== '' && String(right).trim() !== '') {
+        const lNum = Number(left);
+        const rNum = Number(right);
+        if (!Number.isNaN(lNum) && !Number.isNaN(rNum)) return lNum === rNum;
+    }
+    return String(left) === String(right);
+}
+
+function evaluateNgAtom(expr: string, scope: Record<string, any>): boolean {
+    let trimmed = expr.trim();
+    while (trimmed.startsWith('(') && trimmed.endsWith(')')) {
+        trimmed = trimmed.slice(1, -1).trim();
+    }
+    if (!trimmed) return false;
+    if (trimmed.startsWith('!')) {
+        return !evaluateNgAtom(trimmed.slice(1), scope);
+    }
+
+    const opMatch = trimmed.match(/^(.*?)\s*(===|!==|==|!=|>=|<=|>|<)\s*(.*?)$/);
+    if (opMatch) {
+        const left = parseValueLiteral(opMatch[1], scope);
+        const op = opMatch[2];
+        const right = parseValueLiteral(opMatch[3], scope);
+        switch (op) {
+            case '===':
+                return left === right;
+            case '!==':
+                return left !== right;
+            case '==':
+                return looseAngularEqual(left, right);
+            case '!=':
+                return !looseAngularEqual(left, right);
+            case '>':
+                return Number(left ?? 0) > Number(right ?? 0);
+            case '<':
+                return Number(left ?? 0) < Number(right ?? 0);
+            case '>=':
+                return Number(left ?? 0) >= Number(right ?? 0);
+            case '<=':
+                return Number(left ?? 0) <= Number(right ?? 0);
+            default:
+                return false;
+        }
+    }
+
+    const val = parseValueLiteral(trimmed, scope);
+    return Boolean(val);
+}
+
+function evaluateNgCondition(expr: string, scope: Record<string, any>): boolean {
+    if (!expr || !expr.trim()) return true;
+    const orParts = expr.split('||');
+    return orParts.some((orPart) => {
+        const andParts = orPart.split('&&');
+        return andParts.every((andPart) => evaluateNgAtom(andPart, scope));
+    });
+}
+
+function formatAngularDate(value: any, formatPattern?: string): string {
+    if (!value && value !== 0) return '';
+    if (value instanceof Date) {
+        if (Number.isNaN(value.getTime())) return '';
+        const dd = String(value.getDate()).padStart(2, '0');
+        const mm = String(value.getMonth() + 1).padStart(2, '0');
+        const yyyy = String(value.getFullYear());
+        const pattern = formatPattern || 'dd-MM-yyyy';
+        return pattern.replace('yyyy', yyyy).replace('yy', yyyy.slice(-2)).replace('MM', mm).replace('dd', dd);
+    }
+
+    const str = String(value).trim();
+    if (!str) return '';
+    let parsed: Date | null = null;
+    const ddmmyyyy = str.match(/^(\d{1,2})[/\-](\d{1,2})[/\-](\d{4})$/);
+    if (ddmmyyyy) {
+        parsed = new Date(Number(ddmmyyyy[3]), Number(ddmmyyyy[2]) - 1, Number(ddmmyyyy[1]));
+    } else {
+        const candidate = new Date(str);
+        if (!Number.isNaN(candidate.getTime())) parsed = candidate;
+    }
+
+    if (!parsed || Number.isNaN(parsed.getTime())) return str;
+    const dd = String(parsed.getDate()).padStart(2, '0');
+    const mm = String(parsed.getMonth() + 1).padStart(2, '0');
+    const yyyy = String(parsed.getFullYear());
+    const pattern = formatPattern || 'dd-MM-yyyy';
+    return pattern.replace('yyyy', yyyy).replace('yy', yyyy.slice(-2)).replace('MM', mm).replace('dd', dd);
+}
+
+function interpolateTemplateString(input: string, scope: Record<string, any>): string {
+    if (!input || !input.includes('{{')) return input;
+    return input.replace(/\{\{([\s\S]*?)\}\}/g, (_match, rawExpr: string) => {
+        const expr = rawExpr.trim();
+        if (expr === '$index+1' || expr === '$index + 1') {
+            return String((Number(scope.$index) || 0) + 1);
+        }
+        if (expr === '$index') {
+            return String(Number(scope.$index) || 0);
+        }
+
+        const dateMatch = expr.match(/^([a-zA-Z0-9_.]+)\s*\|\s*date(?:\s*:\s*['"]([^'"]*)['"])?$/i);
+        if (dateMatch) {
+            const key = dateMatch[1].trim();
+            const rawVal = key.toLowerCase() === 'to_day' ? new Date() : lookupScopeValue(scope, key);
+            return formatAngularDate(rawVal, dateMatch[2]);
+        }
+
+        const pipeParts = expr.split('|');
+        const varExpr = pipeParts[0].trim();
+        const val = lookupScopeValue(scope, varExpr);
+        return val !== null && val !== undefined ? String(val) : '';
+    });
+}
+
+function interpolateElementTree(node: Element, scope: Record<string, any>): void {
+    const walker = node.ownerDocument.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    const textNodes: Text[] = [];
+    let current = walker.nextNode();
+    while (current) {
+        textNodes.push(current as Text);
+        current = walker.nextNode();
+    }
+    for (const textNode of textNodes) {
+        if (textNode.nodeValue?.includes('{{')) {
+            textNode.nodeValue = interpolateTemplateString(textNode.nodeValue, scope);
+        }
+    }
+
+    const elements = [node, ...Array.from(node.querySelectorAll('*'))];
+    for (const el of elements) {
+        for (const attr of Array.from(el.attributes)) {
+            if (attr.value.includes('{{')) {
+                attr.value = interpolateTemplateString(attr.value, scope);
+            }
+        }
+    }
+}
+
+function stripAngularAttributes(root: Element): void {
+    const elements = [root, ...Array.from(root.querySelectorAll('*'))];
+    for (const el of elements) {
+        for (const attr of Array.from(el.attributes)) {
+            if (attr.name.toLowerCase().startsWith('ng-') || attr.name.toLowerCase() === 'current-page') {
+                el.removeAttribute(attr.name);
+            }
+        }
+    }
+}
+
+function processDomDirectives(container: Element, scope: Record<string, any>): void {
+    let repeatEl = container.querySelector('[ng-repeat]');
+    while (repeatEl) {
+        const repeatExpr = repeatEl.getAttribute('ng-repeat') || '';
+        const match = repeatExpr.match(/^\s*(?:\(\s*\w+\s*,\s*)?(\w+)\s*\)?\s+in\s+([a-zA-Z0-9_.]+)/i);
+        if (!match) {
+            repeatEl.removeAttribute('ng-repeat');
+            repeatEl = container.querySelector('[ng-repeat]');
+            continue;
+        }
+
+        const itemVar = match[1];
+        const listKey = match[2];
+        const list = lookupScopeValue(scope, listKey);
+
+        if (Array.isArray(list) && list.length > 0 && repeatEl.parentNode) {
+            const parent = repeatEl.parentNode;
+            for (let idx = 0; idx < list.length; idx += 1) {
+                const clone = repeatEl.cloneNode(true) as Element;
+                clone.removeAttribute('ng-repeat');
+                const rowScope = { ...scope, [itemVar]: list[idx], $index: idx };
+                processDomDirectives(clone, rowScope);
+                interpolateElementTree(clone, rowScope);
+                stripAngularAttributes(clone);
+                parent.insertBefore(clone, repeatEl);
+            }
+        }
+
+        repeatEl.remove();
+        repeatEl = container.querySelector('[ng-repeat]');
+    }
+
+    const applyConditional = (attrName: 'ng-if' | 'ng-show' | 'ng-hide', removeWhenTrue: boolean) => {
+        let el = container.querySelector(`[${attrName}]`);
+        while (el) {
+            const expr = el.getAttribute(attrName) || '';
+            const passed = evaluateNgCondition(expr, scope);
+            if ((removeWhenTrue && passed) || (!removeWhenTrue && !passed)) {
+                el.remove();
+            } else {
+                el.removeAttribute(attrName);
+            }
+            el = container.querySelector(`[${attrName}]`);
+        }
+    };
+
+    applyConditional('ng-if', false);
+    applyConditional('ng-show', false);
+    applyConditional('ng-hide', true);
+}
+
 /**
- * Helper to compile AngularJS-style fee receipt template with scope variables and ng-repeat loops.
+ * Compile AngularJS-style backend fee receipt HTML using a real DOM parser so HTML comments,
+ * nested tables, ng-repeat loops, ng-if/ng-show/ng-hide, and filters render safely across all templates.
  */
 function compileReceiptTemplate(template: string, scope: Record<string, any>): string {
     if (!template || typeof template !== 'string' || template.trim() === '') return '';
-    let compiled = template;
+    // Strip HTML comments first so commented-out ng-repeat lines never break table markup.
+    const withoutComments = template.replace(/<!--[\s\S]*?-->/g, '');
 
-    // 1. Process ng-repeat loops (e.g. <tr ng-repeat="user in showdetailsreceipt">...</tr>)
-    const repeatRegex =
-        /<([a-zA-Z0-9]+)([^>]*?)ng-repeat=["'](\w+)\s+in\s+([a-zA-Z0-9_.]+)(?:\s*\|[^"']*)?["']([^>]*?)>([\s\S]*?)<\/\1>/gi;
-
-    compiled = compiled.replace(repeatRegex, (_match: string, tag: string, beforeAttr: string, itemVar: string, listKey: string, afterAttr: string, innerContent: string) => {
-        const normalizedKey = listKey.trim().toLowerCase();
-        let list: any[] = [];
-
-        for (const [k, v] of Object.entries(scope)) {
-            if (k.toLowerCase() === normalizedKey && Array.isArray(v)) {
-                list = v;
-                break;
-            }
+    if (typeof window !== 'undefined' && typeof DOMParser !== 'undefined') {
+        const doc = new DOMParser().parseFromString(withoutComments, 'text/html');
+        if (doc?.body) {
+            processDomDirectives(doc.body, scope);
+            interpolateElementTree(doc.body, scope);
+            stripAngularAttributes(doc.body);
+            return doc.body.innerHTML;
         }
+    }
 
-        // Clean attributes (remove ng-repeat)
-        const cleanAttrs = `${beforeAttr} ${afterAttr}`.replace(/\s+/g, ' ').trim();
-        const openTag = cleanAttrs ? `<${tag} ${cleanAttrs}>` : `<${tag}>`;
-        const closeTag = `</${tag}>`;
+    return interpolateTemplateString(withoutComments, scope).replace(/\s*ng-[a-zA-Z0-9_-]+(=["'][^"']*["'])?/gi, '');
+}
 
-        if (!list || list.length === 0) {
-            return '';
-        }
-
-        return list
-            .map((item: any, index: number) => {
-                let rowHtml = innerContent;
-
-                // Replace {{$index+1}} and {{$index}}
-                rowHtml = rowHtml.replace(/\{\{\s*\$index\s*\+\s*1\s*\}\}/g, String(index + 1));
-                rowHtml = rowHtml.replace(/\{\{\s*\$index\s*\}\}/g, String(index));
-
-                // Replace item fields: {{ user.fieldName }}
-                const itemFieldRegex = new RegExp(`\\{\\{\\s*${itemVar}\\.([a-zA-Z0-9_]+)\\s*(?:\\|[^}]*)?\\}\\}`, 'gi');
-                rowHtml = rowHtml.replace(itemFieldRegex, (_m: string, fieldName: string) => {
-                    const normField = fieldName.toLowerCase();
-                    for (const [k, v] of Object.entries(item)) {
-                        if (k.toLowerCase() === normField) {
-                            return v !== null && v !== undefined ? String(v) : '';
-                        }
-                    }
-                    if (normField === 'fmh_feename' || normField === 'feename') {
-                        return item.fmH_FeeName || item.fmh_feename || 'Fee Amount';
-                    }
-                    if (normField === 'ftp_paid_amt' || normField === 'paidamount' || normField === 'paid_amount') {
-                        return String(item.ftP_Paid_Amt ?? item.paid_amount ?? item.fyppM_TotalPaidAmount ?? 0);
-                    }
-                    if (normField === 'totalcharges' || normField === 'feeamount') {
-                        return String(item.totalcharges ?? item.feeAmount ?? 0);
-                    }
-                    if (normField === 'ftp_concession_amt' || normField === 'concession') {
-                        return String(item.ftP_Concession_Amt ?? item.concession_amount ?? 0);
-                    }
-                    if (normField === 'fti_name' || normField === 'installment') {
-                        return item.ftI_Name || item.fti_name || '--';
-                    }
-                    return '';
-                });
-
-                return `${openTag}${rowHtml}${closeTag}`;
-            })
-            .join('');
-    });
-
-    // 2. Filter pipes like {{to_day |date:'yyyy'}}
-    compiled = compiled.replace(
-        /\{\{\s*to_day\s*\|\s*date\s*:\s*['"]yyyy['"]\s*\}\}/gi,
-        String(new Date().getFullYear())
-    );
-    compiled = compiled.replace(
-        /\{\{\s*([a-zA-Z0-9_]+)\s*\|\s*date\s*(?::\s*['"][^'"]*['"])?\s*\}\}/gi,
-        (_m: string, key: string) => {
-            const val = scope[key] || scope[key.toLowerCase()];
-            return val ? String(val) : '';
-        }
-    );
-
-    // 3. Simple variable interpolations: {{variable}}
-    const varRegex = /\{\{\s*([a-zA-Z0-9_.]+)\s*\}\}/g;
-    compiled = compiled.replace(varRegex, (_match: string, varName: string) => {
-        const trimmed = varName.trim();
-        const norm = trimmed.toLowerCase();
-
-        // Exact match in scope
-        if (scope[trimmed] !== undefined && scope[trimmed] !== null) {
-            return String(scope[trimmed]);
-        }
-
-        // Case-insensitive match in scope
-        for (const [k, v] of Object.entries(scope)) {
-            if (k.toLowerCase() === norm && v !== undefined && v !== null) {
-                return String(v);
-            }
-        }
-
-        // Common synonyms / fallback mappings
-        switch (norm) {
-            case 'receiptno':
-            case 'receipt_no':
-            case 'fyp_receipt_no':
-                return scope.receiptno || '';
-            case 'paid_date':
-            case 'fyp_date':
-            case 'date':
-                return scope.Paid_Date || scope.FYP_Date || '';
-            case 'amst_admno':
-            case 'admno':
-            case 'regno':
-                return scope.AMST_AdmNo || '';
-            case 'asmay_year':
-            case 'year':
-                return scope.asmaY_Year || '';
-            case 'amst_firstname':
-            case 'studentname':
-            case 'name':
-                return scope.AMST_FirstName || '';
-            case 'asmcl_classname':
-            case 'classname':
-            case 'class':
-                return scope.ASMCL_ClassName || '';
-            case 'asmc_sectionname':
-            case 'sectionname':
-            case 'section':
-                return scope.ASMC_SectionName || '';
-            case 'amst_fathername':
-            case 'fathername':
-            case 'father':
-                return scope.AMST_FatherName || '';
-            case 'amst_mothername':
-            case 'mothername':
-            case 'mother':
-                return scope.AMST_MotherName || '';
-            case 'imgname':
-            case 'logo':
-            case 'institute_logo':
-                return scope.imgname || '';
-            case 'words':
-            case 'amountinwords':
-                return scope.words || '';
-            case 'atota':
-            case 'totalamount':
-            case 'paidamount':
-                return String(scope.atotA ?? 0);
-            case 'due_amount':
-            case 'dueamount':
-            case 'pendingamount':
-                return String(scope.due_amount ?? 0);
-            case 'paymentmode':
-            case 'modeofpayment':
-                return scope.paymentmode || 'Cash';
-            default:
-                return '';
-        }
-    });
-
-    // 4. Clean up any remaining angular directives
-    compiled = compiled.replace(/\s*ng-[a-zA-Z0-9_-]+(=["'][^"']*["'])?/gi, '');
-
-    return compiled;
+/** Build an isolated Bootstrap 3 HTML document shared between preview iframe and print window. */
+function buildBackendReceiptDocument(compiledHtml: string, receiptNo: string): string {
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Receipt - ${receiptNo}</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@3.4.1/dist/css/bootstrap.min.css" />
+  <style>
+    @page { size: A4 landscape; margin: 6mm; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      padding: 8px;
+      margin: 0;
+      background: #fff;
+      color: #111827;
+      font-size: 11px;
+      line-height: 1.35;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .row { margin-left: -6px; margin-right: -6px; }
+    .row:before, .row:after, .clearfix:before, .clearfix:after, .form-group:before, .form-group:after {
+      content: " ";
+      display: table;
+    }
+    .row:after, .clearfix:after, .form-group:after { clear: both; }
+    [class*="col-"] { position: relative; min-height: 1px; padding-left: 6px; padding-right: 6px; float: left; }
+    .col-sm-1, .col-xs-1 { width: 8.33333333%; }
+    .col-sm-2, .col-xs-2 { width: 16.66666667%; }
+    .col-sm-3, .col-xs-3 { width: 25%; }
+    .col-sm-4, .col-xs-4 { width: 33.33333333%; }
+    .col-sm-5, .col-xs-5 { width: 41.66666667%; }
+    .col-sm-6, .col-xs-6 { width: 50%; }
+    .col-sm-7, .col-xs-7 { width: 58.33333333%; }
+    .col-sm-8, .col-xs-8 { width: 66.66666667%; }
+    .col-sm-9, .col-xs-9 { width: 75%; }
+    .col-sm-10, .col-xs-10 { width: 83.33333333%; }
+    .col-sm-11, .col-xs-11 { width: 91.66666667%; }
+    .col-sm-12, .col-xs-12 { width: 100%; }
+    .col-sm-offset-8 { margin-left: 66.66666667%; }
+    .col-sm-offset-6 { margin-left: 50%; }
+    .col-sm-offset-4 { margin-left: 33.33333333%; }
+    .modal-footer, .btn, [data-dismiss="modal"] { display: none !important; }
+    .modal-dialog, .modal-content, .modal-body {
+      width: 100% !important;
+      max-width: 100% !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      border: none !important;
+      box-shadow: none !important;
+      background: transparent !important;
+    }
+    .printmodal {
+      border: 1px solid #e5e7eb;
+      border-radius: 4px;
+      padding: 10px;
+      background: #fff;
+    }
+    .printmodal img, .baldwin img {
+      max-width: 100%;
+      max-height: 120px;
+      width: auto;
+      height: auto;
+      margin: 0 auto 8px auto;
+      display: block;
+      object-fit: contain;
+    }
+    .printmodal h5 {
+      color: #0056b3;
+      margin: 6px 0;
+      font-weight: 700;
+      font-size: 13px;
+    }
+    .printmodal h4, .printmodal h6 {
+      margin: 6px 0;
+      font-weight: 700;
+      font-size: 13px;
+    }
+    .printmodal hr {
+      margin: 6px 0;
+      border: 0;
+      border-top: 1px solid #d1d5db;
+    }
+    .printmodal .form-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      margin-bottom: 4px;
+    }
+    .printmodal .form-group > [class*="col-"] {
+      float: none;
+      padding-left: 4px;
+      padding-right: 4px;
+    }
+    .printmodal label.control-label {
+      font-size: 11px;
+      font-weight: 500;
+      margin-bottom: 0;
+      padding-top: 1px;
+      text-align: left !important;
+      display: block;
+      word-break: break-word;
+    }
+    .printmodal table {
+      width: 100% !important;
+      border-collapse: collapse;
+      margin-bottom: 6px;
+      font-size: 10.5px;
+    }
+    .printmodal table.table-bordered th,
+    .printmodal table.table-bordered td,
+    .printmodal #modaltblr th,
+    .printmodal #modaltblr td {
+      border: 1px solid #d1d5db !important;
+      padding: 4px 5px !important;
+      vertical-align: middle !important;
+    }
+    .printmodal table thead th,
+    .printmodal #modaltblr thead th {
+      background-color: #0056b3 !important;
+      color: #ffffff !important;
+      border-color: #004a99 !important;
+      font-weight: 700;
+      text-align: center;
+    }
+    .text-center { text-align: center !important; }
+    .text-right { text-align: right !important; }
+    .text-left { text-align: left !important; }
+    @media print {
+      body { padding: 0; }
+      .print\\:hidden, .modal-footer { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="printmodal-wrapper">${compiledHtml}</div>
+</body>
+</html>`;
 }
 
 export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }: ReceiptViewPageProps) {
@@ -195,7 +525,9 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
     const [currentPaymentDetails, setCurrentPaymentDetails] = useState<CurrentPaymentDetails[]>([]);
     const [copyTitles, setCopyTitles] = useState<string[]>(['INSTITUTION COPY', 'STUDENT COPY']);
     const [studentMeta, setStudentMeta] = useState<any>({});
+    const [rawPrintResponse, setRawPrintResponse] = useState<any>({});
     const [rawBackendTemplate, setRawBackendTemplate] = useState<string | null>(null);
+    const [iframeHeight, setIframeHeight] = useState<number>(650);
 
     useEffect(() => {
         const targetFypId = Number(rowData.fyP_Id || (rowData as any).fP_Id || 0);
@@ -227,21 +559,68 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
                     }
                 }
 
+                const pickNonEmptyArray = (...candidates: any[]): any[] => {
+                    for (const candidate of candidates) {
+                        if (Array.isArray(candidate) && candidate.length > 0) {
+                            return candidate;
+                        }
+                    }
+                    return [];
+                };
+
                 const printtermDTOs = res?.printtermDTOs || res?.data?.printtermDTOs || {};
+                const printinstallmentDTOs = res?.printinstallmentDTOs || res?.data?.printinstallmentDTOs || {};
+                const printcommonDTOs = res?.printcommonDTOs || res?.data?.printcommonDTOs || {};
+                const rawFillStudentDetails =
+                    res?.fillstudentviewdetails || res?.data?.fillstudentviewdetails || printcommonDTOs?.fillstudentviewdetails;
+                const fillStudentHasFeeRows =
+                    Array.isArray(rawFillStudentDetails) &&
+                    rawFillStudentDetails.some(
+                        (item: any) => item && (item.fmH_FeeName || item.fmh_feename || item.totalcharges !== undefined)
+                    );
+
                 const sDetails = JSON.parse(
                     JSON.stringify(
-                        res?.showdetailsreceipt ||
-                            res?.data?.showdetailsreceipt ||
-                            printtermDTOs?.fee_termwise_fee_receipt_details ||
-                            []
+                        pickNonEmptyArray(
+                            res?.showdetailsreceipt,
+                            res?.data?.showdetailsreceipt,
+                            res?.filltotaldetails,
+                            res?.data?.filltotaldetails,
+                            printtermDTOs?.filltotaldetails,
+                            printinstallmentDTOs?.filltotaldetails,
+                            printcommonDTOs?.filltotaldetails,
+                            res?.receiptformatheads,
+                            res?.data?.receiptformatheads,
+                            printtermDTOs?.receiptformatheads,
+                            res?.receiptformathead,
+                            res?.data?.receiptformathead,
+                            printtermDTOs?.fee_termwise_fee_receipt_details,
+                            res?.data?.fee_termwise_fee_receipt_details,
+                            res?.fee_termwise_fee_receipt_details,
+                            printtermDTOs?.termand_head_fee_receipt_details,
+                            printtermDTOs?.termname_fee_receipt_details,
+                            printtermDTOs?.student_fee_transaction_details,
+                            printtermDTOs?.getfeeheaddetails,
+                            printinstallmentDTOs?.srkvsdetails,
+                            printinstallmentDTOs?.feeHeadTransactionDTOs,
+                            printinstallmentDTOs?.installment_transaction_details,
+                            res?.srkvsdetails,
+                            res?.data?.srkvsdetails,
+                            fillStudentHasFeeRows ? rawFillStudentDetails : []
+                        )
                     )
                 );
                 const pDetails = JSON.parse(
                     JSON.stringify(
-                        res?.paymenrgrid ||
-                            res?.data?.paymenrgrid ||
-                            printtermDTOs?.currpaymentdetails ||
-                            []
+                        pickNonEmptyArray(
+                            res?.paymenrgrid,
+                            res?.data?.paymenrgrid,
+                            res?.currpaymentdetails,
+                            res?.data?.currpaymentdetails,
+                            printtermDTOs?.currpaymentdetails,
+                            printcommonDTOs?.currpaymentdetails,
+                            printinstallmentDTOs?.paymentTransactions
+                        )
                     )
                 );
                 const dAmount = JSON.parse(
@@ -250,11 +629,20 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
                             res?.pendingamount ??
                             res?.data?.dueamount ??
                             res?.data?.pendingamount ??
+                            printtermDTOs?.dueamount ??
+                            printtermDTOs?.pendingamount ??
+                            printinstallmentDTOs?.dueamount ??
+                            printcommonDTOs?.dueamount ??
                             0
                     )
                 );
 
-                const sInfo = res?.fillstudentviewdetails?.[0] || res?.data?.fillstudentviewdetails?.[0] || {};
+                const sInfo =
+                    res?.fillstudentviewdetails?.[0] ||
+                    res?.data?.fillstudentviewdetails?.[0] ||
+                    printcommonDTOs?.fillstudentviewdetails?.[0] ||
+                    {};
+                setRawPrintResponse(res || {});
                 setStudentMeta(sInfo);
                 setDueAmount(dAmount);
                 setStudentDetails(sDetails);
@@ -337,10 +725,9 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
 
     const receipt_no = studentMeta?.fyP_Receipt_No || rowData.fyP_Receipt_No || 'N/A';
     const transaction_date = studentMeta?.fyP_Date || rowData.fyP_Date || '';
-    const student_name =
-        studentMeta?.amsT_FirstName
-            ? `${studentMeta.amsT_FirstName || ''} ${studentMeta.amsT_MiddleName || ''} ${studentMeta.amsT_LastName || ''}`.trim()
-            : `${rowData?.amsT_FirstName || ''} ${rowData?.amsT_MiddleName || ''} ${rowData?.amsT_LastName || ''}`.trim() || 'N/A';
+    const student_name = studentMeta?.amsT_FirstName
+        ? `${studentMeta.amsT_FirstName || ''} ${studentMeta.amsT_MiddleName || ''} ${studentMeta.amsT_LastName || ''}`.trim()
+        : `${rowData?.amsT_FirstName || ''} ${rowData?.amsT_MiddleName || ''} ${rowData?.amsT_LastName || ''}`.trim() || 'N/A';
     const reg_no = studentMeta?.admno || studentMeta?.amsT_AdmNo || rowData.amsT_AdmNo || 'N/A';
     const class_name = studentMeta?.classname || rowData.classname || '';
     const section_name = studentMeta?.sectionname || (rowData as any).sectionname || (rowData as any).asmC_SectionName || '';
@@ -359,16 +746,14 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
         studentMeta?.fyP_Bank_Or_Cash === 'B'
             ? 'Bank'
             : studentMeta?.fyP_Bank_Or_Cash === 'C'
-                ? 'Cash'
-                : currentPaymentDetails[0]?.ivrmmoD_ModeOfPayment ||
-                  currentPaymentDetails[0]?.ivrmmoD_Flag ||
-                  (rowData as any).modeOfPayment ||
-                  'Cash';
+              ? 'Cash'
+              : currentPaymentDetails[0]?.ivrmmoD_ModeOfPayment ||
+                currentPaymentDetails[0]?.ivrmmoD_Flag ||
+                (rowData as any).modeOfPayment ||
+                'Cash';
 
     const noteText =
-        rowData.mI_Id === 78
-            ? 'Fees Once Paid will not be Refunded.'
-            : 'This receipt is valid subject to realisation of Cheque.';
+        rowData.mI_Id === 78 ? 'Fees Once Paid will not be Refunded.' : 'This receipt is valid subject to realisation of Cheque.';
 
     const formatDate = (dateString: string) => {
         if (!dateString) return '';
@@ -388,18 +773,7 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
         if (numberValue < 0) return `Negative ${convertNumberToWords(Math.abs(numberValue))}`;
 
         const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
-        const teens = [
-            'Ten',
-            'Eleven',
-            'Twelve',
-            'Thirteen',
-            'Fourteen',
-            'Fifteen',
-            'Sixteen',
-            'Seventeen',
-            'Eighteen',
-            'Nineteen'
-        ];
+        const teens = ['Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
         const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
 
         const convertLessThanThousand = (n: number): string => {
@@ -443,16 +817,65 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
             return null;
         }
 
+        const dynamicScope: Record<string, any> = {};
+        const mergeScopeSource = (src: any) => {
+            if (!src || typeof src !== 'object' || Array.isArray(src)) return;
+            for (const [k, v] of Object.entries(src)) {
+                const lower = k.toLowerCase();
+                if (lower === 'htmldata' || lower === 'template') continue;
+                if (v === undefined || v === null) continue;
+                if (Array.isArray(v) && v.length === 0 && Array.isArray(dynamicScope[k]) && dynamicScope[k].length > 0) {
+                    continue;
+                }
+                dynamicScope[k] = v;
+            }
+        };
+
+        mergeScopeSource(rawPrintResponse);
+        mergeScopeSource(rawPrintResponse?.data);
+        mergeScopeSource(rawPrintResponse?.printtermDTOs);
+        mergeScopeSource(rawPrintResponse?.data?.printtermDTOs);
+        mergeScopeSource(rawPrintResponse?.printinstallmentDTOs);
+        mergeScopeSource(rawPrintResponse?.data?.printinstallmentDTOs);
+        mergeScopeSource(rawPrintResponse?.printcommonDTOs);
+        mergeScopeSource(rawPrintResponse?.data?.printcommonDTOs);
+        mergeScopeSource(studentMeta);
+
+        const totalChargesSum =
+            studentDetails.reduce((sum, d: any) => sum + Number(d.totalcharges ?? d.feeAmount ?? d.fmA_Amount ?? 0), 0) ||
+            currentPaidAmount;
+        const fmaChargesSum =
+            studentDetails.reduce((sum, d: any) => sum + Number(d.fmA_Amount ?? d.feeAmount ?? d.totalcharges ?? 0), 0) ||
+            currentPaidAmount;
+        const totalRebate = studentDetails.reduce(
+            (sum, d: any) => sum + Number(d.Rebate_Amount ?? d.rebate_amount ?? d.rebateAmount ?? 0),
+            0
+        );
+        const totalConcession = studentDetails.reduce(
+            (sum, d: any) => sum + Number(d.ftP_Concession_Amt ?? d.concession_amount ?? d.concessionAmount ?? 0),
+            0
+        );
+
+        const hasFmaOnly =
+            studentDetails.length > 0 && studentDetails.some((d: any) => d.fmA_Amount !== undefined && d.totalcharges === undefined);
+        const rawFormat = getCaseInsensitiveProp(dynamicScope, 'receiptformattem') ?? (hasFmaOnly ? 0 : 1);
+
+        const firstPayment: any = currentPaymentDetails[0] || {};
+        const bankName = studentMeta?.fyP_Bank_Name || firstPayment?.fyP_Bank_Name || firstPayment?.fyppM_BankName || null;
+        const ddChequeNo = studentMeta?.fyP_DD_Cheque_No || firstPayment?.fyP_DD_Cheque_No || firstPayment?.fyppM_DDChequeNo || null;
+        const ddChequeDate = studentMeta?.fyP_DD_Cheque_Date || firstPayment?.fyP_DD_Cheque_Date || firstPayment?.fyppM_DDChequeDate || '';
+        const rawPaymentDate = studentMeta?.fyP_Date || firstPayment?.fyP_Date || transaction_date || '';
+
         const scopeData: Record<string, any> = {
+            ...dynamicScope,
             receiptno: receipt_no,
             receiptNo: receipt_no,
             Paid_Date: formatDate(transaction_date),
             paidDate: formatDate(transaction_date),
-            FYP_Date: formatDate(transaction_date),
+            FYP_Date: rawPaymentDate,
             AMST_AdmNo: reg_no,
             admno: reg_no,
             asmaY_Year: academic_year,
-            year: academic_year,
             AMST_FirstName: student_name,
             studentName: student_name,
             ASMCL_ClassName: class_name,
@@ -463,31 +886,35 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
             fathername: father_name,
             AMST_MotherName: mother_name,
             mothername: mother_name,
+            FMCC_ConcessionName: concession_name,
             fmcC_ConcessionName: concession_name,
             concessionName: concession_name,
-            imgname: institute.institute_logo || '',
+            imgname: institute.institute_logo || getCaseInsensitiveProp(dynamicScope, 'imgname') || '',
             institute_logo: institute.institute_logo || '',
             words: `${convertNumberToWords(currentPaidAmount)} Rupees`,
             atotA: currentPaidAmount,
             totalPaidAmount: currentPaidAmount,
             paidAmount: currentPaidAmount,
-            rtotA: 0,
-            ctotA: studentDetails.reduce((sum, d: any) => sum + (d.ftP_Concession_Amt ?? d.concession_amount ?? 0), 0),
-            totchar:
-                studentDetails.reduce((sum, d: any) => sum + (d.feeAmount ?? d.totalcharges ?? 0), 0) ||
-                currentPaidAmount,
+            rtotA: getCaseInsensitiveProp(dynamicScope, 'rtota') ?? totalRebate,
+            ctotA: getCaseInsensitiveProp(dynamicScope, 'ctota') ?? totalConcession,
+            totchar: getCaseInsensitiveProp(dynamicScope, 'totchar') ?? totalChargesSum,
+            totalchargessss: getCaseInsensitiveProp(dynamicScope, 'totalchargessss') ?? fmaChargesSum,
             totbal: dueAmount,
             due_amount: dueAmount,
             dueamount: dueAmount,
             pendingamount: dueAmount,
+            receiptformattem: rawFormat,
+            FYP_Bank_Name: bankName,
+            FYP_DD_Cheque_No: ddChequeNo,
+            FYP_DD_Cheque_Date: ddChequeDate,
             feeremarks: studentMeta?.fyP_Remarks || 'Remarks Not Given',
-            period: studentMeta?.duration || (rowData as any).duration || '',
+            period: studentMeta?.duration || (rowData as any).duration || getCaseInsensitiveProp(dynamicScope, 'period') || '',
             paymentmode: paymentMode,
             modeofpayment: paymentMode,
-            fyppM_TransactionId: currentPaymentDetails[0]?.fyppM_TransactionId || '',
-            fyppM_PaymentReferenceId: currentPaymentDetails[0]?.fyppM_PaymentReferenceId || '',
-            Refund_amount: studentMeta?.fsS_RefundAmount || 0,
-            groupwisebal: 0,
+            fyppM_TransactionId: firstPayment?.fyppM_TransactionId || '',
+            fyppM_PaymentReferenceId: firstPayment?.fyppM_PaymentReferenceId || '',
+            Refund_amount: getCaseInsensitiveProp(dynamicScope, 'refund_amount') ?? studentMeta?.fsS_RefundAmount ?? 0,
+            groupwisebal: getCaseInsensitiveProp(dynamicScope, 'groupwisebal') ?? 0,
             fynP_QRCode: studentMeta?.fyP_QRCode || '',
             MI_Name: studentMeta?.mI_Name || (rowData as any).mI_Name || '',
             MI_Address1: studentMeta?.mI_Address1 || '',
@@ -502,6 +929,7 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
         return compileReceiptTemplate(rawBackendTemplate, scopeData);
     }, [
         rawBackendTemplate,
+        rawPrintResponse,
         receipt_no,
         transaction_date,
         reg_no,
@@ -522,59 +950,22 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
         rowData
     ]);
 
+    const backendReceiptDoc = useMemo(() => {
+        if (!compiledBackendHtml) return null;
+        return buildBackendReceiptDocument(compiledBackendHtml, receipt_no);
+    }, [compiledBackendHtml, receipt_no]);
+
     // Show backend HTML template if available, else default
-    const isShowingBackendTemplate = !!compiledBackendHtml;
+    const isShowingBackendTemplate = !!compiledBackendHtml && !!backendReceiptDoc;
 
     const handlePrint = () => {
-        if (!receiptRef.current) return;
+        if (!isShowingBackendTemplate && !receiptRef.current) return;
         const printWindow = window.open('', '_blank', 'width=1300,height=900');
         if (printWindow) {
-            const content = receiptRef.current.innerHTML;
-
-            if (isShowingBackendTemplate) {
-                printWindow.document.write(`
-        <!DOCTYPE html>
-        <html lang="en">
-        <head>
-          <meta charset="UTF-8" />
-          <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-          <title>Receipt - ${receipt_no}</title>
-          <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@3.4.1/dist/css/bootstrap.min.css" />
-          <script src="https://cdn.tailwindcss.com"></script>
-          <style>
-            @page {
-              size: A4 landscape;
-              margin: 6mm;
-            }
-            body {
-              font-family: system-ui, -apple-system, sans-serif;
-              padding: 0;
-              margin: 0;
-              background: #fff;
-              -webkit-print-color-adjust: exact;
-              print-color-adjust: exact;
-            }
-            .modal-footer, .btn, [data-dismiss="modal"] {
-              display: none !important;
-            }
-            table th, table td {
-              border: 1px solid #000 !important;
-              padding: 3px 5px !important;
-              font-size: 10px !important;
-            }
-            @media print {
-              .print\\:hidden, .modal-footer { display: none !important; }
-            }
-          </style>
-        </head>
-        <body>
-          <div class="printmodal-wrapper">
-            ${content}
-          </div>
-        </body>
-        </html>
-      `);
-            } else {
+            if (isShowingBackendTemplate && backendReceiptDoc) {
+                printWindow.document.write(backendReceiptDoc);
+            } else if (receiptRef.current) {
+                const content = receiptRef.current.innerHTML;
                 printWindow.document.write(`
         <!DOCTYPE html>
         <html lang="en">
@@ -650,8 +1041,8 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
         copyTitles.length >= 3
             ? 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3'
             : copyTitles.length === 2
-                ? 'grid-cols-1 lg:grid-cols-2'
-                : 'grid-cols-1';
+              ? 'grid-cols-1 lg:grid-cols-2'
+              : 'grid-cols-1';
 
     return (
         <Portal>
@@ -659,9 +1050,7 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
                 <div className='relative flex max-h-[95vh] w-full max-w-7xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl'>
                     {/* Header bar */}
                     <div className='flex items-center justify-between border-b bg-gray-50 px-6 py-3 print:hidden'>
-                        <h3 className='font-bold text-gray-800 text-sm tracking-wide uppercase'>
-                            Fee Receipt Preview
-                        </h3>
+                        <h3 className='font-bold text-gray-800 text-sm uppercase tracking-wide'>Fee Receipt Preview</h3>
                         <Button onClick={onClose} variant='ghost' size='sm' className='h-8 w-8 p-0 text-gray-500 hover:text-black'>
                             ✕
                         </Button>
@@ -670,55 +1059,29 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
                     {/* Scrollable Receipt Area */}
                     <div className='flex-1 overflow-auto p-4 sm:p-6'>
                         {/* 1. BACKEND HTML TEMPLATE (if sent by backend and active) */}
-                        {isShowingBackendTemplate && compiledBackendHtml ? (
+                        {isShowingBackendTemplate && backendReceiptDoc ? (
                             <div className='backend-receipt-container w-full'>
-                                <style>{`
-                                    .backend-receipt-template {
-                                        width: 100%;
-                                        font-family: system-ui, -apple-system, sans-serif;
-                                    }
-                                    .backend-receipt-template .modal-footer,
-                                    .backend-receipt-template [data-dismiss="modal"] {
-                                        display: none !important;
-                                    }
-                                    .backend-receipt-template .modal-dialog,
-                                    .backend-receipt-template .modal-content,
-                                    .backend-receipt-template .modal-body {
-                                        width: 100% !important;
-                                        max-width: 100% !important;
-                                        margin: 0 !important;
-                                        padding: 0 !important;
-                                        border: none !important;
-                                        box-shadow: none !important;
-                                        background: transparent !important;
-                                    }
-                                    .backend-receipt-template table {
-                                        width: 100% !important;
-                                        border-collapse: collapse !important;
-                                    }
-                                    .backend-receipt-template table th,
-                                    .backend-receipt-template table td {
-                                        border: 1px solid #ddd !important;
-                                        padding: 4px 6px !important;
-                                    }
-                                    .backend-receipt-template .col-sm-4 { width: 33.33333333%; float: left; padding: 0 8px; box-sizing: border-box; }
-                                    .backend-receipt-template .col-sm-6 { width: 50%; float: left; padding: 0 8px; box-sizing: border-box; }
-                                    .backend-receipt-template .col-sm-8 { width: 66.66666667%; float: left; padding: 0 8px; box-sizing: border-box; }
-                                    .backend-receipt-template .col-sm-12 { width: 100%; float: left; padding: 0 8px; box-sizing: border-box; }
-                                    .backend-receipt-template .row:after,
-                                    .backend-receipt-template .clearfix:after {
-                                        content: "";
-                                        display: table;
-                                        clear: both;
-                                    }
-                                    .backend-receipt-template .text-center { text-align: center !important; }
-                                    .backend-receipt-template .text-right { text-align: right !important; }
-                                    .backend-receipt-template .text-left { text-align: left !important; }
-                                `}</style>
-                                <div
-                                    ref={receiptRef}
-                                    className='backend-receipt-template'
-                                    dangerouslySetInnerHTML={{ __html: compiledBackendHtml }}
+                                <iframe
+                                    title='Fee Receipt Preview'
+                                    srcDoc={backendReceiptDoc}
+                                    className='w-full rounded border border-gray-200 bg-white'
+                                    style={{ height: `${iframeHeight}px`, minHeight: '520px' }}
+                                    onLoad={(e) => {
+                                        const doc = e.currentTarget.contentDocument;
+                                        if (doc?.body) {
+                                            const updateHeight = () => {
+                                                const measured = Math.max(
+                                                    doc.documentElement?.scrollHeight || 0,
+                                                    doc.body?.scrollHeight || 0
+                                                );
+                                                if (measured > 100) {
+                                                    setIframeHeight(measured + 24);
+                                                }
+                                            };
+                                            updateHeight();
+                                            setTimeout(updateHeight, 300);
+                                        }
+                                    }}
                                 />
                             </div>
                         ) : (
@@ -739,17 +1102,15 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
                                                     />
                                                 </div>
                                             ) : (
-                                                <div className='py-2 text-center font-bold text-gray-800 text-base tracking-wider uppercase'>
+                                                <div className='py-2 text-center font-bold text-base text-gray-800 uppercase tracking-wider'>
                                                     Payment Receipt
                                                 </div>
                                             )}
                                         </div>
 
                                         {/* Copy Title */}
-                                        <div className='mb-3 border-b-2 border-violet-100 pb-2 text-center'>
-                                            <h4 className='font-extrabold text-sm text-violet-700 tracking-wider uppercase'>
-                                                {title}
-                                            </h4>
+                                        <div className='mb-3 border-violet-100 border-b-2 pb-2 text-center'>
+                                            <h4 className='font-extrabold text-sm text-violet-700 uppercase tracking-wider'>{title}</h4>
                                         </div>
 
                                         {/* Student & Receipt Meta Grid */}
@@ -774,13 +1135,13 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
 
                                             <div className='col-span-7 flex justify-between'>
                                                 <span className='font-bold text-gray-600'>Name</span>
-                                                <span className='font-semibold text-gray-900 truncate' title={student_name}>
+                                                <span className='truncate font-semibold text-gray-900' title={student_name}>
                                                     : {student_name}
                                                 </span>
                                             </div>
                                             <div className='col-span-5 flex justify-between'>
                                                 <span className='font-bold text-gray-600'>Class</span>
-                                                <span className='font-semibold text-gray-900 truncate' title={full_class}>
+                                                <span className='truncate font-semibold text-gray-900' title={full_class}>
                                                     : {full_class}
                                                 </span>
                                             </div>
@@ -817,9 +1178,15 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
                                                     <tr className='bg-violet-700 text-white'>
                                                         <th className='border border-gray-300 px-2 py-1 text-center font-bold'>SLNO</th>
                                                         <th className='border border-gray-300 px-2 py-1 text-left font-bold'>Head Name</th>
-                                                        <th className='border border-gray-300 px-2 py-1 text-right font-bold'>Fee Amount</th>
-                                                        <th className='border border-gray-300 px-2 py-1 text-center font-bold'>Installment</th>
-                                                        <th className='border border-gray-300 px-2 py-1 text-right font-bold'>Paid Amount</th>
+                                                        <th className='border border-gray-300 px-2 py-1 text-right font-bold'>
+                                                            Fee Amount
+                                                        </th>
+                                                        <th className='border border-gray-300 px-2 py-1 text-center font-bold'>
+                                                            Installment
+                                                        </th>
+                                                        <th className='border border-gray-300 px-2 py-1 text-right font-bold'>
+                                                            Paid Amount
+                                                        </th>
                                                     </tr>
                                                 </thead>
                                                 <tbody>
@@ -845,7 +1212,9 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
                                                         <tr>
                                                             <td className='border border-gray-300 px-2 py-1 text-center'>1</td>
                                                             <td className='border border-gray-300 px-2 py-1'>Fee Amount</td>
-                                                            <td className='border border-gray-300 px-2 py-1 text-right'>{currentPaidAmount}</td>
+                                                            <td className='border border-gray-300 px-2 py-1 text-right'>
+                                                                {currentPaidAmount}
+                                                            </td>
                                                             <td className='border border-gray-300 px-2 py-1 text-center'>--</td>
                                                             <td className='border border-gray-300 px-2 py-1 text-right font-semibold'>
                                                                 {currentPaidAmount}
@@ -882,7 +1251,9 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
                                                     <tr className='bg-violet-700 text-white'>
                                                         <th className='border border-gray-300 px-2 py-1 text-center font-bold'>SLNO</th>
                                                         <th className='border border-gray-300 px-2 py-1 text-right font-bold'>Amount</th>
-                                                        <th className='border border-gray-300 px-2 py-1 text-center font-bold'>Bank / Mode</th>
+                                                        <th className='border border-gray-300 px-2 py-1 text-center font-bold'>
+                                                            Bank / Mode
+                                                        </th>
                                                         <th className='border border-gray-300 px-2 py-1 text-center font-bold'>Ref No</th>
                                                         <th className='border border-gray-300 px-2 py-1 text-center font-bold'>Date</th>
                                                     </tr>
@@ -895,21 +1266,27 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
                                                             const bankOrMode = isBank
                                                                 ? p.fyppM_BankName || p.fyP_Bank_Name || 'Bank'
                                                                 : p.ivrmmoD_ModeOfPayment || p.fyP_Bank_Or_Cash || paymentMode || 'Cash';
-                                                            const refNo = isBank
-                                                                ? p.fyppM_DDChequeNo || p.fyP_DD_Cheque_No || '--'
-                                                                : '--';
+                                                            const refNo = isBank ? p.fyppM_DDChequeNo || p.fyP_DD_Cheque_No || '--' : '--';
                                                             const dateVal = isBank
                                                                 ? formatDate(p.fyppM_DDChequeDate || p.fyP_DD_Cheque_Date)
                                                                 : formatDate(p.fyP_Date || transaction_date);
                                                             return (
                                                                 <tr key={idx} className='odd:bg-white even:bg-gray-50'>
-                                                                    <td className='border border-gray-300 px-2 py-1 text-center'>{idx + 1}</td>
+                                                                    <td className='border border-gray-300 px-2 py-1 text-center'>
+                                                                        {idx + 1}
+                                                                    </td>
                                                                     <td className='border border-gray-300 px-2 py-1 text-right font-semibold'>
                                                                         {p.fyppM_TotalPaidAmount ?? p.ftP_Paid_Amt ?? currentPaidAmount}
                                                                     </td>
-                                                                    <td className='border border-gray-300 px-2 py-1 text-center'>{bankOrMode}</td>
-                                                                    <td className='border border-gray-300 px-2 py-1 text-center'>{refNo}</td>
-                                                                    <td className='border border-gray-300 px-2 py-1 text-center'>{dateVal}</td>
+                                                                    <td className='border border-gray-300 px-2 py-1 text-center'>
+                                                                        {bankOrMode}
+                                                                    </td>
+                                                                    <td className='border border-gray-300 px-2 py-1 text-center'>
+                                                                        {refNo}
+                                                                    </td>
+                                                                    <td className='border border-gray-300 px-2 py-1 text-center'>
+                                                                        {dateVal}
+                                                                    </td>
                                                                 </tr>
                                                             );
                                                         })
@@ -952,9 +1329,7 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
                                                 <strong>Note:</strong> {noteText}
                                             </div>
                                             <div className='pt-6 text-right'>
-                                                <p className='font-bold text-gray-800 text-xs tracking-wider'>
-                                                    AUTHORISED SIGNATORY
-                                                </p>
+                                                <p className='font-bold text-gray-800 text-xs tracking-wider'>AUTHORISED SIGNATORY</p>
                                             </div>
                                         </div>
                                     </div>
