@@ -77,7 +77,7 @@ export default function MasterMainMenuINSPage() {
         name: 'module'
     });
 
-    const filteredGridData = institutionId
+    const institutionAndModuleFilteredData = institutionId
         ? gridData.filter((item) => {
               const rowInstitutionId = item.mI_Id ?? item.MI_Id ?? item.mi_id;
               const matchesInstitution =
@@ -88,6 +88,17 @@ export default function MasterMainMenuINSPage() {
         : moduleId
           ? gridData.filter((item) => item.modulename.trim().toLowerCase() === selectedModuleName.trim().toLowerCase())
           : gridData;
+    const seenMenuKeys = new Set<string>();
+    const filteredGridData = institutionAndModuleFilteredData.filter((item) => {
+        const duplicateKey = JSON.stringify([
+            item.mI_Name.trim().toLocaleLowerCase(),
+            item.modulename.trim().toLocaleLowerCase(),
+            item.ivrmmmI_MenuName.trim().toLocaleLowerCase()
+        ]);
+        if (seenMenuKeys.has(duplicateKey)) return false;
+        seenMenuKeys.add(duplicateKey);
+        return true;
+    });
 
     useEffect(() => {
         const fetchGridData = async () => {
@@ -181,12 +192,12 @@ export default function MasterMainMenuINSPage() {
     const confirmDelete = async () => {
         if (!deleteTarget) return;
 
-    setIsDeleting(true);
-    try {
-        const res = await deleteMainMenuINS(deleteTarget.ivrmmmI_Id);
+        setIsDeleting(true);
+        try {
+            const res = await deleteMainMenuINS(deleteTarget.ivrmmmI_Id);
 
-                if (res.success) {
-                    toast.success('Deleted successfully');
+            if (res.success) {
+                toast.success('Deleted successfully');
 
                 // const response = await getMainMenuListINS();
                 // if (response.success && response.data?.gridDetails) {
@@ -196,17 +207,16 @@ export default function MasterMainMenuINSPage() {
                 // }
 
                 window.setTimeout(() => window.location.reload(), 100);
-
             } else {
                 toast.error('Failed to delete: ' + res.message);
             }
-    } catch {
-        toast.error('Something went wrong while deleting');
-    } finally {
-        setIsDeleting(false);
-        setDeleteTarget(null);
-    }
-};
+        } catch {
+            toast.error('Something went wrong while deleting');
+        } finally {
+            setIsDeleting(false);
+            setDeleteTarget(null);
+        }
+    };
 
     const handleSaveModules = async (items: MainMenuModuleDTO[]) => {
         const institutionId = methods.getValues('institution');
@@ -260,7 +270,6 @@ export default function MasterMainMenuINSPage() {
         if (successCount > 0) {
             toast.success(`Saved ${successCount} items successfully.${failCount > 0 ? ` Failed: ${failCount}` : ''}`);
             window.setTimeout(() => window.location.reload(), 100);
-
         } else if (failCount > 0) {
             toast.error('Duplicate records are found /Failed to save selected items');
         }
@@ -271,6 +280,12 @@ export default function MasterMainMenuINSPage() {
     };
 
     const handleOrder = () => {
+        const selectedInstitutionId = Number(methods.getValues('institution'));
+
+        if (!selectedInstitutionId) {
+            toast.error('Select an institution before setting the order.');
+            return false;
+        }
         setIsOrderModalOpen(true);
     };
 
@@ -278,8 +293,8 @@ export default function MasterMainMenuINSPage() {
         const selectedInstitutionId = Number(methods.getValues('institution'));
         const selectedModuleId = Number(methods.getValues('module'));
 
-        if (!selectedInstitutionId ) {
-            toast.error('Select an institution and module before setting the order.');
+        if (!selectedInstitutionId) {
+            toast.error('Select an institution before setting the order.');
             return false;
         }
 
@@ -288,11 +303,11 @@ export default function MasterMainMenuINSPage() {
             return false;
         }
 
-        const orderValues = items.map((item) => item.ivrmmmI_MenuOrder);
-        if (orderValues.some((order) => !Number.isInteger(order) || order < 0) || new Set(orderValues).size !== orderValues.length) {
-            toast.error('Each menu must have a unique order greater than or equal to zero.');
-            return false;
-        }
+        // const orderValues = items.map((item) => item.ivrmmmI_MenuOrder);
+        // if (orderValues.some((order) => !Number.isInteger(order) || order < 0) || new Set(orderValues).size !== orderValues.length) {
+        //     toast.error('Each menu must have a unique order greater than or equal to zero.');
+        //     return false;
+        // }
 
         const payload: SetOrderInstitutionMenuRequest = {
             menuList: items.map((item) => ({
@@ -312,16 +327,8 @@ export default function MasterMainMenuINSPage() {
                 return false;
             }
 
-            await withLoading(async () => {
-                const response = await getMainMenuListINS();
-                if (response.success && response.data?.gridDetails) {
-                    setGridData(response.data.gridDetails);
-                } else {
-                    toast.error(response.message || 'Failed to refresh the menu list');
-                }
-            });
-
             toast.success(result.message);
+            window.location.reload();
             return true;
         } finally {
             setIsSavingOrder(false);

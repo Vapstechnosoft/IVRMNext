@@ -14,6 +14,7 @@ import {
     getStudentsDropDownByAcademicYearandClassandSectionlist
 } from '@/server/exam/exam-module/reports/cumulative-report';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { Printer } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Controller, FormProvider, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
@@ -26,9 +27,13 @@ type FormFields = z.infer<typeof vvehpc_examreportcardSchema.addOrUpdate> & {
 };
 
 export default function ProgressCardReportForm({
-    onSuccess
+    onSuccess,
+    onPrint,
+    canPrint = false
 }: {
     onSuccess?: (payload: any) => Promise<void> | void;
+    onPrint?: () => void;
+    canPrint?: boolean;
 }) {
     const methods = useForm<FormFields>({
         resolver: zodResolver(vvehpc_examreportcardSchema.addOrUpdate),
@@ -427,7 +432,7 @@ export default function ProgressCardReportForm({
 
                         <hr className='my-6 border-gray-300' />
 
-                        <div className='flex justify-center gap-3'>
+                        <div className='flex items-center justify-center gap-3'>
                             <Button
                                 type='submit'
                                 isLoading={isSubmitting}
@@ -444,6 +449,15 @@ export default function ProgressCardReportForm({
                                 }}
                                 className='min-w-[100px]'>
                                 Clear
+                            </Button>
+                            <Button
+                                type='button'
+                                variant='outline'
+                                onClick={onPrint}
+                                disabled={!canPrint || !onPrint}
+                                className='flex min-w-[100px] items-center justify-center gap-2'>
+                                <Printer className='h-4 w-4' />
+                                Print
                             </Button>
                         </div>
                     </form>
