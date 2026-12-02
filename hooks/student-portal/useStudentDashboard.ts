@@ -1,9 +1,5 @@
 import { PORTAL_QUERY_KEYS } from '@/constants/query-keys';
-import {
-    getStudentDashboardClasswork,
-    getStudentDashboardNoticeAttachment,
-    getStudentDashboardNoticeBoard
-} from '@/server/student-portal/student-dashboard';
+import { getStudentDashboardClasswork, getStudentDashboardNoticeBoard } from '@/server/student-portal/student-dashboard';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 export const useNoticeBoard = (amstId?: number, yearId?: number, miId?: number) => {
@@ -30,7 +26,11 @@ export const useNoticeBoard = (amstId?: number, yearId?: number, miId?: number) 
                     result?.noticelist_byid ||
                     result?.data?.notice_list ||
                     result?.notice_list ||
-                    (Array.isArray(result?.data) ? result.data : (Array.isArray(result) ? result : []));
+                    result?.data?.studentList ||
+                    result?.studentList ||
+                    result?.data?.studentlist ||
+                    result?.studentlist ||
+                    (Array.isArray(result?.data) ? result.data : Array.isArray(result) ? result : []);
 
                 if (!Array.isArray(rawList)) return [];
 
@@ -41,12 +41,11 @@ export const useNoticeBoard = (amstId?: number, yearId?: number, miId?: number) 
                     INTB_Description: nt.intB_Description ?? nt.INTB_Description ?? '-',
                     INTB_StartDate: nt.intB_StartDate ?? nt.INTB_StartDate ?? '',
                     INTB_EndDate: nt.intB_EndDate ?? nt.INTB_EndDate ?? '',
-                    Filecount: nt.Filecount ?? nt.filecount ?? 0,
+                    Filecount: nt.Filecount ?? nt.filecount ?? nt.FilesCount ?? 0,
                     INTB_Attachment: nt.intB_Attachment ?? nt.INTB_Attachment ?? '',
                     INTB_FilePath: nt.intB_FilePath ?? nt.INTB_FilePath ?? ''
                 }));
-            },
-            enabled: !!amstId || !!yearId
+            }
         }),
 
         refetchAll: () =>

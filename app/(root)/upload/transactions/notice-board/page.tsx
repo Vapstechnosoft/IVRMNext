@@ -190,7 +190,9 @@ export default function NoticeBoardPage() {
                             <Loader2 className='h-8 w-8 animate-spin text-primary' />
                         </div>
                     ) : (
-                        <DataTable columns={columns} data={noticeList} totalItems={noticeList.length} />
+                        <div className='[&_td]:!px-2 [&_td]:!whitespace-normal [&_th]:!px-2 [&_th]:!py-2.5 [&_th]:!tracking-normal [&_th]:!whitespace-normal [&_th]:leading-tight'>
+                            <DataTable columns={columns} data={noticeList} totalItems={noticeList.length} />
+                        </div>
                     )}
                 </CardContent>
             </Card>
