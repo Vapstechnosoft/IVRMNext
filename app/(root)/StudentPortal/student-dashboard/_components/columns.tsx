@@ -29,7 +29,7 @@ export const noticeColumns: ColumnDef<NoticeBoardData>[] = [
         header: ({ column }) => <DataTableColumnHeader column={column} title='Title' />,
         cell: ({ row }) => {
             const title = row.original.INTB_Title || (row.original as any).intB_Title || '-';
-            return <div className='font-medium'>{title}</div>;
+            return <div className='min-w-[120px] max-w-[180px] whitespace-normal break-words font-medium'>{title}</div>;
         }
     },
     {
@@ -37,7 +37,7 @@ export const noticeColumns: ColumnDef<NoticeBoardData>[] = [
         header: ({ column }) => <DataTableColumnHeader column={column} title='Description' />,
         cell: ({ row }) => {
             const desc = row.original.INTB_Description || (row.original as any).intB_Description || '-';
-            return <div>{desc}</div>;
+            return <div className='min-w-[180px] max-w-[280px] whitespace-normal break-words'>{desc}</div>;
         }
     },
     {
@@ -47,7 +47,7 @@ export const noticeColumns: ColumnDef<NoticeBoardData>[] = [
             const val = row.original.INTB_StartDate || (row.original as any).intB_StartDate;
             if (!val) return <div>-</div>;
             const date = new Date(val);
-            return <div>{!Number.isNaN(date.getTime()) ? date.toLocaleDateString() : val}</div>;
+            return <div className='whitespace-nowrap'>{!Number.isNaN(date.getTime()) ? date.toLocaleDateString('en-GB') : val}</div>;
         }
     },
     {
@@ -57,7 +57,7 @@ export const noticeColumns: ColumnDef<NoticeBoardData>[] = [
             const val = row.original.INTB_EndDate || (row.original as any).intB_EndDate;
             if (!val) return <div>-</div>;
             const date = new Date(val);
-            return <div>{!Number.isNaN(date.getTime()) ? date.toLocaleDateString() : val}</div>;
+            return <div className='whitespace-nowrap'>{!Number.isNaN(date.getTime()) ? date.toLocaleDateString('en-GB') : val}</div>;
         }
     },
     {

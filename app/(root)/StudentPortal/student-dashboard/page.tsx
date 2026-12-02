@@ -38,6 +38,7 @@ import {
 } from './_components/columns';
 import { DashboardCharts } from './_components/dashboard-charts';
 import { DashboardWidget } from './_components/dashboard-widget';
+import { NoticeBoardTable } from './_components/notice-board-table';
 
 import { useStudentPortalAcademic } from '@/hooks/fees/useReports';
 import { useStudentInformation, useStudentPortalInformation } from '@/hooks/staff-portal/useFeeOnlinePayment';
@@ -123,13 +124,13 @@ export default function StudentDashboardPage() {
 
     const isFeeMapped = Boolean(
         !isFeeLoading &&
-            feeInfo &&
-            ((feeInfo.groupTermMappings && feeInfo.groupTermMappings.length > 0) ||
-                (feeInfo.filonlinepaymentgrid && feeInfo.filonlinepaymentgrid.length > 0) ||
-                (feeInfo.feeSummary &&
-                    (Number(feeInfo.feeSummary.charges) > 0 ||
-                        Number(feeInfo.feeSummary.paid) > 0 ||
-                        Number(feeInfo.feeSummary.outstanding) > 0)))
+        feeInfo &&
+        ((feeInfo.groupTermMappings && feeInfo.groupTermMappings.length > 0) ||
+            (feeInfo.filonlinepaymentgrid && feeInfo.filonlinepaymentgrid.length > 0) ||
+            (feeInfo.feeSummary &&
+                (Number(feeInfo.feeSummary.charges) > 0 ||
+                    Number(feeInfo.feeSummary.paid) > 0 ||
+                    Number(feeInfo.feeSummary.outstanding) > 0)))
     );
 
     const { data: noticeBoardData, isLoading: isNoticeBoardLoading } = useNoticeBoard(amstId, asmayId, miId);
@@ -240,7 +241,7 @@ export default function StudentDashboardPage() {
                     icon={<Calendar className='h-6 w-6' />}
                     colorClass='bg-pink-500'
                     footerText='VIEW CALENDAR OF EVENTS'
-                    onViewClick={() => {}}>
+                    onViewClick={() => { }}>
                     <div className='mt-4 flex justify-center'>
                         <p className='text-muted-foreground text-sm italic'>Check upcoming events & holidays</p>
                     </div>
@@ -254,7 +255,7 @@ export default function StudentDashboardPage() {
                     footerText='VIEW NOTICE BOARD'
                     onViewClick={() => openModal('NOTICE')}>
                     <div className='mt-4 flex justify-center'>
-                        <p className='text-muted-foreground text-sm italic'>Latest announcements</p>
+                        <p className='text-muted-foreground text-sm italic'>View Notice Board</p>
                     </div>
                 </DashboardWidget>
 
@@ -294,7 +295,7 @@ export default function StudentDashboardPage() {
                     icon={<Clock className='h-6 w-6' />}
                     colorClass='bg-pink-500'
                     footerText='VIEW TT'
-                    onViewClick={() => {}}>
+                    onViewClick={() => { }}>
                     <div className='mt-4 flex justify-center'>
                         <p className='text-muted-foreground text-sm italic'>Weekly Schedule</p>
                     </div>
@@ -305,7 +306,7 @@ export default function StudentDashboardPage() {
                     icon={<FileText className='h-6 w-6' />}
                     colorClass='bg-green-500'
                     footerText='VIEW SYLLABUS'
-                    onViewClick={() => {}}>
+                    onViewClick={() => { }}>
                     <div className='mt-4 flex justify-center'>
                         <p className='text-muted-foreground text-sm italic'>Course Curriculum</p>
                     </div>
@@ -317,7 +318,7 @@ export default function StudentDashboardPage() {
                     icon={<Library className='h-6 w-6' />}
                     colorClass='bg-orange-500'
                     footerText='VIEW LIBRARY'
-                    onViewClick={() => {}}>
+                    onViewClick={() => { }}>
                     <div className='mt-4 flex justify-center'>
                         <p className='text-muted-foreground text-sm italic'>Books & Returns</p>
                     </div>
@@ -341,7 +342,7 @@ export default function StudentDashboardPage() {
                     icon={<ShoppingCart className='h-6 w-6' />}
                     colorClass='bg-pink-500'
                     footerText='VIEW INVENTORY'
-                    onViewClick={() => {}}>
+                    onViewClick={() => { }}>
                     <div className='mt-4 flex justify-center'>
                         <p className='text-muted-foreground text-sm italic'>Purchase Items</p>
                     </div>
@@ -353,7 +354,7 @@ export default function StudentDashboardPage() {
                     icon={<Briefcase className='h-6 w-6' />}
                     colorClass='bg-yellow-500'
                     footerText='VIEW PDA'
-                    onViewClick={() => {}}>
+                    onViewClick={() => { }}>
                     <div className='mt-4 flex justify-center'>
                         <p className='text-muted-foreground text-sm italic'>Personal Deposit Account</p>
                     </div>
@@ -364,7 +365,7 @@ export default function StudentDashboardPage() {
                     title='PROMOTION'
                     icon={<GraduationCap className='h-6 w-6' />}
                     colorClass='bg-yellow-500'
-                    // footerText="View Details"
+                // footerText="View Details"
                 >
                     <div className='mt-2 text-sm'>
                         <p>
@@ -379,7 +380,7 @@ export default function StudentDashboardPage() {
                     icon={<ImageIcon className='h-6 w-6' />}
                     colorClass='bg-emerald-400'
                     footerText='VIEW GALLERY'
-                    onViewClick={() => {}}>
+                    onViewClick={() => { }}>
                     <div className='mt-4 flex justify-center'>
                         <p className='text-muted-foreground text-sm italic'>School Photos</p>
                     </div>
@@ -391,7 +392,7 @@ export default function StudentDashboardPage() {
                     icon={<Book className='h-6 w-6' />}
                     colorClass='bg-blue-500'
                     footerText='VIEW BOOK LIST'
-                    onViewClick={() => {}}>
+                    onViewClick={() => { }}>
                     <div className='mt-2 text-sm'>
                         <p>
                             Total Books: <span className='font-semibold'>0</span>
@@ -404,7 +405,7 @@ export default function StudentDashboardPage() {
                     title='ACHIEVEMENTS'
                     icon={<Trophy className='h-6 w-6' />}
                     colorClass='bg-green-500'
-                    // Custom footer handling for two links
+                // Custom footer handling for two links
                 >
                     <div className='mt-2 space-y-3'>
                         <button
@@ -453,7 +454,11 @@ export default function StudentDashboardPage() {
                             <DialogTitle>Notice Board</DialogTitle>
                             <DialogDescription>Recent announcements and circulars</DialogDescription>
                         </DialogHeader>
-                        <GenericDataTable columns={noticeColumns} data={(noticeBoardData as NoticeBoardData[]) || []} isLoading={isNoticeBoardLoading} />
+                        <NoticeBoardTable
+                            columns={noticeColumns}
+                            data={(noticeBoardData as NoticeBoardData[]) || []}
+                            isLoading={isNoticeBoardLoading}
+                        />
                     </DialogContent>
                 </Dialog>
 
