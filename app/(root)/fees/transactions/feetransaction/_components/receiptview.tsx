@@ -623,18 +623,17 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
                         )
                     )
                 );
-                const dAmount = JSON.parse(
-                    JSON.stringify(
-                        res?.dueamount ??
-                            res?.pendingamount ??
-                            res?.data?.dueamount ??
-                            res?.data?.pendingamount ??
-                            printtermDTOs?.dueamount ??
-                            printtermDTOs?.pendingamount ??
-                            printinstallmentDTOs?.dueamount ??
-                            printcommonDTOs?.dueamount ??
-                            0
-                    )
+                const dAmount = Number(
+                    printtermDTOs?.pendingamount ||
+                        res?.pendingamount ||
+                        res?.data?.pendingamount ||
+                        printinstallmentDTOs?.pendingamount ||
+                        res?.dueamount ||
+                        res?.data?.dueamount ||
+                        printtermDTOs?.dueamount ||
+                        printinstallmentDTOs?.dueamount ||
+                        printcommonDTOs?.dueamount ||
+                        0
                 );
 
                 const sInfo =
@@ -861,6 +860,13 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
         const rawFormat = getCaseInsensitiveProp(dynamicScope, 'receiptformattem') ?? (hasFmaOnly ? 0 : 1);
 
         const firstPayment: any = currentPaymentDetails[0] || {};
+        const bankList =
+            getCaseInsensitiveProp(dynamicScope, 'bankListDTOs') ||
+            rawPrintResponse?.bankListDTOs ||
+            rawPrintResponse?.data?.bankListDTOs ||
+            rawPrintResponse?.printtermDTOs?.bankListDTOs ||
+            [];
+        const bankInfo: any = Array.isArray(bankList) && bankList.length > 0 ? bankList[0] : {};
         const bankName = studentMeta?.fyP_Bank_Name || firstPayment?.fyP_Bank_Name || firstPayment?.fyppM_BankName || null;
         const ddChequeNo = studentMeta?.fyP_DD_Cheque_No || firstPayment?.fyP_DD_Cheque_No || firstPayment?.fyppM_DDChequeNo || null;
         const ddChequeDate = studentMeta?.fyP_DD_Cheque_Date || firstPayment?.fyP_DD_Cheque_Date || firstPayment?.fyppM_DDChequeDate || '';
@@ -868,6 +874,11 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
 
         const scopeData: Record<string, any> = {
             ...dynamicScope,
+            Bank_Name: bankInfo?.bank_Name || getCaseInsensitiveProp(dynamicScope, 'Bank_Name') || '',
+            Branch: bankInfo?.fyP_Bank_Name || getCaseInsensitiveProp(dynamicScope, 'Branch') || '',
+            Acc_No: bankInfo?.bank_No || getCaseInsensitiveProp(dynamicScope, 'Acc_No') || '',
+            IFSC_CODE: bankInfo?.fyP_Bank_Or_Cash || getCaseInsensitiveProp(dynamicScope, 'IFSC_CODE') || '',
+            user1: firstPayment,
             receiptno: receipt_no,
             receiptNo: receipt_no,
             Paid_Date: formatDate(transaction_date),
