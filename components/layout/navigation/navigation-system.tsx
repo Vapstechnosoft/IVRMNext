@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils';
 import type { IUserAccessibleModules } from '@/types';
 import { AnimatePresence, motion } from 'framer-motion';
 import { BarChart3, ChevronDown, ChevronRight, ReceiptText, Settings, X } from 'lucide-react';
+import { useSession } from 'next-auth/react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { getNavigationContext, setNavigationContext } from './navigation-context';
@@ -93,6 +94,57 @@ const DEFAULT_AI_EDGE_MODULE = {
     ]
 };
 
+const STUDENT_PSYCHOMETRIC_PAGE = {
+    id: 5,
+    name: 'Psychometric Test',
+    icon: 'BrainCircuit',
+    url: '/StudentPortal/psychometric-test',
+    title: 'AI Psychometric Test',
+    description: 'AI-powered aptitude, learning style, and career discovery assessment'
+};
+
+function resolveActiveModule(
+    modules: IUserAccessibleModules[] | undefined,
+    drawerName: string | null,
+    currentPathname: string | null,
+    isStudentOrAdminSession = false
+) {
+    if (!drawerName) return null;
+    const found =
+        modules?.find((m) => m.name.toLowerCase() === drawerName.toLowerCase()) ||
+        (drawerName.toLowerCase() === 'ai edge' ? (DEFAULT_AI_EDGE_MODULE as any) : null);
+
+    if (!found || found.name?.toLowerCase() !== 'ai edge') {
+        return found;
+    }
+
+    const lowerPath = (currentPathname || '').toLowerCase();
+    const isStudentOrAdminPortal =
+        isStudentOrAdminSession || lowerPath.includes('/studentportal') || lowerPath.includes('/school-admin');
+    if (!isStudentOrAdminPortal) {
+        return found;
+    }
+
+    // Ensure Psychometric Test is available inside AI Edge for Student & Admin Portals
+    return {
+        ...found,
+        menu: found.menu?.map((menu: any, mIdx: number) =>
+            mIdx === 0
+                ? {
+                      ...menu,
+                      sub_menu: menu.sub_menu?.map((sub: any, sIdx: number) => {
+                          if (sIdx !== 0) return sub;
+                          const alreadyHasPage = sub.pages?.some((p: any) => p.url?.includes('psychometric-test'));
+                          return alreadyHasPage
+                              ? sub
+                              : { ...sub, pages: [...(sub.pages || []), STUDENT_PSYCHOMETRIC_PAGE] };
+                      })
+                  }
+                : menu
+        )
+    };
+}
+
 // Helper function to get icon with fallback for known module names
 const getIconWithFallback = (iconName: string | null | undefined, moduleName: string): any => {
     if (iconName) {
@@ -151,6 +203,10 @@ export function NavigationSystem() {
     const [moduleFilter, setModuleFilterState] = useState<string | null>(null);
     const router = useRouter();
     const pathname = usePathname();
+    const { data: session } = useSession();
+    const roleUpper = ((session as any)?.role || '').toString().toUpperCase();
+    const isStudentSession =
+        roleUpper.includes('STUDENT') || roleUpper.includes('ADMIN') || Number((session as any)?.amst_id || 0) > 0;
 
     const { data: accessibleModule } = useUserAccessibleModules();
     useEffect(() => {
@@ -236,13 +292,21 @@ export function NavigationSystem() {
         const handleExternalRequest = (event: any) => {
             const moduleName = event.detail;
             if (moduleName) {
-                const targetModule = accessibleModule?.data?.find(
-                    (m) => m.name.toLowerCase() === moduleName.toLowerCase()
-                );
-                const nameToOpen = targetModule ? targetModule.name : moduleName;
+                const currentMod = resolveActiveModule(accessibleModule?.data, moduleName, pathname, isStudentSession);
+                const nameToOpen = currentMod ? currentMod.name : moduleName;
                 setActiveDrawer(nameToOpen);
                 setActiveModule(nameToOpen);
-                setHoveredSubMenu(null);
+                if (currentMod?.menu?.[0]?.sub_menu?.[0]) {
+                    const firstMenu = currentMod.menu[0];
+                    const firstSubMenu = firstMenu.sub_menu[0];
+                    setHoveredSubMenu({
+                        menuName: firstMenu.name,
+                        subMenuName: firstSubMenu.name,
+                        pages: firstSubMenu.pages
+                    });
+                } else {
+                    setHoveredSubMenu(null);
+                }
             }
         };
 
@@ -261,15 +325,12 @@ export function NavigationSystem() {
             window.removeEventListener('module-request', handleExternalRequest);
             window.removeEventListener('module-filter', handleFilterRequest);
         };
-    }, [accessibleModule?.data]);
+    }, [accessibleModule?.data, pathname, isStudentSession]);
 
     // Auto-select first sub-menu when drawer opens so pages appear immediately
     useEffect(() => {
         if (activeDrawer) {
-            const currentMod =
-                accessibleModule?.data?.find(
-                    (m) => m.name.toLowerCase() === activeDrawer.toLowerCase()
-                ) || (activeDrawer.toLowerCase() === 'ai edge' ? (DEFAULT_AI_EDGE_MODULE as any) : null);
+            const currentMod = resolveActiveModule(accessibleModule?.data, activeDrawer, pathname, isStudentSession);
 
             if (currentMod && currentMod.menu?.[0]?.sub_menu?.[0]) {
                 const firstMenu = currentMod.menu[0];
@@ -281,7 +342,7 @@ export function NavigationSystem() {
                 });
             }
         }
-    }, [activeDrawer, accessibleModule?.data]);
+    }, [activeDrawer, accessibleModule?.data, pathname, isStudentSession]);
 
     useEffect(() => {
         // Restore navigation context and filters from sessionStorage on mount
@@ -528,10 +589,12 @@ export function NavigationSystem() {
                                         <div className='flex flex-1 flex-col gap-0 overflow-hidden px-0 py-0 xl:flex-row'>
                                             {/* Left Panel: Menu Categories with vertical scroll */}
                                             {(() => {
-                                                 const activeModuleObj =
-                                                     accessibleModule?.data?.find(
-                                                         (m) => m.name.toLowerCase() === activeDrawer?.toLowerCase()
-                                                     ) || (activeDrawer?.toLowerCase() === 'ai edge' ? (DEFAULT_AI_EDGE_MODULE as any) : null);
+                                                 const activeModuleObj = resolveActiveModule(
+                                                     accessibleModule?.data,
+                                                     activeDrawer,
+                                                     pathname,
+                                                     isStudentSession
+                                                 );
 
                                                  return (
                                                      <motion.div
@@ -646,10 +709,12 @@ export function NavigationSystem() {
                                                                     <button
                                                                         key={idx}
                                                                         onClick={() => {
-                                                                            const activeModuleObj =
-                                                                                accessibleModule?.data?.find(
-                                                                                    (m) => m.name.toLowerCase() === activeDrawer?.toLowerCase()
-                                                                                ) || (activeDrawer?.toLowerCase() === 'ai edge' ? (DEFAULT_AI_EDGE_MODULE as any) : null);
+                                                                            const activeModuleObj = resolveActiveModule(
+                                                                                accessibleModule?.data,
+                                                                                activeDrawer,
+                                                                                pathname,
+                                                                                isStudentSession
+                                                                            );
                                                                             handlePageClick(
                                                                                 page,
                                                                                 activeModuleObj!,

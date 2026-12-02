@@ -8,6 +8,7 @@ import { getIconByName } from '@/lib/lucide-icon-registry';
 import { cn } from '@/lib/utils';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, Boxes, Grid, LayoutGrid, Search, X } from 'lucide-react';
+import { useSession } from 'next-auth/react';
 import { usePathname, useRouter } from 'next/navigation';
 import * as React from 'react';
 import { setNavigationContext } from './navigation-context';
@@ -19,6 +20,10 @@ export function OperationTools() {
     const { data: accessibleModules, isLoading } = useUserAccessibleModules();
     const router = useRouter();
     const pathname = usePathname();
+    const { data: session } = useSession();
+    const roleUpper = ((session as any)?.role || '').toString().toUpperCase();
+    const isStudentSession =
+        roleUpper.includes('STUDENT') || roleUpper.includes('ADMIN') || Number((session as any)?.amst_id || 0) > 0;
 
     // Close menu when route changes
     React.useEffect(() => {
@@ -55,10 +60,45 @@ export function OperationTools() {
         }
     }, [filteredModules, selectedModuleId]);
 
-    const selectedModule = React.useMemo(
-        () => accessibleModules?.data?.find((m: any) => m.id === selectedModuleId),
-        [accessibleModules, selectedModuleId]
-    );
+    const selectedModule = React.useMemo(() => {
+        const mod = accessibleModules?.data?.find((m: any) => m.id === selectedModuleId);
+        const lowerPath = (pathname || '').toLowerCase();
+        const isStudentOrAdminPortal =
+            isStudentSession || lowerPath.includes('/studentportal') || lowerPath.includes('/school-admin');
+        if (!mod || mod.name?.toLowerCase() !== 'ai edge' || !isStudentOrAdminPortal) {
+            return mod;
+        }
+        return {
+            ...mod,
+            menu: mod.menu?.map((menu: any, mIdx: number) =>
+                mIdx === 0
+                    ? {
+                          ...menu,
+                          sub_menu: menu.sub_menu?.map((sub: any, sIdx: number) => {
+                              if (sIdx !== 0) return sub;
+                              const alreadyHas = sub.pages?.some((p: any) => p.url?.includes('psychometric-test'));
+                              return alreadyHas
+                                  ? sub
+                                  : {
+                                        ...sub,
+                                        pages: [
+                                            ...(sub.pages || []),
+                                            {
+                                                id: 5,
+                                                name: 'Psychometric Test',
+                                                icon: 'BrainCircuit',
+                                                url: '/StudentPortal/psychometric-test',
+                                                title: 'AI Psychometric Test',
+                                                description: 'AI-powered aptitude, learning style, and career discovery assessment'
+                                            }
+                                        ]
+                                    };
+                          })
+                      }
+                    : menu
+            )
+        };
+    }, [accessibleModules, selectedModuleId, pathname, isStudentSession]);
 
     const handlePageClick = (page: any, menu: any, subMenu: any) => {
         const navData = {
