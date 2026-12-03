@@ -56,7 +56,8 @@ export async function GetTeacherCount(mi_id?: number) {
             activeMiId = session?.mi_id || (session as any)?.user?.mi_id;
         }
         const url = `/api/MasterDropDown/get_today_employee_punch_counts?MI_Id=${activeMiId}`;
-        return await api.get<any>('hmslms', url);
+        // return await api.get<any>('hmslms', url);
+        return await api.get<any>('hrms', url);
     } catch (err) {
         console.error('GetTeacherCount Error', err);
         return { success: false, data: [] };

@@ -4,8 +4,10 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DateField } from "@/components/ui/dateField";
 import { Label } from "@/components/ui/extension/field";
-import { InputText } from "@/components/ui/extension/input-text";
-import { InputTextarea } from "@/components/ui/extension/input-textarea";
+import {
+  EmployeeInputText as InputText,
+  EmployeeInputTextarea as InputTextarea,
+} from "./employee-form-fields";
 import {
   Select,
   SelectContent,
@@ -722,7 +724,7 @@ export default function UpdateEmployeeForm({
     formState,
   } = useForm<FormFields>({
     resolver: zodResolver(employeeRegisterSchemas.update),
-    mode: "onSubmit",
+    mode: "onChange",
     reValidateMode: "onChange",
     defaultValues: formDefaultValues,
     shouldUnregister: false, // Ensure values persist when tabs unmount
@@ -1194,21 +1196,12 @@ export default function UpdateEmployeeForm({
           return null;
         };
 
-        // Extract and show first error message
-        const errorMessages: string[] = [];
-        currentTabFields.forEach((field) => {
-          const fieldError = (formErrors as any)[field];
-          if (fieldError) {
-            const msg =
-              typeof fieldError === "string" ? fieldError : fieldError?.message;
-            if (msg) errorMessages.push(msg);
-          }
-        });
-
         const errorMessage =
-          errorMessages.length > 0
-            ? errorMessages[0]
-            : extractErrorMessage(formErrors);
+          currentTabFields
+            .map((field) =>
+              extractErrorMessage((formErrors as any)[field]),
+            )
+            .find((message): message is string => Boolean(message));
         if (errorMessage) {
           toast.error(errorMessage);
         } else {
@@ -2961,7 +2954,7 @@ export default function UpdateEmployeeForm({
                           />
                           <InputText
                             label="Father's Name "
-                            required
+                            placeholder="Enter Father Name"
                             id="fatherName"
                             maxLength={50}
                             onKeyDown={(e) => {
@@ -3012,7 +3005,7 @@ export default function UpdateEmployeeForm({
                           />
                           <InputText
                             label="Mother's Name "
-                            required
+                            placeholder="Enter Mother Name"
                             id="motherName"
                             maxLength={50}
                             onKeyDown={(e) => {
@@ -3630,6 +3623,7 @@ export default function UpdateEmployeeForm({
                                 field={field}
                                 fieldState={fieldState}
                                 label="Date Of Joining"
+                                required
                                 placeholder="Pick date of joining"
                               />
                             )}
@@ -4202,6 +4196,7 @@ export default function UpdateEmployeeForm({
                                 field={field}
                                 fieldState={fieldState}
                                 label="Date Of Birth"
+                                required
                                 placeholder="Pick date of birth"
                                 toDate={new Date()}
                                 restricted_tofieldName="Today's Date"
@@ -4591,11 +4586,16 @@ export default function UpdateEmployeeForm({
                                   <Plus className="mr-1 h-4 w-4" /> Add Email
                                 </Button>
                               </div>
+                              {errors.emailDetails &&
+                                !Array.isArray(errors.emailDetails) && (
+                                  <div className="font-medium text-[0.8rem] text-destructive">
+                                    {(errors.emailDetails as any).message}
+                                  </div>
+                                )}
                             </div>
                           </div>
                           <InputText
                             label="Aadhaar No."
-                            required
                             id="aadharNo"
                             placeholder="12 digit Aadhaar No"
                             maxLength={12}
@@ -4631,7 +4631,6 @@ export default function UpdateEmployeeForm({
                           />
                           <InputText
                             label="PAN Card No."
-                            required
                             id="panCardNo"
                             placeholder="Enter PAN Card No"
                             maxLength={10}
@@ -4743,8 +4742,7 @@ export default function UpdateEmployeeForm({
                               return (
                                 <div className="flex flex-col gap-1.5">
                                   <Label>
-                                    Salary Type{" "}
-                                    <span className="text-red-500">*</span>
+                                    Salary Type
                                   </Label>
                                   <Select
                                     key={`salaryType-${selectValue}-${availableOptions.length}`}
@@ -6114,6 +6112,7 @@ export default function UpdateEmployeeForm({
                                             ? "Percentage"
                                             : "CGPA"
                                         }
+                                        required
                                         id={`qualificationDetails.${index}.${cgpaOrPercentage === "Percentage" ? "percentage" : "cgpa"}`}
                                         maxLength={
                                           cgpaOrPercentage === "Percentage"
