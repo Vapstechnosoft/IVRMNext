@@ -4,8 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { DateField } from '@/components/ui/dateField';
 import { FormError, Label } from '@/components/ui/extension/field';
-import { InputText } from '@/components/ui/extension/input-text';
-import { InputTextarea } from '@/components/ui/extension/input-textarea';
+import { EmployeeInputText as InputText, EmployeeInputTextarea as InputTextarea } from './employee-form-fields';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { HRMS_MI_ID } from '@/constants/hrms-config';
 import { useStateDropdown } from '@/hooks/hrms/useEmployeeRegister';
@@ -245,7 +244,7 @@ export default function AddEmployeeForm({ onSuccess, className = '' }: AddEmploy
         formState // Expose formState directly
     } = useForm<FormFields>({
         resolver: zodResolver(employeeRegisterSchemas.add),
-        mode: 'onSubmit',
+        mode: 'onChange',
         reValidateMode: 'onChange'
     });
 
@@ -2190,7 +2189,6 @@ export default function AddEmployeeForm({ onSuccess, className = '' }: AddEmploy
                                                     <InputText
                                                         label="Father's Name"
                                                         placeholder='Enter Father Name'
-                                                        required
                                                         id='fatherName'
                                                         maxLength={50}
                                                         onKeyDown={(e) => {
@@ -2227,7 +2225,6 @@ export default function AddEmployeeForm({ onSuccess, className = '' }: AddEmploy
                                                     <InputText
                                                         label="Mother's Name "
                                                         placeholder='Enter Mother Name'
-                                                        required
                                                         id='motherName'
                                                         maxLength={50}
                                                         onKeyDown={(e) => {
@@ -2677,7 +2674,7 @@ export default function AddEmployeeForm({ onSuccess, className = '' }: AddEmploy
                                                                 field={field}
                                                                 fieldState={fieldState}
                                                                 label='Date Of Joining'
-                                                                // required
+                                                                required
                                                                 placeholder='Pick date of joining'
                                                             />
                                                         )}
@@ -3142,13 +3139,12 @@ export default function AddEmployeeForm({ onSuccess, className = '' }: AddEmploy
                                                     <Controller
                                                         name='dateOfBirth'
                                                         control={control}
-                                                        rules={{ required: false }}
                                                         render={({ field, fieldState }) => (
                                                             <DateField
                                                                 field={field}
                                                                 fieldState={fieldState}
                                                                 label='Date Of Birth'
-                                                                // required
+                                                                required
                                                                 placeholder='Pick date of birth'
                                                                 toDate={new Date()}
                                                                 restricted_tofieldName="Today's Date"
@@ -3442,11 +3438,13 @@ export default function AddEmployeeForm({ onSuccess, className = '' }: AddEmploy
                                                                 onClick={() => appendEmail({ emailId: '', type: 'Default' })}>
                                                                 <Plus className='mr-1 h-4 w-4' /> Add Email
                                                             </Button>
+                                                            {errors.emailDetails && !Array.isArray(errors.emailDetails) && (
+                                                                <FormError>{(errors.emailDetails as any).message}</FormError>
+                                                            )}
                                                         </div>
                                                     </div>
                                                     <InputText
                                                         label='Aadhaar No.'
-                                                        required
                                                         id='aadharNo'
                                                         placeholder='12 digit Aadhaar No'
                                                         maxLength={12}
@@ -3478,7 +3476,6 @@ export default function AddEmployeeForm({ onSuccess, className = '' }: AddEmploy
                                                     />
                                                     <InputText
                                                         label='PAN Card No.'
-                                                        required
                                                         id='panCardNo'
                                                         placeholder='Enter PAN Card No'
                                                         maxLength={10}
@@ -3558,7 +3555,7 @@ export default function AddEmployeeForm({ onSuccess, className = '' }: AddEmploy
                                                         render={({ field, fieldState }) => (
                                                             <div className='flex flex-col gap-1.5'>
                                                                 <Label>
-                                                                    Salary Type <span className='text-red-500'>*</span>
+                                                                    Salary Type
                                                                 </Label>
                                                                 <Select onValueChange={field.onChange} value={field.value}>
                                                                     <SelectTrigger
@@ -4702,6 +4699,7 @@ export default function AddEmployeeForm({ onSuccess, className = '' }: AddEmploy
                                                                     />
                                                                     <InputText
                                                                         label={cgpaOrPercentage === 'Percentage' ? 'Percentage' : 'CGPA'}
+                                                                        required
                                                                         id={`qualificationDetails.${index}.${cgpaOrPercentage === 'Percentage' ? 'percentage' : 'cgpa'}`}
                                                                         maxLength={cgpaOrPercentage === 'Percentage' ? 3 : 4}
                                                                         onKeyDown={(e) => {
