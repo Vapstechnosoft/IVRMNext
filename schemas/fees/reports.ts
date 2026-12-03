@@ -926,7 +926,7 @@ export const feeCollectionstatementNagarjunaSchema = z.object({
             })
             .min(1, 'Organization Name is required')
     ),
-    radio_val: z.enum(['All', 'Branchwise/Classwise', 'Hostel', 'Transport']).default('All')
+    radio_val: z.enum(['All', 'Branchwise', 'Hostel', 'Transport']).default('All')
 });
 
 export const feeMonthlyCollectionReportSchema = z.object({
@@ -955,4 +955,3 @@ export const hutchingsBankChallanSchema = z.object({
     AMST_Id: z.number().min(1, { message: 'Search Student is required' }),
     termIds: z.array(z.number()).min(1, { message: 'Select at least one Term' })
 });
-
