@@ -5,9 +5,11 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { DataTable } from '@/components/ui/data-table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useNoticeBoard } from '@/hooks/upload/transactions/use-notice-board';
+import { tableSearchVariables } from '@/lib/data-table.config';
 import type { INoticeBoard } from '@/schemas/upload/transactions/notice-board.schema';
 import { toggleNoticeBoardStatus } from '@/server/upload/transactions/notice-board/server-action';
 import { Loader2, Plus } from 'lucide-react';
+import { parseAsInteger, parseAsString, parseAsStringLiteral, useQueryState } from 'nuqs';
 import { useCallback, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import AddNoticeBoardForm from './_components/add-form';
@@ -25,6 +27,12 @@ export default function NoticeBoardPage() {
     const [selectedRow, setSelectedRow] = useState<any>(null);
     const [viewDefaultTab, setViewDefaultTab] = useState('students');
     const [selectedAttachment, setSelectedAttachment] = useState<{ url: string; name: string } | null>(null);
+
+    const [currentPage] = useQueryState(tableSearchVariables.page, parseAsInteger.withDefault(1));
+    const [pageSize] = useQueryState(tableSearchVariables.page_size, parseAsInteger.withDefault(10));
+    const [searchQuery] = useQueryState(tableSearchVariables.search, parseAsString.withDefault(''));
+    const [sortBy] = useQueryState(tableSearchVariables.sort_column, parseAsString.withDefault(''));
+    const [order] = useQueryState(tableSearchVariables.sort_direction, parseAsStringLiteral(['asc', 'desc'] as const).withDefault('asc'));
 
     const handleEdit = useCallback((row: INoticeBoard) => {
         setSelectedRow(row);
@@ -63,11 +71,6 @@ export default function NoticeBoardPage() {
         setViewDefaultTab('attachments');
         setIsViewRecordsOpen(true);
     }, []);
-
-    const columns = useMemo(
-        () => getNoticeBoardColumns(handleEdit, handleToggle, handleViewRecords, handleViewAttachment),
-        [handleEdit, handleToggle, handleViewRecords, handleViewAttachment]
-    );
 
     const yearList = useMemo(() => (response as any)?.data?.yearlist || (response as any)?.yearlist || [], [response]);
     const classList = useMemo(
@@ -163,6 +166,41 @@ export default function NoticeBoardPage() {
         });
     }, [response, yearList, activeYear]);
 
+    const filteredNotices = useMemo(() => {
+        const query = searchQuery.trim().toLowerCase();
+        const filtered = query
+            ? noticeList.filter((item: any) =>
+                  [item.asmaY_Year, item.intB_Title, item.intB_Description, item.intB_StartDate, item.intB_EndDate, item.intB_DisplayDate]
+                      .filter(Boolean)
+                      .some((val) => String(val).toLowerCase().includes(query))
+              )
+            : noticeList;
+
+        if (!sortBy) return filtered;
+
+        return [...filtered].sort((a: any, b: any) => {
+            const valA = String(a?.[sortBy] ?? '').toLowerCase();
+            const valB = String(b?.[sortBy] ?? '').toLowerCase();
+            const cmp = valA.localeCompare(valB);
+            return order === 'desc' ? -cmp : cmp;
+        });
+    }, [noticeList, searchQuery, sortBy, order]);
+
+    const safePageSize = pageSize > 0 ? pageSize : 10;
+    const totalPages = Math.max(1, Math.ceil(filteredNotices.length / safePageSize));
+    const safePage = Math.min(Math.max(1, currentPage), totalPages);
+    const rowOffset = (safePage - 1) * safePageSize;
+
+    const paginatedNotices = useMemo(
+        () => filteredNotices.slice(rowOffset, rowOffset + safePageSize),
+        [filteredNotices, rowOffset, safePageSize]
+    );
+
+    const columns = useMemo(
+        () => getNoticeBoardColumns(handleEdit, handleToggle, handleViewRecords, handleViewAttachment, rowOffset),
+        [handleEdit, handleToggle, handleViewRecords, handleViewAttachment, rowOffset]
+    );
+
     return (
         <div className='flex flex-col gap-6 p-6'>
             <div className='flex items-center justify-between'>
@@ -191,7 +229,7 @@ export default function NoticeBoardPage() {
                         </div>
                     ) : (
                         <div className='[&_td]:!px-2 [&_td]:!whitespace-normal [&_th]:!px-2 [&_th]:!py-2.5 [&_th]:!tracking-normal [&_th]:!whitespace-normal [&_th]:leading-tight'>
-                            <DataTable columns={columns} data={noticeList} totalItems={noticeList.length} />
+                            <DataTable columns={columns} data={paginatedNotices} totalItems={filteredNotices.length} />
                         </div>
                     )}
                 </CardContent>
