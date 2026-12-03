@@ -8,9 +8,19 @@ import type { Student } from '@/types/admission/preadmission/masters';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useEffect, useState } from 'react';
 
-const RemarkInput = ({ row, updateStudentData, studentDataRef }: { row: any; updateStudentData: any; studentDataRef: any }) => {
-    const isSelected = row.getIsSelected();
+const RemarkInput = ({
+    row,
+    updateStudentData,
+    studentDataRef,
+    selectedStudentIds
+}: {
+    row: any;
+    updateStudentData: (id: number, field: 'reason' | 'remark', value: string) => void;
+    studentDataRef: any;
+    selectedStudentIds: Set<number>;
+}) => {
     const studentId = Number(row.original.student_id);
+    const isSelected = selectedStudentIds.has(studentId);
     const initialValue = studentDataRef.current?.get(studentId)?.remark || '';
 
     const [value, setValue] = useState(initialValue);
@@ -36,19 +46,34 @@ const RemarkInput = ({ row, updateStudentData, studentDataRef }: { row: any; upd
 
 export const getActiveDeactiveColumns = (
     studentDataRef: any,
-    updateStudentData: (id: number, field: 'reason' | 'remark', value: string) => void
+    updateStudentData: (id: number, field: 'reason' | 'remark', value: string) => void,
+    selectedStudentIds: Set<number>,
+    onStudentSelectionChange: (id: number, selected: boolean) => void,
+    onSelectAllStudents: (selected: boolean) => void,
+    isSelectingAll: boolean
 ): ColumnDef<Student>[] => [
     {
         id: 'select',
-        header: ({ table }) => (
-            <Checkbox
-                checked={table.getIsAllPageRowsSelected() || (table.getIsSomePageRowsSelected() && 'indeterminate')}
-                onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-                aria-label='Select all'
-            />
-        ),
+        header: ({ table }) => {
+            const rows = table.getRowModel().rows;
+            const selectedCount = rows.filter((row) => selectedStudentIds.has(Number(row.original.student_id))).length;
+
+            return (
+                <Checkbox
+                    checked={rows.length > 0 && selectedCount === rows.length ? true : selectedCount > 0 ? 'indeterminate' : false}
+                    onCheckedChange={(value) => onSelectAllStudents(!!value)}
+                    disabled={isSelectingAll || rows.length === 0}
+                    aria-label='Select all students'
+                />
+            );
+        },
         cell: ({ row }) => (
-            <Checkbox checked={row.getIsSelected()} onCheckedChange={(value) => row.toggleSelected(!!value)} aria-label='Select row' />
+            <Checkbox
+                checked={selectedStudentIds.has(Number(row.original.student_id))}
+                onCheckedChange={(value) => onStudentSelectionChange(Number(row.original.student_id), !!value)}
+                disabled={isSelectingAll}
+                aria-label={`Select ${row.original.student_name}`}
+            />
         ),
         enableSorting: false,
         enableHiding: false,
@@ -91,7 +116,7 @@ export const getActiveDeactiveColumns = (
         id: 'reason',
         header: ({ column }) => <DataTableColumnHeader column={column} title='Reason' className='font-bold text-black' />,
         cell: ({ row }) => {
-            const isSelected = row.getIsSelected();
+            const isSelected = selectedStudentIds.has(Number(row.original.student_id));
             const studentId = Number(row.original.student_id);
             const value = studentDataRef.current?.get(studentId)?.reason || '';
 
@@ -112,6 +137,13 @@ export const getActiveDeactiveColumns = (
     {
         id: 'remarks',
         header: ({ column }) => <DataTableColumnHeader column={column} title='Remarks' className='font-bold text-black' />,
-        cell: ({ row }) => <RemarkInput row={row} updateStudentData={updateStudentData} studentDataRef={studentDataRef} />
+        cell: ({ row }) => (
+            <RemarkInput
+                row={row}
+                updateStudentData={updateStudentData}
+                studentDataRef={studentDataRef}
+                selectedStudentIds={selectedStudentIds}
+            />
+        )
     }
 ];
