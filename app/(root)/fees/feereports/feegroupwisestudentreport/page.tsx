@@ -93,6 +93,8 @@ export default function FeeGroupwiseStudentReport() {
     const [feeGroups, setfeeGroups] = useState<any[]>([]);
     const [search, setSearch] = useState('');
     const [selectedIds, setSelectedIds] = useState<number[]>([]);
+    const [currentPage, setCurrentPage] = useState(1);
+    const [rowsPerPage, setRowsPerPage] = useState(10);
     const [classorgroupLoading, setClassorgroupLoading] = useState(false);
     const [sectionLoading, setSectionLoading] = useState(false);
     const [StudentLoading, setStudentLoading] = useState(false);
@@ -190,7 +192,13 @@ export default function FeeGroupwiseStudentReport() {
 
     useEffect(() => {
         setReportData([]);
+        setSelectedIds([]);
+        setCurrentPage(1);
     }, [selectedCatg, academicYearId, classId, sectionId, groupIdsNew, studentids, amntchecked, categoryId]);
+
+    const totalPages = Math.ceil(reportData.length / rowsPerPage);
+    const startIndex = (currentPage - 1) * rowsPerPage;
+    const paginatedReportData = reportData.slice(startIndex, startIndex + rowsPerPage);
 
     useEffect(() => {
         const fetchData = async () => {
@@ -403,6 +411,8 @@ export default function FeeGroupwiseStudentReport() {
     };
     const onSubmit: SubmitHandler<FormFields> = async (data) => {
         try {
+            setCurrentPage(1);
+            setSelectedIds([]);
             const radioSelected = data.radio_val;
             const selectedFeeGroups = groupIdsnew.map((id: number) => ({
                 fmG_Id: id
@@ -951,10 +961,12 @@ export default function FeeGroupwiseStudentReport() {
                                                                 </tr>
                                                             </thead>
                                                             <tbody>
-                                                                {reportData.map((row, index) => (
+                                                                {paginatedReportData.map((row, index) => (
                                                                     <tr
                                                                         key={row.id}
-                                                                        className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
+                                                                        className={
+                                                                            (startIndex + index) % 2 === 0 ? 'bg-white' : 'bg-gray-50'
+                                                                        }>
                                                                         <td className='p-2 text-center'>
                                                                             <Checkbox
                                                                                 checked={selectedIds.includes(row.id)}
@@ -962,7 +974,9 @@ export default function FeeGroupwiseStudentReport() {
                                                                             />
                                                                         </td>
                                                                         {/* Sl No - Centered */}
-                                                                        <td className='border px-2 py-2 text-center'>{index + 1}</td>
+                                                                        <td className='border px-2 py-2 text-center'>
+                                                                            {startIndex + index + 1}
+                                                                        </td>
 
                                                                         {/* Admission No - Centered or Left aligned */}
                                                                         <td className='border px-2 py-2 text-center'>{row.amsT_AdmNo}</td>
@@ -1003,6 +1017,73 @@ export default function FeeGroupwiseStudentReport() {
                                                                 ))}
                                                             </tbody>
                                                         </table>
+                                                        <div className='mt-4 flex flex-col items-center justify-between gap-4 text-muted-foreground text-sm sm:flex-row'>
+                                                            <div>
+                                                                Showing {startIndex + 1} to{' '}
+                                                                {Math.min(startIndex + rowsPerPage, reportData.length)} of{' '}
+                                                                {reportData.length} entries
+                                                            </div>
+                                                            <div className='flex flex-wrap items-center justify-center gap-3'>
+                                                                <label className='flex items-center gap-2'>
+                                                                    <span>Rows per page</span>
+                                                                    <select
+                                                                        aria-label='Rows per page'
+                                                                        value={rowsPerPage}
+                                                                        onChange={(event) => {
+                                                                            setRowsPerPage(Number(event.target.value));
+                                                                            setCurrentPage(1);
+                                                                        }}
+                                                                        className='h-8 rounded border bg-white px-2 text-foreground'>
+                                                                        {[10, 20, 50, 100].map((size) => (
+                                                                            <option key={size} value={size}>
+                                                                                {size}
+                                                                            </option>
+                                                                        ))}
+                                                                    </select>
+                                                                </label>
+                                                                <div className='flex items-center gap-1'>
+                                                                    <Button
+                                                                        type='button'
+                                                                        size='sm'
+                                                                        variant='outline'
+                                                                        aria-label='Go to first page'
+                                                                        disabled={currentPage === 1}
+                                                                        onClick={() => setCurrentPage(1)}>
+                                                                        First
+                                                                    </Button>
+                                                                    <Button
+                                                                        type='button'
+                                                                        size='sm'
+                                                                        variant='outline'
+                                                                        aria-label='Go to previous page'
+                                                                        disabled={currentPage === 1}
+                                                                        onClick={() => setCurrentPage((page) => page - 1)}>
+                                                                        Previous
+                                                                    </Button>
+                                                                    <span className='whitespace-nowrap px-2'>
+                                                                        Page {currentPage} of {totalPages}
+                                                                    </span>
+                                                                    <Button
+                                                                        type='button'
+                                                                        size='sm'
+                                                                        variant='outline'
+                                                                        aria-label='Go to next page'
+                                                                        disabled={currentPage >= totalPages}
+                                                                        onClick={() => setCurrentPage((page) => page + 1)}>
+                                                                        Next
+                                                                    </Button>
+                                                                    <Button
+                                                                        type='button'
+                                                                        size='sm'
+                                                                        variant='outline'
+                                                                        aria-label='Go to last page'
+                                                                        disabled={currentPage >= totalPages}
+                                                                        onClick={() => setCurrentPage(totalPages)}>
+                                                                        Last
+                                                                    </Button>
+                                                                </div>
+                                                            </div>
+                                                        </div>
                                                     </div>
                                                 )}
                                             </div>
