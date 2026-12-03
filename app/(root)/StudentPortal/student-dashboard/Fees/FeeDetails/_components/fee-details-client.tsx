@@ -10,14 +10,28 @@ import { Loader2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { toast } from 'sonner';
-import { getFeeDetails } from '../actions';
+import { getFeeDetails, getFeeDetailsLoadData } from '../actions';
 import type { AcademicYear, FeeDetailsLoadData, FeeDetailsOverallData, FeeHeadData } from '../types';
 
 interface FeeDetailsClientProps {
-    initialData: FeeDetailsLoadData;
+    initialData?: FeeDetailsLoadData | null;
 }
 
 const COLORS = ['#3498DB', '#76D7C4', '#808B96', '#80DEEA', '#C5E1A5', '#AAB7B8'];
+
+const getYearId = (year: AcademicYear): string => {
+    const id = year.asmaY_Id ?? year.ASMAY_Id;
+    return id !== undefined && id !== null ? String(id) : '';
+};
+
+const getYearLabel = (year: AcademicYear): string => {
+    const yearName = year.asmaY_Year ?? year.ASMAY_Year ?? '';
+    const className = year.asmcL_ClassName ?? year.ASMCL_ClassName ?? '';
+    const sectionName = year.asmC_SectionName ?? year.ASMC_SectionName ?? '';
+    if (className && sectionName) return `${yearName} - ${className} : ${sectionName}`;
+    if (className) return `${yearName} - ${className}`;
+    return yearName;
+};
 
 export default function FeeDetailsClient({ initialData }: FeeDetailsClientProps) {
     const [academicYears, setAcademicYears] = useState<AcademicYear[]>([]);
@@ -29,29 +43,62 @@ export default function FeeDetailsClient({ initialData }: FeeDetailsClientProps)
 
     // UI state
     const [viewMode, setViewMode] = useState<'overall' | 'detailed'>('overall');
+    const [isLoadDataLoading, setIsLoadDataLoading] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const [hasData, setHasData] = useState(false);
 
-    // Initial load
-    useEffect(() => {
-        if (initialData && Array.isArray(initialData.yearclsList)) {
-            setAcademicYears(initialData.yearclsList);
-            // Auto-select current year if available
-            if (initialData.feecurrentyear && initialData.feecurrentyear.length > 0) {
-                const currentYearId = initialData.feecurrentyear[0].ASMAY_Id.toString();
-                // Check if this year exists in the full list
-                if (initialData.yearclsList.some((y) => y.ASMAY_Id.toString() === currentYearId)) {
-                    setSelectedYear(currentYearId);
-                    // Optionally auto-load data here if desired, but let's wait for user interaction or trigger it
-                    fetchFees(currentYearId, viewMode);
-                }
-            } else if (initialData.yearclsList.length > 0) {
-                // Fallback to first in list
-                const firstYearId = initialData.yearclsList[0].ASMAY_Id.toString();
+    const applyLoadData = (loadData: FeeDetailsLoadData | null | undefined) => {
+        if (!loadData || !Array.isArray(loadData.yearclsList)) return;
+
+        setAcademicYears(loadData.yearclsList);
+        if (loadData.feecurrentyear && loadData.feecurrentyear.length > 0) {
+            const currentYearId = getYearId(loadData.feecurrentyear[0]);
+            if (currentYearId && loadData.yearclsList.some((y) => getYearId(y) === currentYearId)) {
+                setSelectedYear(currentYearId);
+                fetchFees(currentYearId, viewMode);
+                return;
+            }
+        }
+        if (loadData.yearclsList.length > 0) {
+            const firstYearId = getYearId(loadData.yearclsList[0]);
+            if (firstYearId) {
                 setSelectedYear(firstYearId);
                 fetchFees(firstYearId, viewMode);
             }
         }
+    };
+
+    // Initial load: hit getFeeDetailsLoadData on page mount so academic years load fresh
+    useEffect(() => {
+        if (initialData && Array.isArray(initialData.yearclsList)) {
+            applyLoadData(initialData);
+            return;
+        }
+
+        let cancelled = false;
+        const loadInitialYears = async () => {
+            setIsLoadDataLoading(true);
+            try {
+                const loadData = await getFeeDetailsLoadData();
+                if (!cancelled) {
+                    applyLoadData(loadData);
+                }
+            } catch (error) {
+                console.error('Failed to load academic years:', error);
+                if (!cancelled) {
+                    toast.error('Failed to load academic years.');
+                }
+            } finally {
+                if (!cancelled) {
+                    setIsLoadDataLoading(false);
+                }
+            }
+        };
+
+        loadInitialYears();
+        return () => {
+            cancelled = true;
+        };
     }, [initialData]);
 
     const fetchFees = async (yearId: string, mode: 'overall' | 'detailed') => {
@@ -156,16 +203,20 @@ export default function FeeDetailsClient({ initialData }: FeeDetailsClientProps)
                             <Label>
                                 Academic Year/Class <span className='text-red-500'>*</span>
                             </Label>
-                            <Select value={selectedYear} onValueChange={handleYearChange}>
+                            <Select value={selectedYear} onValueChange={handleYearChange} disabled={isLoadDataLoading}>
                                 <SelectTrigger>
-                                    <SelectValue placeholder='Select Year' />
+                                    <SelectValue placeholder={isLoadDataLoading ? 'Loading years...' : 'Select Year'} />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    {academicYears.map((year) => (
-                                        <SelectItem key={year.ASMAY_Id} value={year.ASMAY_Id.toString()}>
-                                            {year.ASMAY_Year} - {year.ASMCL_ClassName} : {year.ASMC_SectionName}
-                                        </SelectItem>
-                                    ))}
+                                    {academicYears.map((year, index) => {
+                                        const yearId = getYearId(year);
+                                        if (!yearId) return null;
+                                        return (
+                                            <SelectItem key={`${yearId}-${index}`} value={yearId}>
+                                                {getYearLabel(year)}
+                                            </SelectItem>
+                                        );
+                                    })}
                                 </SelectContent>
                             </Select>
                         </div>

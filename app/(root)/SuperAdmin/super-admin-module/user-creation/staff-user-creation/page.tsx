@@ -1034,8 +1034,7 @@ export default function StaffUserCreationPage() {
 
                             {/* UserDetails & Modules (Only visible when role and institution/staff selections are made) */}
                             {isRoleSelected && hasInstitutionSelected && (isAdmin || watchFilterData === 'Multiple' || !!watchStaffId) && (
-                                <>
-                                    {isStaffDataLoading ? (
+                                isStaffDataLoading ? (
                                         <div className='flex flex-col items-center justify-center rounded-lg border border-dashed border-gray-200 bg-white p-12 shadow-sm'>
                                             <div className='flex items-center gap-3 text-primary'>
                                                 <Loader2 className='h-6 w-6 animate-spin' />
@@ -1118,8 +1117,7 @@ export default function StaffUserCreationPage() {
                                                 </Button>
                                             </div>
                                         </>
-                                    )}
-                                </>
+                                    )
                             )}
                         </form>
                     </FormProvider>

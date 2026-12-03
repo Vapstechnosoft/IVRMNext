@@ -2,6 +2,7 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
+    deleteMasterSubMenuINS,
     getMasterSubMenuINSList,
     getSubMenuOnChange,
     saveMasterSubMenuINS,
@@ -9,7 +10,8 @@ import {
 } from '@/server/super-admin/configuration-setting/master-sub-menu-ins';
 import type { MasterSubMenuINSDTO, SubMenuOnChangeDTO } from '@/types/super-admin/configuration-setting/master-sub-menu-ins';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useEffect, useState } from 'react';
+import { Loader2 } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -28,6 +30,9 @@ type FormValues = z.infer<typeof formSchema>;
 export default function MasterSubMenuINSPage() {
     const [gridData, setGridData] = useState<MasterSubMenuINSDTO[]>([]);
     const [subMenuData, setSubMenuData] = useState<SubMenuOnChangeDTO[]>([]);
+    const [activeRequests, setActiveRequests] = useState(0);
+    const [gridRefreshKey, setGridRefreshKey] = useState(0);
+    const [gridSearchResetKey, setGridSearchResetKey] = useState(0);
 
     const methods = useForm<FormValues>({
         resolver: zodResolver(formSchema),
@@ -38,6 +43,15 @@ export default function MasterSubMenuINSPage() {
         }
     });
 
+    const withLoading = useCallback(async <T,>(request: () => Promise<T>): Promise<T> => {
+        setActiveRequests((count) => count + 1);
+        try {
+            return await request();
+        } finally {
+            setActiveRequests((count) => count - 1);
+        }
+    }, []);
+
     const institutionId = methods.watch('institution');
     const mainMenuId = methods.watch('mainMenu');
 
@@ -46,7 +60,7 @@ export default function MasterSubMenuINSPage() {
         const fetchGrid = async () => {
             try {
                 const mi_id = institutionId ? Number.parseInt(institutionId) : 0;
-                const response = await getMasterSubMenuINSList(mi_id);
+                const response = await withLoading(() => getMasterSubMenuINSList(mi_id));
                 if (response.success && response.data?.gridDetails) {
                     setGridData(response.data.gridDetails);
                 } else {
@@ -57,16 +71,23 @@ export default function MasterSubMenuINSPage() {
             }
         };
         fetchGrid();
-    }, [institutionId]);
+    }, [institutionId, gridRefreshKey, withLoading]);
 
     // Fetch Sub Menu List (Middle) when Main Menu is selected
     useEffect(() => {
         const fetchSubMenus = async () => {
             if (institutionId && mainMenuId) {
-                const response = await getSubMenuOnChange(Number.parseInt(mainMenuId), Number.parseInt(institutionId));
-                if (response.success && response.data?.subMenuList) {
-                    setSubMenuData(response.data.subMenuList);
-                } else {
+                try {
+                    const response = await withLoading(() =>
+                        getSubMenuOnChange(Number.parseInt(mainMenuId), Number.parseInt(institutionId))
+                    );
+                    if (response.success && response.data?.subMenuList) {
+                        setSubMenuData(response.data?.subMenuList);
+                    } else {
+                        setSubMenuData([]);
+                    }
+                } catch (error) {
+                    console.error('Error fetching sub menu list', error);
                     setSubMenuData([]);
                 }
             } else {
@@ -74,7 +95,7 @@ export default function MasterSubMenuINSPage() {
             }
         };
         fetchSubMenus();
-    }, [mainMenuId, institutionId]);
+    }, [mainMenuId, institutionId, withLoading]);
 
     const handleSaveSubMenus = async (selectedItems: SubMenuOnChangeDTO[]) => {
         if (selectedItems.length === 0) {
@@ -107,21 +128,19 @@ export default function MasterSubMenuINSPage() {
         }
 
         try {
-            const response = await saveMasterSubMenuINS(payload);
-            if (response.success) {
-                toast.success(response.message);
-                // Refresh Grid
-                const mi_id = Number.parseInt(institutionId);
-                const gridResponse = await getMasterSubMenuINSList(mi_id);
-                if (gridResponse.success && gridResponse.data?.gridDetails) {
-                    setGridData(gridResponse.data.gridDetails);
+            await withLoading(async () => {
+                const response = await saveMasterSubMenuINS(payload);
+                if (!response.success) {
+                    toast.error(response.message);
+                    return;
                 }
-                // Clear selection
+
+                toast.success(response.message);
                 setSubMenuData([]);
-                methods.setValue('mainMenu', '');
-            } else {
-                toast.error(response.message);
-            }
+                methods.reset();
+                setGridSearchResetKey((key) => key + 1);
+                setGridRefreshKey((key) => key + 1);
+            });
         } catch (error) {
             console.error('Save error:', error);
             toast.error('Failed to save data');
@@ -138,25 +157,38 @@ export default function MasterSubMenuINSPage() {
         toast.info('Form Submitted (Placeholder)');
     };
 
-    const handleDelete = (item: MasterSubMenuINSDTO) => {
-        console.log('Delete item:', item);
-        toast.info('Delete functionality pending implementation.');
+    const handleDelete = async (item: MasterSubMenuINSDTO) => {
+        try {
+            await withLoading(async () => {
+                const response = await deleteMasterSubMenuINS(item.ivrmmmI_Id);
+                if (!response.success) {
+                    toast.error(response.message);
+                    return;
+                }
+
+                toast.success(response.message);
+                setSubMenuData([]);
+                methods.reset();
+                setGridSearchResetKey((key) => key + 1);
+                setGridRefreshKey((key) => key + 1);
+            });
+        } catch (error) {
+            console.error('Delete error:', error);
+            toast.error('Failed to delete sub menu');
+        }
     };
 
     const handleSaveOrder = async (payload: import('@/types/super-admin/configuration-setting/master-sub-menu-ins').SetOrderRequest) => {
         try {
-            const response = await setMasterSubMenuINSOrder(payload);
-            if (response.success) {
-                toast.success(response.message);
-                // Refresh Grid
-                const mi_id = institutionId ? Number.parseInt(institutionId) : 0;
-                const gridResponse = await getMasterSubMenuINSList(mi_id);
-                if (gridResponse.success && gridResponse.data?.gridDetails) {
-                    setGridData(gridResponse.data.gridDetails);
+            await withLoading(async () => {
+                const response = await setMasterSubMenuINSOrder(payload);
+                if (response.success) {
+                    toast.success(response.message);
+                    window.location.reload();
+                } else {
+                    toast.error(response.message);
                 }
-            } else {
-                toast.error(response.message);
-            }
+            });
         } catch (error) {
             console.error('Save Order error:', error);
             toast.error('Failed to save order');
@@ -180,7 +212,16 @@ export default function MasterSubMenuINSPage() {
 
             {subMenuData.length > 0 && <SubMenuList data={subMenuData} onSave={handleSaveSubMenus} onClear={handleClearSubMenus} />}
 
-            <SavedGrid data={gridData} onDelete={handleDelete} onSaveOrder={handleSaveOrder} />
+            <SavedGrid data={gridData} onDelete={handleDelete} onSaveOrder={handleSaveOrder} searchResetKey={gridSearchResetKey} />
+
+            {activeRequests > 0 && (
+                <output className='fixed inset-0 z-[100] flex items-center justify-center bg-background/50' aria-live='polite'>
+                    <span className='flex items-center gap-3 rounded-md border bg-background px-5 py-4 shadow-lg'>
+                        <Loader2 className='h-6 w-6 animate-spin text-primary' />
+                        <span className='font-medium'>Loading...</span>
+                    </span>
+                </output>
+            )}
         </div>
     );
 }

@@ -2,6 +2,7 @@
 
 import { api, getSearchParamsUrl } from '@/lib/apiService';
 import type {
+    DeleteMasterMenuPageMappingRequest,
     InstitutionDTO,
     MainMenuDTO,
     ModuleDTO,
@@ -254,25 +255,10 @@ export async function saveSetOrder(payload: any) {
     }
 }
 
-export async function deleteMasterMenuPageMapping(payload: any) {
+export async function deleteMasterMenuPageMapping(payload: DeleteMasterMenuPageMappingRequest) {
     try {
-        console.log('DEBUG: deleteMasterMenuPageMapping START');
-
-        // We'll try the format that worked in Swagger if the user can provide it,
-        // but for now let's try 'delete_saved_records' which is common in other sadmin files.
-        const url = `${FACADE}/delete_saved_records`;
-
-        // Ensure we send the array format the user mentioned first
-        const body = {
-            pageMappingIds: Array.isArray(payload.pageMappingIds) ? payload.pageMappingIds : [payload.ivrmmmpmI_Id || payload.id],
-            mi_id: payload.mi_id || payload.MI_Id // Most sadmin APIs require mi_id
-        };
-
-        console.log('DEBUG: Request URL:', url);
-        console.log('DEBUG: Request Body:', JSON.stringify(body));
-
-        const response = await api.post<any>(API_KEY, url, body);
-        console.log('DEBUG: Raw Response from apiService:', JSON.stringify(response, null, 2));
+        const url = `${FACADE}/delete_institution_pagewise_mapping`;
+        const response = await api.post<any>(API_KEY, url, payload);
 
         if (response.success) {
             return {
@@ -287,12 +273,10 @@ export async function deleteMasterMenuPageMapping(payload: any) {
         };
     } catch (error: any) {
         console.error('deleteMasterMenuPageMapping ERROR:', error);
-        // If error is an object (Axios error), try to serialize it better for returning
         const detail = error?.response?.data?.message || error?.message || String(error);
         return {
             success: false,
-            message: detail,
-            error: JSON.parse(JSON.stringify(error, Object.getOwnPropertyNames(error)))
+            message: detail
         };
     }
 }

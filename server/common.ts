@@ -730,13 +730,21 @@ export async function getUserAccessibleModules() {
                                     description: 'Mobile Master Page'
                                 },
                                 {
-                                    id: 40011,
-                                    name: 'Cumulative Subject',
-                                    icon: 'BarChart3',
-                                    url: '/StudentPortal/student-dashboard/Exam/CumulativeSubject',
-                                    title: 'Cumulative Subject',
-                                    description: 'View Cumulative Subject Details'
-                                }
+                                    id: 1,
+                                    name: 'Mobile APP Master Role Privileges',
+                                    icon: 'Settings',
+                                    url: '/SuperAdmin/super-admin-module/configuration-setting/mobileroleprivileges',
+                                    title: 'Mobile APP Master Role Privileges',
+                                    description: 'Mobile APP Master Role Privileges'
+                                },
+                                // {
+                                //     id: 40011,
+                                //     name: 'Cumulative Subject',
+                                //     icon: 'BarChart3',
+                                //     url: '/StudentPortal/student-dashboard/Exam/CumulativeSubject',
+                                //     title: 'Cumulative Subject',
+                                //     description: 'View Cumulative Subject Details'
+                                // }
                             ]
                         },
                         {

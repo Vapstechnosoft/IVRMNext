@@ -5,15 +5,15 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useDebounce } from '@/hooks/utils/use-debounce';
 import type { GridDetailDTO } from '@/types/super-admin/configuration-setting/master-menu-page-mapping-institutionwise';
-import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Loader2, Search } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Search } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 
 interface MappingGridProps {
     data: GridDetailDTO[];
     onToggleRow: (row: GridDetailDTO) => void;
     onToggleAll: (checked: boolean) => void;
-    isLoading?: boolean;
     totalItems: number;
     page: number;
     pageSize: number;
@@ -21,33 +21,49 @@ interface MappingGridProps {
     onPageSizeChange: (pageSize: number) => void;
     onSearchChange: (search: string) => void;
     initialSearch?: string;
+    searchResetKey: number;
 }
 
 export default function MappingGrid({
     data,
     onToggleRow,
     onToggleAll,
-    isLoading,
     totalItems,
     page,
     pageSize,
     onPageChange,
     onPageSizeChange,
     onSearchChange,
-    initialSearch = ''
+    initialSearch = '',
+    searchResetKey
 }: MappingGridProps) {
     const [localSearch, setLocalSearch] = useState(initialSearch);
+    const debouncedSearch = useDebounce(localSearch, 400);
+    const previousInitialSearch = useRef(initialSearch);
+    const previousSearchResetKey = useRef(searchResetKey);
+    const skipNextSearchUpdate = useRef(false);
 
     // Sync local search with prop
     useEffect(() => {
-        setLocalSearch(initialSearch);
-    }, [initialSearch]);
+        if (previousInitialSearch.current !== initialSearch || previousSearchResetKey.current !== searchResetKey) {
+            previousInitialSearch.current = initialSearch;
+            previousSearchResetKey.current = searchResetKey;
+            skipNextSearchUpdate.current = true;
+            setLocalSearch(initialSearch);
+        }
+    }, [initialSearch, searchResetKey]);
 
-    const handleSearchSubmit = (val: string) => {
-        setLocalSearch(val);
-        onSearchChange(val);
-        onPageChange(1); // Reset to first page on search
-    };
+    useEffect(() => {
+        if (skipNextSearchUpdate.current) {
+            skipNextSearchUpdate.current = false;
+            return;
+        }
+
+        if (debouncedSearch !== initialSearch) {
+            onSearchChange(debouncedSearch);
+            onPageChange(1);
+        }
+    }, [debouncedSearch, initialSearch, onSearchChange, onPageChange]);
 
     const totalPages = Math.ceil(totalItems / pageSize);
     const startIndex = (page - 1) * pageSize;
@@ -65,28 +81,11 @@ export default function MappingGrid({
                         className='pl-8'
                         value={localSearch}
                         onChange={(e) => setLocalSearch(e.target.value)}
-                        onKeyDown={(e) => {
-                            if (e.key === 'Enter') handleSearchSubmit(localSearch);
-                        }}
                     />
-                    {localSearch !== initialSearch && (localSearch.length > 2 || localSearch === '') && (
-                        <Button
-                            variant='ghost'
-                            size='sm'
-                            className='absolute top-0 right-0 h-full px-2 font-semibold text-primary text-xs hover:bg-transparent'
-                            onClick={() => handleSearchSubmit(localSearch)}>
-                            Apply
-                        </Button>
-                    )}
                 </div>
             </div>
 
             <div className='relative min-h-[200px] overflow-hidden rounded-md border shadow-sm'>
-                {isLoading && (
-                    <div className='absolute inset-0 z-10 flex items-center justify-center bg-white/50'>
-                        <Loader2 className='h-10 w-10 animate-spin text-primary' />
-                    </div>
-                )}
                 <Table>
                     <TableHeader className='bg-slate-50 font-bold'>
                         <TableRow>
@@ -119,7 +118,7 @@ export default function MappingGrid({
                         ) : (
                             <TableRow>
                                 <TableCell colSpan={7} className='h-24 text-center text-muted-foreground italic'>
-                                    {isLoading ? 'Fetching records...' : 'No records found.'}
+                                    No records found.
                                 </TableCell>
                             </TableRow>
                         )}
@@ -160,7 +159,7 @@ export default function MappingGrid({
                             variant='outline'
                             className='h-8 w-8 p-0 lg:flex'
                             onClick={() => onPageChange(1)}
-                            disabled={page === 1 || isLoading}>
+                            disabled={page === 1}>
                             <span className='sr-only'>Go to first page</span>
                             <ChevronsLeft className='h-4 w-4' />
                         </Button>
@@ -168,7 +167,7 @@ export default function MappingGrid({
                             variant='outline'
                             className='h-8 w-8 p-0'
                             onClick={() => onPageChange(Math.max(page - 1, 1))}
-                            disabled={page === 1 || isLoading}>
+                            disabled={page === 1}>
                             <span className='sr-only'>Go to previous page</span>
                             <ChevronLeft className='h-4 w-4' />
                         </Button>
@@ -179,7 +178,7 @@ export default function MappingGrid({
                             variant='outline'
                             className='h-8 w-8 p-0'
                             onClick={() => onPageChange(Math.min(page + 1, totalPages))}
-                            disabled={page === totalPages || totalPages === 0 || isLoading}>
+                            disabled={page === totalPages || totalPages === 0}>
                             <span className='sr-only'>Go to next page</span>
                             <ChevronRight className='h-4 w-4' />
                         </Button>
@@ -187,7 +186,7 @@ export default function MappingGrid({
                             variant='outline'
                             className='h-8 w-8 p-0 lg:flex'
                             onClick={() => onPageChange(totalPages)}
-                            disabled={page === totalPages || totalPages === 0 || isLoading}>
+                            disabled={page === totalPages || totalPages === 0}>
                             <span className='sr-only'>Go to last page</span>
                             <ChevronsRight className='h-4 w-4' />
                         </Button>

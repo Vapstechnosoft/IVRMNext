@@ -80,3 +80,77 @@ export async function getMonthlyFeeCollectionReport(payload: any) {
     console.info('MonthlyCollectionReportFacade url:', url);
     return await api.post<any[]>('fees', url, payload);
 }
+
+export interface FeeDefaulterEmailStudentDTO {
+    Amst_Id: number;
+    AMST_emailId: string;
+    totalbalance: string;
+}
+
+export interface TriggerFeeDefaulterEmailRequestDTO {
+    ASMAY_Id: number;
+    TemplateName: string;
+    category: boolean;
+    selectedStudentListforemail: FeeDefaulterEmailStudentDTO[];
+}
+
+export async function sendFeeDefaulterEmail(payload: TriggerFeeDefaulterEmailRequestDTO) {
+    const url = '/FeeDefaulterReportFacade/sendemail';
+    return await api.post<any>('fees', url, payload);
+}
+
+export interface IFeeDefaulterTemplate {
+    iseS_Id: number;
+    mI_Id?: number;
+    iseS_Template_Name: string;
+    iseS_SMSMessage?: string | null;
+    iseS_SMSActiveFlag?: boolean;
+    iseS_MailSubject?: string | null;
+    iseS_MailBody?: string | null;
+    iseS_MailFooter?: string | null;
+    iseS_MailActiveFlag?: boolean;
+    iseS_Mail_Message?: string | null;
+    iseS_MailHTMLTemplate?: string | null;
+    iseS_PNMessage?: string | null;
+    iseS_TemplateId?: string | null;
+}
+
+export interface IFeeDefaulterDetailsResponse {
+    accountdetails?: any[];
+    getfeedefaultertemplate?: IFeeDefaulterTemplate[];
+}
+
+export async function getFeeDefaulterDetails() {
+    const url = '/FeeDefaulterReportFacade/getdetails';
+    return await api.get<IFeeDefaulterDetailsResponse>('fees', url);
+}
+
+export interface WhatsAppStudentDTO {
+    Amst_Id: number;
+    AMST_MobileNo: number;
+}
+
+export interface WhatsAppRequestDTO {
+    ASMAY_Id: number;
+    selectedStudentListforemail: WhatsAppStudentDTO[];
+}
+
+export async function sendFeeDefaulterWhatsApp(payload: WhatsAppRequestDTO) {
+    const url = '/FeeDefaulterReportFacade/whatsapp';
+    return await api.post<any>('fees', url, payload);
+}
+
+export interface FeeTransactionSmsStudentDTO {
+    AMCST_MobileNo: number;
+    totalbalance?: string;
+    paid?: string;
+}
+
+export interface SendFeeTransactionSmsRequestDTO {
+    selectedStudentList: FeeTransactionSmsStudentDTO[];
+}
+
+export async function sendFeeDefaulterSms(payload: SendFeeTransactionSmsRequestDTO) {
+    const url = '/FeeDefaulterReportFacade/sendsms';
+    return await api.post<any>('fees', url, payload);
+}

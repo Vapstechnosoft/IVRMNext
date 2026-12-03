@@ -8,6 +8,7 @@ import { InputTextarea } from '@/components/ui/extension/input-textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useCountryDropdown, useStateDropdown, useTrustNameDropdown } from '@/hooks/super-admin/super-admin-module/use-master-institution';
 import { institutionMasterSchema } from '@/schemas/super-admin/super-admin-module/institution/master-institution';
+import { saveMasterInstitution } from '@/server/super-admin/super-admin-module/institution/master-institution';
 import type { ICountryDropdown, IStateDropdown, IMasterInstitution } from '@/types/super-admin/super-admin-module/institution/master-institution';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Plus, Save, Trash2, X } from 'lucide-react';
@@ -57,7 +58,7 @@ export default function AddMasterInstitutionForm({
             mI_Address3: '',
             ivrmmcT_Name: '',
             mI_Pincode: '',
-            mI_FaxNo: '',
+            mI_FaxNo: 0,
 
             // Arrays (No flags)
             phones: [{ mipN_PhoneNo: '' }],
@@ -126,7 +127,7 @@ export default function AddMasterInstitutionForm({
 
     const { data: trustNameResponse, isLoading: isTrustNamesLoading } = useTrustNameDropdown();
     const trustNameList = (trustNameResponse?.data || []) as any[];
-
+const faxField = register('mI_FaxNo');
     // Populate data when initialData is provided
     useEffect(() => {
         if (initialData) {
@@ -142,7 +143,7 @@ export default function AddMasterInstitutionForm({
                 ivrmmC_Id: initialData.ivrmmC_Id,
                 ivrmmS_Id: initialData.ivrmmS_Id,
                 mI_Pincode: initialData.mI_Pincode ? String(initialData.mI_Pincode) : '',
-                mI_FaxNo: initialData.mI_FaxNo || '',
+                mI_FaxNo: initialData.mI_FaxNo || 0,
                 mI_Name: initialData.mI_Name || '',
                 mI_Affiliation: initialData.mI_Affiliation || '',
                 mI_Subdomain: initialData.mI_Subdomain || '',
@@ -209,14 +210,20 @@ export default function AddMasterInstitutionForm({
 
     const onSubmit = async (data: FormFields) => {
         try {
-            console.log('Form Data:', data);
-            await new Promise((resolve) => setTimeout(resolve, 1000));
-            toast.success(initialData ? 'Institution Master updated successfully' : 'Institution Master added successfully');
+            const response = await saveMasterInstitution(data);
+            if (!response.success) {
+                toast.error(response.message || (initialData ? 'Failed to update institution' : 'Failed to add institution'));
+                return;
+            }
+
+            toast.success(
+                response.message || (initialData ? 'Institution Master updated successfully' : 'Institution Master added successfully')
+            );
             reset();
             onRefresh?.();
             onSuccess?.();
-        } catch (error: any) {
-            toast.error(error.message || 'Something went wrong');
+        } catch (error) {
+            toast.error(error instanceof Error ? error.message : 'Something went wrong');
         }
     };
 
@@ -624,7 +631,16 @@ export default function AddMasterInstitutionForm({
                         </div>
 
                         <InputText label='City' required {...register('ivrmmcT_Name')} error={errors.ivrmmcT_Name?.message} />
-                        <InputText label='Fax' {...register('mI_FaxNo')} error={errors.mI_FaxNo?.message} />
+                        <InputText
+    label='Fax'
+    {...faxField}
+    inputMode='numeric'
+    onChange={(e) => {
+        e.target.value = e.target.value.replace(/\D/g, '');
+        faxField.onChange(e);
+    }}
+    error={errors.mI_FaxNo?.message}
+/>
 
                         {/* Phones */}
                         <div className='space-y-2'>

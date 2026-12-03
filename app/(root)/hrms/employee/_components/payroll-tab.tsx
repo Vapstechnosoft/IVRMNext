@@ -780,7 +780,7 @@ export function PayrollTab({
                     }
 
                     const savedAmount = Number(existingItem?.HREED_Amount ?? existingItem?.hreeD_Amount ?? item?.HREED_Amount ?? item?.hreeD_Amount ?? 0);
-                    amount = !isPercentage && Number(rawSavedPerc) > 0 ? Number(masterPercVal) || 0 : savedAmount;
+                    amount = savedAmount 
                     active = Boolean(existingItem?.HREED_ActiveFlag ?? existingItem?.hreeD_ActiveFlag ?? item?.HREED_ActiveFlag ?? item?.hreeD_ActiveFlag ?? true);
                 } else {
                     // New employee defaults (exact match to Old IVRM employeeRegistration.js:1580-1605)
@@ -896,7 +896,12 @@ export function PayrollTab({
         earningsRef.current = earningsList;
         deductionsRef.current = deductionsList;
         arrearsRef.current = arrearsList;
-
+        console.log('🔍 [PayrollTab] Initialized earnings, deductions, arrears:', {
+            earningsList,
+            deductionsList,
+            arrearsList,
+            grossDetails: grossAmount > 0 ? { HRMED_Id: grossHrmedId, HRMED_Name: grossHeadName, HREED_Amount: grossAmount } : null
+        });
         setEarnings(earningsList);
         setDeductions(deductionsList);
         setArrears(arrearsList);
