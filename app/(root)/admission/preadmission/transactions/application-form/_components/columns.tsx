@@ -237,7 +237,7 @@ export const studentApplicationColumns: ColumnDef<IPreadmissionStudentApplicatio
 
                         const payload = {
                             ...student,
-                            pasR_Id: student.pasR_Id || student.pasr_id || resp.pasr_id || resp.pasR_Id,
+                            pasR_Id: student.pasR_Id || student.pasr_id || resp.pasr_id || resp.pasR_Id || pasrId,
                             pasR_DOB: student.pasR_DOB ? new Date(student.pasR_DOB) : undefined,
                             pasR_Sex: student.pasR_Sex || student.pasr_sex || resp.pasr_sex || resp.pasR_Sex || undefined,
                             asmcL_Id: Number(student.asmcL_Id || resp.asmcL_Id || resp.pasR_AppliedClassId || student.asmcL_id || 0),

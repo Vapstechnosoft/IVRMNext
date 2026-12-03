@@ -10,10 +10,10 @@ import { createUsername, getInitialData } from '@/server/alumni/user-password-cr
 import type { IClass, ISection, IStudent, IYear } from '@/types/alumni/user-password-creation';
 import { KeyRound, Loader2, RefreshCcw } from 'lucide-react';
 import { parseAsInteger, parseAsString, useQueryState } from 'nuqs';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import Swal from 'sweetalert2';
-import { userPasswordCreationColumns } from './_components/columns';
+import { getUserPasswordCreationColumns } from './_components/columns';
 import FilterForm from './_components/filter-form';
 
 export default function UserPasswordCreationPage() {
@@ -45,6 +45,45 @@ export default function UserPasswordCreationPage() {
     });
 
     const paginatedStudents = filteredStudents.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+
+    const selectedIds = useMemo(() => new Set(selectedStudents.map((s) => s.amst_id)), [selectedStudents]);
+    const allFilteredSelected =
+        filteredStudents.length > 0 && filteredStudents.every((s) => selectedIds.has(s.amst_id));
+    const someFilteredSelected =
+        !allFilteredSelected && filteredStudents.some((s) => selectedIds.has(s.amst_id));
+
+    const handleToggleAll = useCallback(
+        (checked: boolean) => {
+            if (checked) {
+                setSelectedStudents(filteredStudents);
+            } else {
+                setSelectedStudents([]);
+            }
+        },
+        [filteredStudents]
+    );
+
+    const handleToggleRow = useCallback((student: IStudent, checked: boolean) => {
+        setSelectedStudents((prev) => {
+            if (checked) {
+                if (prev.some((s) => s.amst_id === student.amst_id)) return prev;
+                return [...prev, student];
+            }
+            return prev.filter((s) => s.amst_id !== student.amst_id);
+        });
+    }, []);
+
+    const columns = useMemo(
+        () =>
+            getUserPasswordCreationColumns({
+                selectedIds,
+                allSelected: allFilteredSelected,
+                someSelected: someFilteredSelected,
+                onToggleAll: handleToggleAll,
+                onToggleRow: handleToggleRow
+            }),
+        [selectedIds, allFilteredSelected, someFilteredSelected, handleToggleAll, handleToggleRow]
+    );
 
     const fetchInitialData = useCallback(async () => {
         setIsLoading(true);
@@ -146,15 +185,8 @@ export default function UserPasswordCreationPage() {
                             <div className='flex items-center space-x-2'>
                                 <Checkbox
                                     id='selectTotal'
-                                    checked={selectedStudents.length === filteredStudents.length}
-                                    onCheckedChange={(checked) => {
-                                        if (checked) {
-                                            setSelectedStudents(filteredStudents);
-                                        } else {
-                                            setSelectedStudents([]);
-                                            tableRef.current?.resetSelection();
-                                        }
-                                    }}
+                                    checked={allFilteredSelected ? true : someFilteredSelected ? 'indeterminate' : false}
+                                    onCheckedChange={(checked) => handleToggleAll(!!checked)}
                                 />
                                 <label
                                     htmlFor='selectTotal'
@@ -168,16 +200,9 @@ export default function UserPasswordCreationPage() {
                         <GenericDataTable<IStudent>
                             ref={tableRef}
                             data={paginatedStudents}
-                            columns={userPasswordCreationColumns}
+                            columns={columns}
                             isLoading={isTableLoading}
                             showExportOptions={true}
-                            onRowSelectionChange={(selected) => {
-                                if (selectedStudents.length === filteredStudents.length && selected.length < paginatedStudents.length) {
-                                    setSelectedStudents(selected);
-                                } else if (selectedStudents.length !== filteredStudents.length) {
-                                    setSelectedStudents(selected);
-                                }
-                            }}
                             totalItems={searchQuery ? filteredStudents.length : totalItems}
                             isPaginationRequired={true}
                             getRowId={(row) => row.amst_id.toString()}
