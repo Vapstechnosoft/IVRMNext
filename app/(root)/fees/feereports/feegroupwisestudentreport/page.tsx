@@ -30,11 +30,27 @@ import { exportToExcel, printTable } from './excelandprint';
 
 type FormFields = z.infer<typeof feesGroupwiseStudentReportSchema>;
 
-// Checkbox with full indeterminate support
-const Checkbox = ({ checked, indeterminate, onCheckedChange, ...props }: any) => {
+// Checkbox wrapper (avoid mapping indeterminate to checked so partial selection doesn't look like Select All)
+const Checkbox = ({ checked, indeterminate: _indeterminate, onCheckedChange, ...props }: any) => {
     const ref = useRef<HTMLButtonElement>(null);
 
-    return <BaseCheckbox ref={ref} checked={checked} onCheckedChange={onCheckedChange} {...props} />;
+    return <BaseCheckbox ref={ref} checked={Boolean(checked)} onCheckedChange={onCheckedChange} {...props} />;
+};
+
+const HeaderCheckbox = ({ checked, onCheckedChange, className, ...props }: any) => {
+    return (
+        <Checkbox
+            checked={checked}
+            onCheckedChange={onCheckedChange}
+            className={cn(
+                'cursor-pointer border-2 border-white bg-white/20 hover:bg-white/30 data-[state=checked]:bg-white data-[state=checked]:text-primary',
+                className
+            )}
+            title='Select All'
+            aria-label='Select All'
+            {...props}
+        />
+    );
 };
 
 interface IAcademicYear {
@@ -190,7 +206,12 @@ export default function FeeGroupwiseStudentReport() {
 
     useEffect(() => {
         setReportData([]);
+        setSelectedIds([]);
     }, [selectedCatg, academicYearId, classId, sectionId, groupIdsNew, studentids, amntchecked, categoryId]);
+
+    useEffect(() => {
+        setValue('groupIdsNew', []);
+    }, [academicYearId, setValue]);
 
     useEffect(() => {
         const fetchData = async () => {
@@ -303,20 +324,22 @@ export default function FeeGroupwiseStudentReport() {
 
     //   const groupIds = watch("groupIds") ?? [];
     const groupIdsnew = watch('groupIdsNew') ?? [];
-    //   const isAllGroupsSelected =
-    //     feeGroups.length > 0 && groupIds.length === feeGroups.length;
-    const isAllGroupsSelectedNew = feeGroups.length > 0 && groupIdsnew.length === feeGroups.length;
-
-    //   const toggleAllGroups = () => {
-    //     setValue(
-    //       "groupIds",
-    //       isAllGroupsSelected ? [] : feeGroups.map((g) => g.fmG_Id),
-    //       { shouldDirty: true, shouldValidate: true },
-    //     );
-    //   };
+    const filteredFeeGroups = feeGroups.filter(
+        (grp) =>
+            search === '' ||
+            String(grp.fee_Group ?? '')
+                .toLowerCase()
+                .includes(search.toLowerCase())
+    );
+    const visibleGroupIds = filteredFeeGroups.map((g) => g.fmG_Id);
+    const isAllGroupsSelectedNew = visibleGroupIds.length > 0 && visibleGroupIds.every((id) => groupIdsnew.includes(id));
 
     const toggleAllGroupsnew = () => {
-        setValue('groupIdsNew', isAllGroupsSelectedNew ? [] : feeGroups.map((g) => g.fmG_Id), { shouldDirty: true, shouldValidate: true });
+        if (visibleGroupIds.length === 0) return;
+        const updated = isAllGroupsSelectedNew
+            ? groupIdsnew.filter((id) => !visibleGroupIds.includes(id))
+            : [...new Set([...groupIdsnew, ...visibleGroupIds])];
+        setValue('groupIdsNew', updated, { shouldDirty: true, shouldValidate: true });
     };
 
     //   const togglegroups = (id: number) => {
@@ -392,11 +415,9 @@ export default function FeeGroupwiseStudentReport() {
     };
 
     const toggleAllstudents = () => {
-        if (selectedIds.length === reportData.length) {
-            setSelectedIds([]);
-        } else {
-            setSelectedIds(reportData.map((r) => r.id));
-        }
+        if (reportData.length === 0) return;
+        const allSelected = reportData.every((r) => selectedIds.includes(r.id));
+        setSelectedIds(allSelected ? [] : reportData.map((r) => r.id));
     };
     const toggleRow = (id: number) => {
         setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -462,6 +483,7 @@ export default function FeeGroupwiseStudentReport() {
             const list = mapApiToReportRows(report);
 
             setReportData(list || []);
+            setSelectedIds([]);
             if (list.length > 0) {
                 toast.success(reportArray.message);
             } else {
@@ -621,8 +643,12 @@ export default function FeeGroupwiseStudentReport() {
                                                     <div className='max-h-64 space-y-3 overflow-y-auto'>
                                                         {
                                                             <>
-                                                                <Label className='flex cursor-pointer items-center gap-3 rounded border-b bg-white px-2 py-2 font-medium hover:bg-gray-100'>
+                                                                <Label
+                                                                    htmlFor='select-all-fee-groups'
+                                                                    className='flex cursor-pointer items-center gap-3 rounded border-b bg-white px-2 py-2 font-medium hover:bg-gray-100'>
                                                                     <Checkbox
+                                                                        id='select-all-fee-groups'
+                                                                        disabled={visibleGroupIds.length === 0}
                                                                         checked={isAllGroupsSelectedNew}
                                                                         onCheckedChange={toggleAllGroupsnew}
                                                                     />
@@ -633,36 +659,27 @@ export default function FeeGroupwiseStudentReport() {
                                                                         Loading Fee Group...
                                                                     </div>
                                                                 ) : feeGroups.length > 0 ? (
-                                                                    feeGroups
-                                                                        .filter(
-                                                                            (grp) =>
-                                                                                search === '' ||
-                                                                                grp.fee_Group.toLowerCase().includes(search.toLowerCase())
-                                                                        )
-                                                                        .map((grp) => (
-                                                                            <Label
-                                                                                key={grp.fmG_Id}
-                                                                                htmlFor={`group-${grp.fee_Group}`}
-                                                                                className='flex cursor-pointer items-center gap-3 rounded px-2 py-1 hover:bg-gray-100'>
-                                                                                <Checkbox
-                                                                                    id={`group-${grp.fmG_Id}`}
-                                                                                    checked={groupIdsnew.includes(grp.fmG_Id)}
-                                                                                    onCheckedChange={() => togglegroupsnew(grp.fmG_Id)}
-                                                                                />
-                                                                                <span className='text-sm'>{grp.fee_Group}</span>
-                                                                            </Label>
-                                                                        ))
+                                                                    filteredFeeGroups.map((grp) => (
+                                                                        <Label
+                                                                            key={grp.fmG_Id}
+                                                                            htmlFor={`group-${grp.fmG_Id}`}
+                                                                            className='flex cursor-pointer items-center gap-3 rounded px-2 py-1 hover:bg-gray-100'>
+                                                                            <Checkbox
+                                                                                id={`group-${grp.fmG_Id}`}
+                                                                                checked={groupIdsnew.includes(grp.fmG_Id)}
+                                                                                onCheckedChange={() => togglegroupsnew(grp.fmG_Id)}
+                                                                            />
+                                                                            <span className='text-sm'>{grp.fee_Group}</span>
+                                                                        </Label>
+                                                                    ))
                                                                 ) : (
                                                                     <div className='py-4 text-center text-gray-500'>No Groups</div>
                                                                 )}
-                                                                {search &&
-                                                                    feeGroups.filter((g) =>
-                                                                        g.fee_Group.toLowerCase().includes(search.toLowerCase())
-                                                                    ).length === 0 && (
-                                                                        <div className='py-4 text-center text-gray-500'>
-                                                                            No groups found matching "{search}"
-                                                                        </div>
-                                                                    )}
+                                                                {search && filteredFeeGroups.length === 0 && (
+                                                                    <div className='py-4 text-center text-gray-500'>
+                                                                        No groups found matching "{search}"
+                                                                    </div>
+                                                                )}
                                                             </>
                                                         }
                                                     </div>
@@ -876,7 +893,12 @@ export default function FeeGroupwiseStudentReport() {
 
                                 <div>
                                     <div className='flex justify-end gap-4 border-t pt-8 pb-4'>
-                                        <Button size='lg' variant='outline' className='px-12' onClick={() => window.location.reload()}>
+                                        <Button
+                                            type='button'
+                                            size='lg'
+                                            variant='outline'
+                                            className='px-12'
+                                            onClick={() => window.location.reload()}>
                                             Cancel
                                         </Button>
                                         <Button type='submit' disabled={isSubmitting} className='px-12'>
@@ -892,10 +914,15 @@ export default function FeeGroupwiseStudentReport() {
                                                         Fee Group Wise Students Report
                                                     </h2>
                                                     <div className='flex gap-2'>
-                                                        <Button size='sm' className='h-8 px-3 text-xs' onClick={handleExportExcel}>
+                                                        <Button
+                                                            type='button'
+                                                            size='sm'
+                                                            className='h-8 px-3 text-xs'
+                                                            onClick={handleExportExcel}>
                                                             Export Excel
                                                         </Button>
                                                         <Button
+                                                            type='button'
                                                             size='sm'
                                                             variant='outline'
                                                             className='h-8 px-3 text-xs'
@@ -915,14 +942,10 @@ export default function FeeGroupwiseStudentReport() {
                                                             <thead className='bg-primary text-white'>
                                                                 <tr>
                                                                     <th className='p-2 text-center'>
-                                                                        <Checkbox
+                                                                        <HeaderCheckbox
                                                                             checked={
-                                                                                selectedIds.length === reportData.length &&
-                                                                                reportData.length > 0
-                                                                            }
-                                                                            indeterminate={
-                                                                                selectedIds.length > 0 &&
-                                                                                selectedIds.length < reportData.length
+                                                                                reportData.length > 0 &&
+                                                                                reportData.every((r) => selectedIds.includes(r.id))
                                                                             }
                                                                             onCheckedChange={toggleAllstudents}
                                                                         />

@@ -28,6 +28,20 @@ function getCaseInsensitiveProp(obj: Record<string, any> | null | undefined, key
     return undefined;
 }
 
+/** Return the first non-empty string found across candidate objects and property names (case-insensitive). */
+function pickFirstNonEmptyString(sources: Array<Record<string, any> | null | undefined>, keys: string[]): string {
+    for (const src of sources) {
+        if (!src || typeof src !== 'object') continue;
+        for (const key of keys) {
+            const val = getCaseInsensitiveProp(src, key);
+            if (typeof val === 'string' && val.trim() !== '') {
+                return val.trim();
+            }
+        }
+    }
+    return '';
+}
+
 const ITEM_FIELD_SYNONYMS: Record<string, (item: Record<string, any>) => any> = {
     fmh_feename: (i) => i.fmH_FeeName ?? i.fmh_feename ?? i.feeName ?? 'Fee Amount',
     feename: (i) => i.fmH_FeeName ?? i.fmh_feename ?? i.feeName ?? 'Fee Amount',
@@ -104,12 +118,14 @@ function lookupScopeValue(scope: Record<string, any>, rawPath: string): any {
             return scope.ASMC_SectionName;
         case 'amst_fathername':
         case 'fathername':
+        case 'father_name':
         case 'father':
-            return scope.AMST_FatherName;
+            return scope.father_name ?? scope.AMST_FatherName;
         case 'amst_mothername':
         case 'mothername':
+        case 'mother_name':
         case 'mother':
-            return scope.AMST_MotherName;
+            return scope.mother_name ?? scope.AMST_MotherName;
         case 'imgname':
         case 'logo':
         case 'institute_logo':
@@ -636,11 +652,39 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
                         0
                 );
 
-                const sInfo =
-                    res?.fillstudentviewdetails?.[0] ||
-                    res?.data?.fillstudentviewdetails?.[0] ||
-                    printcommonDTOs?.fillstudentviewdetails?.[0] ||
-                    {};
+                const sInfoCandidates = [
+                    res?.fillstudentviewdetails?.[0],
+                    res?.data?.fillstudentviewdetails?.[0],
+                    printcommonDTOs?.fillstudentviewdetails?.[0],
+                    printtermDTOs?.fillstudentviewdetails?.[0],
+                    printinstallmentDTOs?.fillstudentviewdetails?.[0],
+                    res?.mergeFeeInstallments?.[0],
+                    res?.data?.mergeFeeInstallments?.[0],
+                    printtermDTOs?.mergeFeeInstallments?.[0],
+                    printinstallmentDTOs?.mergeFeeInstallments?.[0],
+                    printcommonDTOs?.mergeFeeInstallments?.[0],
+                    printinstallmentDTOs?.srkvsdetails?.[0],
+                    printinstallmentDTOs?.feeHeadTransactionDTOs?.[0],
+                    printinstallmentDTOs?.installment_transaction_details?.[0],
+                    res?.srkvsdetails?.[0],
+                    res?.data?.srkvsdetails?.[0],
+                    printtermDTOs?.receiptformatheads?.[0],
+                    res?.receiptformatheads?.[0],
+                    res?.data?.receiptformatheads?.[0],
+                    printtermDTOs?.student_fee_transaction_details?.[0],
+                    printtermDTOs?.fee_termwise_fee_receipt_details?.[0]
+                ].filter((item): item is Record<string, any> => Boolean(item && typeof item === 'object'));
+
+                const sInfo: Record<string, any> = {};
+                for (const candidate of sInfoCandidates) {
+                    for (const [k, v] of Object.entries(candidate)) {
+                        if (v === undefined || v === null) continue;
+                        if (typeof v === 'string' && v.trim() === '') continue;
+                        if (sInfo[k] === undefined) {
+                            sInfo[k] = v;
+                        }
+                    }
+                }
                 setRawPrintResponse(res || {});
                 setStudentMeta(sInfo);
                 setDueAmount(dAmount);
@@ -732,8 +776,35 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
     const section_name = studentMeta?.sectionname || (rowData as any).sectionname || (rowData as any).asmC_SectionName || '';
     const full_class = section_name ? `${class_name} - ${section_name}` : class_name;
     const academic_year = studentMeta?.asmaY_Year || asmayYear || '';
-    const father_name = studentMeta?.fathername || (rowData as any).amsT_FatherName || '';
-    const mother_name = studentMeta?.mothername || (rowData as any).amsT_MotherName || '';
+    const parentNameSources = [
+        studentMeta,
+        rawPrintResponse?.printtermDTOs?.mergeFeeInstallments?.[0],
+        rawPrintResponse?.data?.printtermDTOs?.mergeFeeInstallments?.[0],
+        rawPrintResponse?.printcommonDTOs?.fillstudentviewdetails?.[0],
+        rawPrintResponse?.data?.printcommonDTOs?.fillstudentviewdetails?.[0],
+        rawPrintResponse?.fillstudentviewdetails?.[0],
+        rawPrintResponse?.data?.fillstudentviewdetails?.[0],
+        rawPrintResponse?.printtermDTOs,
+        rawPrintResponse?.printinstallmentDTOs,
+        rawPrintResponse?.printcommonDTOs,
+        rawPrintResponse?.data,
+        rawPrintResponse,
+        rowData as any
+    ];
+    const father_name = pickFirstNonEmptyString(parentNameSources, [
+        'father_name',
+        'fathername',
+        'amsT_FatherName',
+        'amst_father_name',
+        'father'
+    ]);
+    const mother_name = pickFirstNonEmptyString(parentNameSources, [
+        'mother_name',
+        'mothername',
+        'amsT_MotherName',
+        'amst_mother_name',
+        'mother'
+    ]);
     const concession_name = studentMeta?.fmcC_ConcessionName || (rowData as any).fmcC_ConcessionName || '';
 
     const currentPaidAmount =
@@ -895,8 +966,10 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
             sectionname: section_name,
             AMST_FatherName: father_name,
             fathername: father_name,
+            father_name: father_name,
             AMST_MotherName: mother_name,
             mothername: mother_name,
+            mother_name: mother_name,
             FMCC_ConcessionName: concession_name,
             fmcC_ConcessionName: concession_name,
             concessionName: concession_name,
