@@ -24,7 +24,7 @@ export default function AttendanceDetailsPage() {
     const fetchAttendanceData = async (yearId?: string) => {
         setIsLoading(true);
         try {
-            const selectedYearId = yearId || initialData?.data?.[0]?.amsT_Id?.toString();
+            const selectedYearId = yearId || form.getValues('asmaY_Id') || initialData?.data?.[0]?.asmaY_Id?.toString();
 
             if (!selectedYearId) {
                 setShowDetails(false);
@@ -32,10 +32,9 @@ export default function AttendanceDetailsPage() {
                 return;
             }
 
-            // @ts-ignore
             const response = await getAttendanceData({
-                // ASMAY_Id: number(selectedYearId),
-                //AMST_Id: 123
+                ASMAY_Id: Number(selectedYearId),
+                AMST_Id: initialData?.data?.[0]?.amsT_Id
             });
 
             console.log('API Response:', response);
@@ -83,7 +82,11 @@ export default function AttendanceDetailsPage() {
     // Load data on initial render
     useEffect(() => {
         if (initialData?.data && initialData.data.length > 0) {
-            fetchAttendanceData();
+            const defaultYearId = initialData.data[0].asmaY_Id?.toString();
+            if (defaultYearId && !form.getValues('asmaY_Id')) {
+                form.setValue('asmaY_Id', defaultYearId);
+            }
+            fetchAttendanceData(form.getValues('asmaY_Id') || defaultYearId);
         }
     }, [initialData]); // Added dependency on initialData
 

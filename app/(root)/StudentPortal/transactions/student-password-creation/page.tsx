@@ -1,7 +1,6 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { GenericDataTable } from '@/components/ui/data-table/generic-data-table';
 import { CollapsibleSection } from '@/components/ui/form/collapsible-section';
 import { exportToExcel } from '@/lib/export-to-file';
 import {
@@ -14,11 +13,12 @@ import {
 } from '@/server/alumni/student-password-creation';
 import type { IClass, ICredentialStudent, ISection, IYear } from '@/types/alumni/student-password-creation';
 import { FileSpreadsheet, Loader2, Printer } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { getStudentPasswordCreationColumns } from './_components/columns';
 import FilterForm from './_components/filter-form';
 import StudentCredentialsReport from './_components/student-credentials-report';
+import { StudentCredentialsTable } from './_components/student-credentials-table';
 
 export default function StudentPasswordCreationPage() {
     const [initialLoading, setInitialLoading] = useState(true);
@@ -59,8 +59,9 @@ export default function StudentPasswordCreationPage() {
         fetchInitial();
     }, []);
 
-    const handleReportDetails = async (values: any) => {
+    const handleReportDetails = useCallback(async (values: any) => {
         setTableLoading(true);
+        setSelectedStudents([]);
         setFilterParams(values);
         try {
             const res = await getReportDetails({
@@ -90,22 +91,25 @@ export default function StudentPasswordCreationPage() {
             toast.error('An error occurred while fetching details');
         }
         setTableLoading(false);
-    };
+    }, []);
 
-    const handleResetPassword = async (student: ICredentialStudent) => {
-        try {
-            const res = await resetStudentPassword(student, selectedStudents);
-            if ((res as any).message === 'Success' || (res as any).success) {
-                toast.success((res as any).message || 'Password Reset Successfully');
-                // Re-fetch report to update data
-                if (filterParams) handleReportDetails(filterParams);
-            } else {
-                toast.error((res as any).message || 'Failed to reset password');
+    const handleResetPassword = useCallback(
+        async (student: ICredentialStudent) => {
+            try {
+                const res = await resetStudentPassword(student, selectedStudents);
+                if ((res as any).message === 'Success' || (res as any).success) {
+                    toast.success((res as any).message || 'Password Reset Successfully');
+                    // Re-fetch report to update data
+                    if (filterParams) handleReportDetails(filterParams);
+                } else {
+                    toast.error((res as any).message || 'Failed to reset password');
+                }
+            } catch (error) {
+                toast.error('Failed to reset password');
             }
-        } catch (error) {
-            toast.error('Failed to reset password');
-        }
-    };
+        },
+        [filterParams, handleReportDetails, selectedStudents]
+    );
 
     const handleSendSMS = async () => {
         if (selectedStudents.length === 0) {
@@ -152,7 +156,7 @@ export default function StudentPasswordCreationPage() {
         }
     };
 
-    const columns = getStudentPasswordCreationColumns(handleResetPassword);
+    const columns = useMemo(() => getStudentPasswordCreationColumns(handleResetPassword), [handleResetPassword]);
 
     return (
         <div className='container space-y-8 p-6'>
@@ -185,13 +189,12 @@ export default function StudentPasswordCreationPage() {
             {students.length > 0 && (
                 <CollapsibleSection title='Student Credentials List' defaultOpen={true}>
                     <div className='space-y-4'>
-                        <GenericDataTable<ICredentialStudent>
+                        <StudentCredentialsTable<ICredentialStudent>
                             data={students}
                             columns={columns}
                             isLoading={tableLoading}
                             onRowSelectionChange={setSelectedStudents}
-                            totalItems={students.length}
-                            //manualPagination={false}
+                            getRowId={(student, index) => (student.amsT_Id != null ? String(student.amsT_Id) : String(index))}
                         />
 
                         <div className='flex flex-wrap items-center justify-center gap-4 border-t pt-6'>
