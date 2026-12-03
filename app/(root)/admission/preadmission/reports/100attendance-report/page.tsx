@@ -3,7 +3,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { format } from 'date-fns';
 import { BellRing, FileSpreadsheet, Printer, Search, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useReactToPrint } from 'react-to-print';
 import { toast } from 'sonner';
@@ -12,7 +13,6 @@ import { z } from 'zod';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { GenericDataTable } from '@/components/ui/data-table/generic-data-table';
 import { FormError, Label } from '@/components/ui/extension/field';
 import { CollapsibleSection } from '@/components/ui/form/collapsible-section';
 import { Input } from '@/components/ui/input';
@@ -27,6 +27,7 @@ import {
     useAttendance100ShortageAlert
 } from '@/hooks/admission/preadmission/useReports';
 import { AttendanceReportPrint } from './_components/attendance-report-print';
+import { AttendanceReportTable } from './_components/attendance-report-table';
 import { attendance100Columns } from './_components/columns';
 
 const schema = z
@@ -155,10 +156,14 @@ export default function AttendanceReport100Page() {
         refetch
     } = useAttendance100Report(filterPayload, showGrid) as { data: ApiResponse<ReportData> | undefined; isLoading: boolean; refetch: any };
 
+    const searchParams = useSearchParams();
+    const initialPageSize = Number.parseInt(searchParams.get('page_size') || '10', 10) || 10;
+
     const reportData = reportResponse?.data;
-    const studentList: any[] = Array.isArray(reportData)
-        ? reportData
-        : (reportData?.studentAttendanceList || []);
+    const studentList: any[] = useMemo(
+        () => (Array.isArray(reportData) ? reportData : reportData?.studentAttendanceList || []),
+        [reportData]
+    );
 
     const printRef = useRef<HTMLDivElement>(null);
     const handlePrint = useReactToPrint({
@@ -462,11 +467,11 @@ export default function AttendanceReport100Page() {
 
             {showGrid && (
                 <CollapsibleSection title='Attendance Report Details' defaultOpen={true}>
-                    <GenericDataTable
+                    <AttendanceReportTable
                         columns={attendance100Columns}
                         data={studentList}
                         isLoading={isReportLoading}
-                        totalItems={studentList.length}
+                        initialPageSize={initialPageSize}
                         onRowSelectionChange={(rows) => setSelectedRows(rows)}
                     />
                 </CollapsibleSection>

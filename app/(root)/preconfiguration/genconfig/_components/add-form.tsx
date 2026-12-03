@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
 import { useGetGeneralConfigurationEdit, useSaveGeneralConfiguration } from '@/hooks/preconfiguration/useGeneralConfig';
 import type { IGeneralConfiguration,IPageList, IUsernameArray } from '@/types/preconfiguration/general-config';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -1160,8 +1161,8 @@ export default function GenConfigAddForm({ pagelist, usernamearray }: GenConfigA
                                 <CardTitle className='text-base text-primary'>Pagewise Content</CardTitle>
                             </CardHeader>
                             <CardContent className='space-y-4'>
-                                <div className='flex flex-col items-end gap-4 rounded border bg-slate-50 p-4 md:flex-row'>
-                                    <div className='w-full flex-1 space-y-2'>
+                                <div className='grid grid-cols-1 items-start gap-4 rounded border bg-slate-50 p-4 md:grid-cols-2'>
+                                    <div className='w-full space-y-2'>
                                         <Label>Page Name</Label>
                                         <Select
                                             value={selectedPageId?.toString() || ''}
@@ -1178,17 +1179,23 @@ export default function GenConfigAddForm({ pagelist, usernamearray }: GenConfigA
                                             </SelectContent>
                                         </Select>
                                     </div>
-                                    <div className='w-full flex-1 space-y-2'>
+                                    <div className='w-full space-y-2'>
                                         <Label>Content</Label>
-                                        <Input
+                                        <Textarea
                                             value={pageContent}
                                             onChange={(e) => setPageContent(e.target.value)}
                                             placeholder='Enter display content'
+                                            rows={5}
+                                            minHeight='120px'
+                                            maxHeight='none'
+                                            className='w-full resize bg-white'
                                         />
+                                        <div className='flex justify-end pt-1'>
+                                            <Button type='button' onClick={handleAddPage} className='min-w-[100px]'>
+                                                <Plus className='mr-2 h-4 w-4' /> ADD
+                                            </Button>
+                                        </div>
                                     </div>
-                                    <Button type='button' onClick={handleAddPage} className='min-w-[100px]'>
-                                        <Plus className='mr-2 h-4 w-4' /> ADD
-                                    </Button>
                                 </div>
 
                                 {pageFields.length > 0 && (
@@ -1207,7 +1214,7 @@ export default function GenConfigAddForm({ pagelist, usernamearray }: GenConfigA
                                                     <tr key={field.id} className='border-t'>
                                                         <td className='p-3'>{index + 1}</td>
                                                         <td className='p-3'>{field.IVRMMP_PageName}</td>
-                                                        <td className='p-3'>{field.IVRMIMP_DisplayContent}</td>
+                                                        <td className='p-3 whitespace-pre-wrap'>{field.IVRMIMP_DisplayContent}</td>
                                                         <td className='p-3 text-center'>
                                                             <Button
                                                                 type='button'

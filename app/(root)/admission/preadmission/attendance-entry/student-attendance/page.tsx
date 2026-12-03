@@ -247,7 +247,7 @@ export default function StudentAttendancePage() {
         const isAbsentDefault = String(attendanceEntryFlag ?? '')
             .trim()
             .toUpperCase() === 'A';
-        const studentList = data?.studentList || data?.data?.studentList;
+        const studentList = data?.studentList || data?.data?.studentList || data?.studestudentList1;
 
         if (studentList?.length > 0) {
             let processedStudents = studentList;
@@ -497,11 +497,11 @@ export default function StudentAttendancePage() {
 
         saveMutation.mutate(payload, {
             onSuccess: (res) => {
-                if (res?.data?.returnval) {
-                    toast.success('Record Saved Successfully!');
+                if (res?.success || res?.data?.returnval) {
+                    toast.success(res?.message || 'Record Saved Successfully!');
                     handleSearch();
                 } else {
-                    toast.error(res?.data?.message || 'Failed to save attendance');
+                    toast.error(res?.message || res?.data?.message || 'Failed to save attendance');
                 }
             }
         });

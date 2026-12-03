@@ -44,7 +44,7 @@ export function AttendanceTable({ data }: AttendanceTableProps) {
                                     <TableCell className='border'>{item.class_held}</TableCell>
                                     <TableCell className='border'>{item.total_present}</TableCell>
                                     <TableCell className='border'>{item.absent_count}</TableCell>
-                                    <TableCell className='border'>{item.score}</TableCell>
+                                    <TableCell className='border'>{Number(item.score ?? 0).toFixed(2).replace(/\.00$/, '')}%</TableCell>
                                     <TableCell className='border'>{item.absent_dates || '-'}</TableCell>
                                 </Fragment>
                             ))}

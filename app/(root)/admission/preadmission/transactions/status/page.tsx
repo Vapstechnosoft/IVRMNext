@@ -351,6 +351,8 @@ export default function PreadmissionStatusPage() {
                                 value={statusType}
                                 onValueChange={(v) => {
                                     setStatusType(v);
+                                    setPamstId(0);
+                                    setBulkStudentStatus('786');
                                     setGridData({ list: [], rptStatus: false });
                                     setSelectedStudents([]);
                                 }}

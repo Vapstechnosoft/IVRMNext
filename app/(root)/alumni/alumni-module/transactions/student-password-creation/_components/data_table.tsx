@@ -19,7 +19,7 @@ import {
     useReactTable
 } from '@tanstack/react-table';
 import { ChevronLeftIcon, ChevronRightIcon, RotateCcw } from 'lucide-react';
-import { parseAsInteger, parseAsString, parseAsStringLiteral, useQueryState } from 'nuqs';
+import { parseAsInteger, parseAsString, parseAsStringLiteral, useQueryState, useQueryStates } from 'nuqs';
 import { useEffect, useRef, useState } from 'react';
 import { forwardRef, useImperativeHandle } from 'react';
 import { toast } from 'sonner';
@@ -88,30 +88,30 @@ function DataTableInner<TData, TValue>(
     }: DataTableProps<TData, TValue>,
     ref: React.Ref<DataTableRef>
 ) {
-    // Pagination state
-    const [currentPage, setCurrentPage] = useQueryState(
-        tableSearchVariables.page,
-        parseAsInteger.withOptions({ shallow: false }).withDefault(1)
+    // Pagination state (batched + shallow so client-side pagination/search doesn't race or reload server route)
+    const resolvedDefaultPageSize =
+        defaultPageSize ?? (pageSizeOptions && pageSizeOptions.length > 0 ? pageSizeOptions[0] : 10);
+    const [{ page: currentPage, page_size: pageSize }, setPaginationQuery] = useQueryStates(
+        {
+            page: parseAsInteger.withDefault(1),
+            page_size: parseAsInteger.withDefault(resolvedDefaultPageSize)
+        },
+        { shallow: true }
     );
-    const [pageSize, setPageSize] = useQueryState(
-        tableSearchVariables.page_size,
-        parseAsInteger
-            .withOptions({ shallow: false, history: 'push' })
-            .withDefault(defaultPageSize ?? (pageSizeOptions && pageSizeOptions.length > 0 ? pageSizeOptions[0] : 10))
-    );
+    const setCurrentPage = (nextPage: number) => setPaginationQuery({ page: nextPage });
 
     // Sorting and filtering
     const [sortBy, setSortBy] = useQueryState(
         tableSearchVariables.sort_column,
-        parseAsString.withOptions({ shallow: false }).withDefault('')
+        parseAsString.withOptions({ shallow: true }).withDefault('')
     );
     const [order, setOrder] = useQueryState(
         tableSearchVariables.sort_direction,
         parseAsStringLiteral(['asc', 'desc'] as const)
-            .withOptions({ shallow: false })
+            .withOptions({ shallow: true })
             .withDefault('asc')
     );
-    const [searchQuery] = useQueryState(tableSearchVariables.search, parseAsString.withOptions({ shallow: false }).withDefault(''));
+    const [searchQuery] = useQueryState(tableSearchVariables.search, parseAsString.withOptions({ shallow: true }).withDefault(''));
 
     const currentSorting = sortBy ? [{ id: sortBy, desc: order === 'desc' }] : [];
 
@@ -145,25 +145,20 @@ function DataTableInner<TData, TValue>(
         rowSelectionRef.current = rowSelection;
     }, [rowSelection]);
 
-    const paginationState = { pageIndex: currentPage - 1, pageSize };
-    // TanStack Table handles slicing for client-side pagination,
-    // but we still want to show the correct page count based on the data length.
-    const effectiveTotal = totalItems;
-    const pageCount = Math.max(1, Math.ceil(effectiveTotal / pageSize));
+    const paginationState = { pageIndex: Math.max(0, currentPage - 1), pageSize };
+    const manualPageCount = Math.max(1, Math.ceil(totalItems / pageSize));
 
     const handlePaginationChange = (updaterOrValue: PaginationState | ((old: PaginationState) => PaginationState)) => {
         const pagination = typeof updaterOrValue === 'function' ? updaterOrValue(paginationState) : updaterOrValue;
-
-        if (effectiveTotal === 0) {
-            return;
-        }
 
         if (pagination.pageIndex === paginationState.pageIndex && pagination.pageSize === paginationState.pageSize) {
             return;
         }
 
-        setCurrentPage(pagination.pageIndex + 1);
-        setPageSize(pagination.pageSize);
+        setPaginationQuery({
+            page: pagination.pageIndex + 1,
+            page_size: pagination.pageSize
+        });
 
         if (onPageChange) {
             onPageChange(pagination.pageIndex + 1);
@@ -180,13 +175,13 @@ function DataTableInner<TData, TValue>(
 
     const [searchColumnsQuery] = useQueryState(
         tableSearchVariables.search_columns,
-        parseAsString.withOptions({ shallow: false }).withDefault('')
+        parseAsString.withOptions({ shallow: true }).withDefault('')
     );
 
     const table = useReactTable({
         data,
         columns,
-        pageCount,
+        ...(manualPagination ? { pageCount: manualPageCount } : {}),
         getRowId,
         state: {
             pagination: paginationState,
@@ -241,6 +236,15 @@ function DataTableInner<TData, TValue>(
             columnPinning: columnPinning || { right: ['actions'] }
         }
     });
+
+    const effectiveTotal = manualPagination ? totalItems : table.getFilteredRowModel().rows.length;
+    const totalPages = Math.max(1, table.getPageCount());
+
+    useEffect(() => {
+        if (!manualPagination && currentPage > totalPages) {
+            setPaginationQuery({ page: 1 });
+        }
+    }, [manualPagination, currentPage, totalPages]);
 
     // Add this right after useReactTable:
     useImperativeHandle(ref, () => ({
