@@ -17,7 +17,7 @@ import {
 import type { IClass, ICredentialStudent, ISection, IYear } from '@/types/alumni/student-password-creation';
 import { FileSpreadsheet, Loader2, Mail, MessageSquare, Phone, Printer } from 'lucide-react';
 import { parseAsString, useQueryState } from 'nuqs';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { getStudentPasswordCreationColumns } from './_components/columns';
 import FilterForm from './_components/filter-form';
@@ -115,19 +115,22 @@ export default function StudentPasswordCreationPage() {
         setTableLoading(false);
     };
 
-    const handleResetPassword = async (student: ICredentialStudent) => {
-        try {
-            const res = await resetStudentPassword(student, selectedStudents);
-            if ((res as any).message === 'Success' || (res as any).success) {
-                toast.success((res as any).message || 'Password Reset Successfully');
-                if (filterParams) handleReportDetails(filterParams);
-            } else {
-                toast.error((res as any).message || 'Failed to reset password');
+    const handleResetPassword = useCallback(
+        async (student: ICredentialStudent) => {
+            try {
+                const res = await resetStudentPassword(student, selectedStudents);
+                if ((res as any).message === 'Success' || (res as any).success) {
+                    toast.success((res as any).message || 'Password Reset Successfully');
+                    if (filterParams) handleReportDetails(filterParams);
+                } else {
+                    toast.error((res as any).message || 'Failed to reset password');
+                }
+            } catch (error) {
+                toast.error(`Failed to reset password ${error}`);
             }
-        } catch (error) {
-            toast.error(`Failed to reset password ${error}`);
-        }
-    };
+        },
+        [selectedStudents, filterParams]
+    );
 
     const handleSendSMS = async () => {
         if (selectedStudents.length === 0) {
@@ -182,7 +185,7 @@ export default function StudentPasswordCreationPage() {
         printStudentCredentials(selectedStudents);
     };
 
-    const columns = getStudentPasswordCreationColumns(handleResetPassword);
+    const columns = useMemo(() => getStudentPasswordCreationColumns(handleResetPassword), [handleResetPassword]);
 
     return (
         <div className='container space-y-8 p-6'>
@@ -227,6 +230,7 @@ export default function StudentPasswordCreationPage() {
                                     totalItems={filteredStudents.length}
                                     getRowId={(student) => String(student.amsT_Id)}
                                     manualPagination={false}
+                                    manualSorting={false}
                                     manualFiltering={false}
                                 />
 

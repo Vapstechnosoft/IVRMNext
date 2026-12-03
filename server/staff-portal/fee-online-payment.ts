@@ -1,6 +1,7 @@
 'use server';
 
 import { api } from '@/lib/apiService';
+import { auth } from '@/lib/auth';
 import type { IGroupTermMapping } from '@/types/student-portal/masters/fee_online_payment';
 
 export interface AcademicYear {
@@ -377,11 +378,87 @@ export async function getPaymentCharges(): Promise<{
 
 // Added the student view details by Durga
 
+function unwrapArrayField(val: any): any[] {
+    if (Array.isArray(val)) return val;
+    if (val && typeof val === 'object' && Array.isArray(val.$values)) return val.$values;
+    return [];
+}
+
+function unwrapStudentViewDetails(res: any): Record<string, any> | null {
+    if (!res || typeof res !== 'object') return null;
+
+    const candidate = res.data && typeof res.data === 'object' ? res.data : res;
+    if (res.success === false && !res.data) return null;
+
+    const normalized: Record<string, any> = {};
+    for (const [key, value] of Object.entries(candidate)) {
+        if (value && typeof value === 'object' && Array.isArray((value as any).$values)) {
+            normalized[key] = (value as any).$values;
+        } else {
+            normalized[key] = value;
+        }
+    }
+
+    const joined = unwrapArrayField(normalized.viewstudentjoineddetails ?? normalized.Viewstudentjoineddetails);
+    const details = unwrapArrayField(normalized.viewstudentdetails ?? normalized.Viewstudentdetails);
+
+    if (joined.length === 0 && details.length === 0) {
+        return null;
+    }
+
+    return normalized;
+}
+
 export async function getStudentViewDetails() {
     try {
         const url = '/OnlinePayment/viewStudentAllDetails';
         const response = await api.get<any>('portal', url);
-        return response.data;
+        const unwrapped = unwrapStudentViewDetails(response);
+        if (unwrapped) {
+            return unwrapped;
+        }
+    } catch (error) {
+        console.warn('Primary /OnlinePayment/viewStudentAllDetails failed, falling back to StudentDashboardFacade/ViewStudentProfile:', error);
+    }
+
+    try {
+        const session = await auth();
+        let miId = (session as any)?.mi_id;
+        let amstId = (session as any)?.amst_id ?? (session as any)?.amstid;
+        let asmayId = (session as any)?.asmay_id ?? (session as any)?.asmayid;
+
+        if (!miId || !amstId || !asmayId) {
+            const portalInfo = await getStudentPortalInformation();
+            const infoData = portalInfo?.data && typeof portalInfo.data === 'object' ? portalInfo.data : portalInfo;
+            miId = miId ?? infoData?.mI_Id ?? infoData?.MI_Id ?? infoData?.mi_id;
+            amstId = amstId ?? infoData?.amsT_Id ?? infoData?.amst_Id ?? infoData?.AMST_Id ?? infoData?.amst_id;
+            asmayId = asmayId ?? infoData?.asmY_Id ?? infoData?.asmaY_Id ?? infoData?.ASMAY_Id ?? infoData?.asmay_id;
+        }
+
+        const payload = {
+            MI_Id: Number(miId) || 0,
+            AMST_Id: Number(amstId) || 0,
+            ASMAY_Id: Number(asmayId) || 0
+        };
+
+        if (!payload.AMST_Id) {
+            return null;
+        }
+
+        const fallbackUrl = '/StudentDashboardFacade/ViewStudentProfile';
+        try {
+            const getRes = await api.request<any>('portal', 'GET', fallbackUrl, undefined, payload);
+            const unwrappedGet = unwrapStudentViewDetails(getRes);
+            if (unwrappedGet) return unwrappedGet;
+        } catch {
+            // Fallback to POST if route expects POST
+        }
+
+        const postRes = await api.post<any>('portal', fallbackUrl, payload);
+        const unwrappedPost = unwrapStudentViewDetails(postRes);
+        if (unwrappedPost) return unwrappedPost;
+
+        throw new Error('Empty response from student view details endpoints');
     } catch (error) {
         console.error('Error fetching student view details:', error);
         throw new Error('Failed to fetch student view details');

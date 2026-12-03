@@ -95,23 +95,21 @@ export default function StudentAttendanceEntryPage() {
 
             // Configure Entry Type from settings
             const entryConfig = data.attendance_entrytype?.[0];
+            if (entryConfig && !attEntryTypeFlag) {
+                setAttEntryTypeFlag(
+                    entryConfig.asC_Att_DefaultEntry_Type === 'A'
+                        ? 'Attendance Entry Type Is Absent'
+                        : 'Attendance Entry Type Is Present'
+                );
+            }
             const dataEntryType = data.asA_Att_EntryType || entryConfig?.asA_Att_EntryType;
             if (dataEntryType && !entryType) {
                 const mapped = getMappedEntryType(dataEntryType);
                 if (mapped) setEntryType(mapped);
-            } else if (entryConfig) {
-                if (!attEntryTypeFlag) {
-                    setAttEntryTypeFlag(
-                        entryConfig.asC_Att_DefaultEntry_Type === 'A'
-                            ? 'Attendance Entry Type Is Absent'
-                            : 'Attendance Entry Type Is Present'
-                    );
-                }
-                if (!entryType) {
-                    const scheduler = entryConfig.asC_Att_Scheduler_Flag;
-                    const mapped = getMappedEntryType(scheduler);
-                    if (mapped) setEntryType(mapped);
-                }
+            } else if (entryConfig && !entryType) {
+                const scheduler = entryConfig.asC_Att_Scheduler_Flag;
+                const mapped = getMappedEntryType(scheduler);
+                if (mapped) setEntryType(mapped);
             }
         }
     }, [initialData, asmayId, attEntryTypeFlag, entryType, sectionList.length]);
@@ -223,17 +221,18 @@ export default function StudentAttendanceEntryPage() {
                     setEntryType(mappedType);
                 }
 
-                const sList =
-                    responseData?.studentList ||
-                    responseData?.studestudentList1 ||
-                    responseData?.studentList1 ||
-                    responseData?.students ||
-                    responseData?.studentList5 ||
-                    responseData?.data?.studentList ||
-                    responseData?.data?.studestudentList1 ||
-                    responseData?.data?.studentList1 ||
-                    responseData?.data?.students ||
-                    [];
+                const firstNonEmpty = (...lists: any[]) => lists.find((l) => Array.isArray(l) && l.length > 0) || [];
+                const sList = firstNonEmpty(
+                    responseData?.studentList,
+                    responseData?.studestudentList1,
+                    responseData?.studentList1,
+                    responseData?.students,
+                    responseData?.studentList5,
+                    responseData?.data?.studentList,
+                    responseData?.data?.studestudentList1,
+                    responseData?.data?.studentList1,
+                    responseData?.data?.students
+                );
 
                 if (sList.length > 0) {
                     const isAbsentMode = attEntryTypeFlag.includes('Absent');
@@ -246,12 +245,13 @@ export default function StudentAttendanceEntryPage() {
                             let secondHalf = false;
 
                             if (s.asA_Id > 0 || s.asaS_Id > 0 || s.ASAS_Id > 0) {
+                                const pdaysNum = Number(s.pdays);
                                 if (isDailyTwice) {
                                     if (isAbsentMode) {
-                                        if (s.pdays === 0) {
+                                        if (pdaysNum === 0) {
                                             firstHalf = true;
                                             secondHalf = true;
-                                        } else if (s.pdays === 0.5) {
+                                        } else if (pdaysNum === 0.5) {
                                             const flag = (s.asA_Dailytwice_Flag || '').toLowerCase();
                                             firstHalf = flag !== 'firsthalf';
                                             secondHalf = flag === 'firsthalf';
@@ -260,10 +260,10 @@ export default function StudentAttendanceEntryPage() {
                                             secondHalf = false;
                                         }
                                     } else {
-                                        if (s.pdays === 1) {
+                                        if (pdaysNum === 1) {
                                             firstHalf = true;
                                             secondHalf = true;
-                                        } else if (s.pdays === 0.5) {
+                                        } else if (pdaysNum === 0.5) {
                                             const flag = (s.asA_Dailytwice_Flag || '').toLowerCase();
                                             firstHalf = flag === 'firsthalf' || s.firstHalfflag === true;
                                             secondHalf = flag === 'secondhalf' || s.secondHalfflag === true;
@@ -274,8 +274,8 @@ export default function StudentAttendanceEntryPage() {
                                     }
                                 } else {
                                     isSelected = isAbsentMode
-                                        ? s.pdays === 0
-                                        : s.pdays > 0 || s.selected === true;
+                                        ? pdaysNum === 0
+                                        : pdaysNum > 0 || s.selected === true;
                                 }
                             } else {
                                 isSelected = !isAbsentMode;
@@ -308,7 +308,7 @@ export default function StudentAttendanceEntryPage() {
         } else {
             setStudentList([]);
         }
-    }, [asmayId, asmclId, asmsId, attDate, subjectId, periodId, monthId, entryType]);
+    }, [asmayId, asmclId, asmsId, attDate, subjectId, periodId, monthId, entryType, attEntryTypeFlag]);
 
     const onSave = async () => {
         if (studentList.length === 0) return toast.error('Fetch student list first');

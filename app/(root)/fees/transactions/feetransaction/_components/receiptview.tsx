@@ -732,8 +732,35 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
     const section_name = studentMeta?.sectionname || (rowData as any).sectionname || (rowData as any).asmC_SectionName || '';
     const full_class = section_name ? `${class_name} - ${section_name}` : class_name;
     const academic_year = studentMeta?.asmaY_Year || asmayYear || '';
-    const father_name = studentMeta?.fathername || (rowData as any).amsT_FatherName || '';
-    const mother_name = studentMeta?.mothername || (rowData as any).amsT_MotherName || '';
+    const parentNameSources = [
+        studentMeta,
+        rawPrintResponse?.printtermDTOs?.mergeFeeInstallments?.[0],
+        rawPrintResponse?.data?.printtermDTOs?.mergeFeeInstallments?.[0],
+        rawPrintResponse?.printcommonDTOs?.fillstudentviewdetails?.[0],
+        rawPrintResponse?.data?.printcommonDTOs?.fillstudentviewdetails?.[0],
+        rawPrintResponse?.fillstudentviewdetails?.[0],
+        rawPrintResponse?.data?.fillstudentviewdetails?.[0],
+        rawPrintResponse?.printtermDTOs,
+        rawPrintResponse?.printinstallmentDTOs,
+        rawPrintResponse?.printcommonDTOs,
+        rawPrintResponse?.data,
+        rawPrintResponse,
+        rowData as any
+    ];
+    const father_name = pickFirstNonEmptyString(parentNameSources, [
+        'father_name',
+        'fathername',
+        'amsT_FatherName',
+        'amst_father_name',
+        'father'
+    ]);
+    const mother_name = pickFirstNonEmptyString(parentNameSources, [
+        'mother_name',
+        'mothername',
+        'amsT_MotherName',
+        'amst_mother_name',
+        'mother'
+    ]);
     const concession_name = studentMeta?.fmcC_ConcessionName || (rowData as any).fmcC_ConcessionName || '';
 
     const currentPaidAmount =
