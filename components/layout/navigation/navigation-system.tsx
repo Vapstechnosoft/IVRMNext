@@ -86,12 +86,29 @@ const DEFAULT_AI_EDGE_MODULE = {
                             url: '/iframe/ai-doubt-resolver',
                             title: 'AI Doubt Resolver',
                             description: 'Resolve academic doubts using AI'
+                        },
+                        {
+                            id: 6,
+                            name: 'AI Career Guidance',
+                            icon: 'GraduationCap',
+                            url: '/iframe/ai-career-guidance',
+                            title: 'AI Career Guidance',
+                            description: 'Explore personalized career paths, streams, entrance exams, and roadmaps using AI'
                         }
                     ]
                 }
             ]
         }
     ]
+};
+
+const AI_CAREER_GUIDANCE_PAGE = {
+    id: 6,
+    name: 'AI Career Guidance',
+    icon: 'GraduationCap',
+    url: '/iframe/ai-career-guidance',
+    title: 'AI Career Guidance',
+    description: 'Explore personalized career paths, streams, entrance exams, and roadmaps using AI'
 };
 
 const STUDENT_PSYCHOMETRIC_PAGE = {
@@ -121,11 +138,8 @@ function resolveActiveModule(
     const lowerPath = (currentPathname || '').toLowerCase();
     const isStudentOrAdminPortal =
         isStudentOrAdminSession || lowerPath.includes('/studentportal') || lowerPath.includes('/school-admin');
-    if (!isStudentOrAdminPortal) {
-        return found;
-    }
 
-    // Ensure Psychometric Test is available inside AI Edge for Student & Admin Portals
+    // Ensure AI Career Guidance (all portals) and Psychometric Test (Student & Admin portals) are present in AI Edge
     return {
         ...found,
         menu: found.menu?.map((menu: any, mIdx: number) =>
@@ -134,10 +148,14 @@ function resolveActiveModule(
                       ...menu,
                       sub_menu: menu.sub_menu?.map((sub: any, sIdx: number) => {
                           if (sIdx !== 0) return sub;
-                          const alreadyHasPage = sub.pages?.some((p: any) => p.url?.includes('psychometric-test'));
-                          return alreadyHasPage
-                              ? sub
-                              : { ...sub, pages: [...(sub.pages || []), STUDENT_PSYCHOMETRIC_PAGE] };
+                          let pages = sub.pages || [];
+                          if (!pages.some((p: any) => p.url?.includes('ai-career-guidance'))) {
+                              pages = [...pages, AI_CAREER_GUIDANCE_PAGE];
+                          }
+                          if (isStudentOrAdminPortal && !pages.some((p: any) => p.url?.includes('psychometric-test'))) {
+                              pages = [...pages, STUDENT_PSYCHOMETRIC_PAGE];
+                          }
+                          return { ...sub, pages };
                       })
                   }
                 : menu

@@ -542,6 +542,14 @@ export async function getUserAccessibleModules() {
                                     title: 'AI Doubt Resolver',
                                     description: 'Resolve academic doubts using AI'
                                 },
+                                {
+                                    id: 6,
+                                    name: 'AI Career Guidance',
+                                    icon: 'GraduationCap',
+                                    url: '/iframe/ai-career-guidance',
+                                    title: 'AI Career Guidance',
+                                    description: 'Explore personalized career paths, streams, entrance exams, and roadmaps using AI'
+                                },
                                 ...(showPsychometricTest
                                     ? [
                                           {
