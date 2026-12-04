@@ -52,7 +52,11 @@ export default function AddMasterSubExamForm({ onSuccess, className = '' }: AddM
         }
     };
     const handleReset = () => {
-        reset();
+        reset({
+            emsE_Id: 0,
+            emsE_SubExamName: '',
+            emsE_SubExamCode: ''
+        });
     };
     return (
         <div className={className}>
@@ -96,10 +100,7 @@ export default function AddMasterSubExamForm({ onSuccess, className = '' }: AddM
                     <Button
                         type='button'
                         variant='outline'
-                        onClick={() => {
-                            reset();
-                            onSuccess?.();
-                        }}
+                        onClick={handleReset}
                         disabled={isSubmitting}
                         className='order-2 w-fit transition-all duration-200 hover:scale-105 sm:order-1'>
                         Cancel
