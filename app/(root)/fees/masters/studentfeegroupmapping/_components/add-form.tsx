@@ -4,9 +4,9 @@ import { Card } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { FormError, Label } from '@/components/ui/extension/field';
 import { SecondaryFormProvider, useSecondaryFormContext } from '@/components/ui/form/secondary-form-provider';
+import { MSDataTable, type MSDataTableRef } from '@/components/ui/ms-data-table/MS_data-table';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { GenericDataTable, useDataTableProps } from '@/components/ui/view-data-table/view-generic-data-table';
 import {
     useMasterStudentFeeGrouMappingAcademic,
     useStudentClassDropDown,
@@ -26,7 +26,6 @@ import {
     getStudentFeeInstallmentList,
     getStudentFeeSave
 } from '@/server/fees/masters/student_fee_group_mapping';
-import type { ApiSearchparams } from '@/types';
 import type {
     IMasterFeeGroupList,
     IMasterFeeHeadList,
@@ -35,7 +34,7 @@ import type {
 } from '@/types/fees/masters/masters';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { RotateCcw, Save } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import React from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
@@ -95,7 +94,6 @@ function StudentFeeGroupMappingFilter({ onSuccess }: AddStudentFeeGroupMappingFi
     const [area, setArea] = useState<string>('');
     const [collapsedGroups, setCollapsedGroups] = useState<Record<number, boolean>>({});
     const [collapsedHeads, setCollapsedHeads] = useState<Record<string, boolean>>({});
-    const [apisearchParams_, setApisearchParams_] = useState<ApiSearchparams>({});
     const [masterStudentClassMapping, setMasterStudentClassMapping] = useState<any[]>([]);
     const [masterStudentClassMappingLoading, setMasterStudentClassMappingLoading] = useState(false);
     const [masterStudentClassMappingError, setMasterStudentClassMappingError] = useState<any>(null);
@@ -105,6 +103,8 @@ function StudentFeeGroupMappingFilter({ onSuccess }: AddStudentFeeGroupMappingFi
 
     // tableProps stored in state
     const [tableProps, setTableProps] = useState<any>(null);
+    const fetchIdRef = useRef(0);
+    const tableRef = useRef<MSDataTableRef>(null);
 
     const [selectedGroups, setSelectedGroups] = useState<number[]>([]);
     const [selectedHeads, setSelectedHeads] = useState<string[]>([]); // "groupId-headId"
@@ -186,34 +186,44 @@ function StudentFeeGroupMappingFilter({ onSuccess }: AddStudentFeeGroupMappingFi
     //------------Student Group Details----------------
     const fetchStudentClassMapping = async () => {
         if (!asmaY_Id) return;
+        const currentFetchId = ++fetchIdRef.current;
 
         try {
             setMasterStudentClassMappingLoading(true);
             setMasterStudentClassMappingError(null);
 
-            const res = await getStudentClassMapping(
-                asmaY_Id,
-                toSafeNumber(classId),
-                toSafeNumber(sectionId),
-                toSafeNumber(admCategoryId),
-                filterType,
-                apisearchParams_
-            );
+            const safeClassId = toSafeNumber(classId);
+            const safeSectionId = toSafeNumber(sectionId);
+            const safeAdmCategoryId = toSafeNumber(admCategoryId);
 
-            const saferes = Array.isArray(res) ? res : [];
-            setMasterStudentClassMapping(saferes);
-            setTableProps(useDataTableProps(res ?? []));
+            const res = await getStudentClassMapping(asmaY_Id, safeClassId, safeSectionId, safeAdmCategoryId, filterType);
+
+            if (currentFetchId !== fetchIdRef.current) return;
+
+            const combinedRows: any[] = Array.isArray((res as any)?.data) ? (res as any).data : Array.isArray(res) ? res : [];
+
+            setMasterStudentClassMapping(combinedRows);
+            setTableProps({
+                data: combinedRows,
+                totalItems: combinedRows.length,
+                success: (res as any)?.success !== false,
+                errorMessage: (res as any)?.message
+            });
         } catch (error) {
+            if (currentFetchId !== fetchIdRef.current) return;
             console.error('Error fetching student class mapping', error);
             setMasterStudentClassMappingError(error);
         } finally {
-            setMasterStudentClassMappingLoading(false);
+            if (currentFetchId === fetchIdRef.current) {
+                setMasterStudentClassMappingLoading(false);
+            }
         }
     };
 
     useEffect(() => {
+        tableRef.current?.resetSelection();
         fetchStudentClassMapping();
-    }, [asmaY_Id, classId, sectionId, admCategoryId, areaId, filterType, apisearchParams_]);
+    }, [asmaY_Id, classId, sectionId, admCategoryId, areaId, filterType]);
 
     // useEffect(() => {
     //     fetchStudentClassMapping();
@@ -282,13 +292,6 @@ function StudentFeeGroupMappingFilter({ onSuccess }: AddStudentFeeGroupMappingFi
         error: masterStudentFeeSectionDataError
     } = useStudentSectionDropDown(classWise);
 
-    const handleApiParmasChange = (apiparmas: ApiSearchparams) => {
-        setApisearchParams_((prev) => {
-            if (JSON.stringify(prev) === JSON.stringify(apiparmas)) return prev;
-            return apiparmas;
-        });
-    };
-
     useEffect(() => {
         setClassWise(false);
         setAreaWise(false);
@@ -297,6 +300,7 @@ function StudentFeeGroupMappingFilter({ onSuccess }: AddStudentFeeGroupMappingFi
 
     const handleFilterChange = (value: string) => {
         setFilterType(value);
+        tableRef.current?.resetSelection();
     };
 
     const handleCheckboxChange = (checked: boolean, type: 'class' | 'area') => {
@@ -567,6 +571,7 @@ function StudentFeeGroupMappingFilter({ onSuccess }: AddStudentFeeGroupMappingFi
         setStudentClass('');
         setSection('');
         setArea('');
+        tableRef.current?.resetSelection();
         handleSelectStudent([]);
         setSelectedGroups([]);
         setSelectedHeads([]);
@@ -1025,9 +1030,14 @@ function StudentFeeGroupMappingFilter({ onSuccess }: AddStudentFeeGroupMappingFi
                         className='shadow-lg transition-shadow duration-300 hover:shadow-xl'>                       
                     </CollapsibleSection> */}
                     <Card className='p-4'>
-                        <GenericDataTable<IMasterStudentClassMappingList>
+                        <MSDataTable<IMasterStudentClassMappingList>
+                            ref={tableRef}
                             {...tableProps}
                             columns={masterFeeStudentClassMapping}
+                            getRowId={(row, index) => {
+                                const id = row.studentId ?? (row as any).amsT_Id ?? (row as any).id;
+                                return id !== undefined && id !== null && id !== 0 ? String(id) : `row-${index}`;
+                            }}
                             isLoading={masterStudentClassMappingLoading}
                             error={masterStudentClassMappingError}
                             onRowSelectionChange={handleSelectStudent}
@@ -1036,11 +1046,12 @@ function StudentFeeGroupMappingFilter({ onSuccess }: AddStudentFeeGroupMappingFi
                             noDataTitle='No Student Student Class Mapping Found'
                             noDataDescription='Get started by creating your first Student Class Mapping'
                             errorTitle='Error Student Class Mapping'
-                            onSearchQueryChange={handleApiParmasChange}
                             showSearch={true}
-                            searchQuery=''
                             showPagination={true}
-                            currentApiParams={apisearchParams_}
+                            syncWithUrl={false}
+                            manualPagination={false}
+                            manualSorting={false}
+                            manualFiltering={false}
                         />
                     </Card>
                     {isEditFormOpen && <MasterViewDetail onSuccess={closeEditForm} />}
