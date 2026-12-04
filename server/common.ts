@@ -472,6 +472,29 @@ export async function getUserAccessibleModules() {
     try {
         const session = await auth();
 
+        const rawRole = (session?.role || (session as any)?.roleName || (session as any)?.user?.role || '').trim().toUpperCase();
+        const roleType = (
+            session?.role ||
+            (session as any)?.user?.roleType ||
+            (session as any)?.user?.roletype ||
+            (session as any)?.ivrmrT_Role ||
+            ''
+        )
+            .trim()
+            .toUpperCase();
+
+        const isSuperAdmin =
+            rawRole === 'SUPER ADMIN' || rawRole === 'SUPERADMIN' || roleType === 'SUPER ADMIN' || roleType === 'SUPERADMIN';
+        const isAdmin =
+            rawRole === 'ADMIN' || rawRole.includes('ADMIN') || roleType === 'ADMIN' || roleType.includes('ADMIN') || isSuperAdmin;
+        const isStudent =
+            rawRole === 'STUDENT' ||
+            roleType === 'STUDENT' ||
+            rawRole.includes('STUDENT') ||
+            roleType.includes('STUDENT') ||
+            Number((session as any)?.amst_id || 0) > 0;
+        const showPsychometricTest = isStudent || isAdmin;
+
         const aiEdgeModule = {
             id: 50005,
             name: 'AI Edge',
@@ -518,7 +541,27 @@ export async function getUserAccessibleModules() {
                                     url: '/iframe/ai-doubt-resolver',
                                     title: 'AI Doubt Resolver',
                                     description: 'Resolve academic doubts using AI'
-                                }
+                                },
+                                {
+                                    id: 6,
+                                    name: 'AI Career Guidance',
+                                    icon: 'GraduationCap',
+                                    url: '/iframe/ai-career-guidance',
+                                    title: 'AI Career Guidance',
+                                    description: 'Explore personalized career paths, streams, entrance exams, and roadmaps using AI'
+                                },
+                                ...(showPsychometricTest
+                                    ? [
+                                          {
+                                              id: 5,
+                                              name: 'Psychometric Test',
+                                              icon: 'BrainCircuit',
+                                              url: '/StudentPortal/psychometric-test',
+                                              title: 'AI Psychometric Test',
+                                              description: 'AI-powered aptitude, learning style, and career discovery assessment'
+                                          }
+                                      ]
+                                    : [])
                             ]
                         }
                     ]
@@ -767,21 +810,6 @@ export async function getUserAccessibleModules() {
             ]
         };
 
-        const rawRole = (session?.role || (session as any)?.roleName || (session as any)?.user?.role || '').trim().toUpperCase();
-        const roleType = (
-            session?.role ||
-            session?.role ||
-            (session as any)?.user?.roleType ||
-            (session as any)?.user?.roletype ||
-            (session as any)?.ivrmrT_Role ||
-            ''
-        )
-            .trim()
-            .toUpperCase();
-
-        const isSuperAdmin =
-            rawRole === 'SUPER ADMIN' || rawRole === 'SUPERADMIN' || roleType === 'SUPER ADMIN' || roleType === 'SUPERADMIN';
-
         // Super Admin gets ONLY Super Admin and AI Edge (never school operational modules like Fees, Admission, etc.)
         if (isSuperAdmin) {
             return {
@@ -790,8 +818,6 @@ export async function getUserAccessibleModules() {
                 data: [superAdminModule as any, aiEdgeModule as any]
             } as any;
         }
-
-        const isAdmin = rawRole === 'ADMIN' || rawRole.includes('ADMIN') || roleType === 'ADMIN' || roleType.includes('ADMIN');
 
         // Fetch data from backend APIs
         const [mainModulesRes, subModulesRes, pageListRes] = await Promise.all([

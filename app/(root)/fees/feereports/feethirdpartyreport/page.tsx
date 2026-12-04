@@ -1,25 +1,22 @@
 'use client';
 
-import { useAcademicYearDropdown } from '@/hooks/fees/useMasters';
-import { useFeeClassListDefaulterreport, useFeeSectionListDefaulterreport } from '@/hooks/fees/useReports';
-
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-
 import { Checkbox } from '@/components/ui/checkbox';
 import { FormError } from '@/components/ui/extension/field';
 import { CollapsibleSection } from '@/components/ui/form/collapsible-section';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useAcademicYearDropdown } from '@/hooks/fees/useMasters';
 import { feeItemWiseReportSophia } from '@/schemas/fees/reports';
-import { feeClassWiseDueListreportSophia } from '@/server/fees/reports/sophia_reports';
-import type { IFeeClassDropdownList, IFeeSectionDropdownList } from '@/types/fees/reports/reports';
+import { getFeeThirdPartyReportData } from '@/server/fees/reports/fee_thirdparty_report';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { format } from 'date-fns';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Controller, type SubmitHandler, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
+import * as XLSX from 'xlsx';
 import type { z } from 'zod';
 
 type FormFields = z.infer<typeof feeItemWiseReportSophia>;
@@ -29,26 +26,137 @@ interface IAcademicYear {
     asmaY_Year: string;
     asmaY_Order?: number;
 }
-export interface IFeeItemWiseReportofSophia {
-    id: number;
-    fee_ItemName: string;
-    actual: number;
-    paid: number;
-    fine: number;
-    discount: number;
-    excess: number;
-    asmcL_Id: any;
-    asmcL_ClassName: string;
-    asmcL_Order: any;
-    asmS_Id: any;
-    asmC_SectionName: any;
+
+type ThirdPartyReportRow = Record<string, any> & {
+    _rowId: number;
+};
+
+const KNOWN_COLUMN_LABELS: Record<string, string> = {
+    fyptp_name: 'Name',
+    studentname: 'Student Name',
+    name: 'Name',
+    fmh_feename: 'Head Name',
+    fee_itemname: 'Item Name',
+    headname: 'Head Name',
+    asmay_year: 'Academic Year',
+    fyp_receipt_no: 'Receipt No',
+    receiptno: 'Receipt No',
+    fyp_date: 'Date',
+    date: 'Date',
+    fyp_tot_amount: 'Paid Amount',
+    paid: 'Paid Amount',
+    paidamount: 'Paid Amount',
+    amount: 'Amount',
+    actual: 'Actual Amount',
+    fine: 'Fine',
+    discount: 'Discount',
+    excess: 'Excess',
+    balance: 'Balance',
+    fyp_bank_or_cash: 'Mode of Payment',
+    paymentmode: 'Mode of Payment',
+    fyp_bank_name: 'Bank Name',
+    bankname: 'Bank Name',
+    fyp_dd_cheque_no: 'Cheque / DD No',
+    fyptp_towards: 'Towards / Remarks',
+    remarks: 'Remarks'
+};
+
+const HIDDEN_KEYS = new Set(['_rowid', '$id', '$type', '__typename', 'mi_id', 'asmay_id', 'fyptp_id', 'fyp_id', 'fmh_id']);
+
+/** Format a backend field key into a readable table column header. */
+function formatColumnLabel(key: string): string {
+    const known = KNOWN_COLUMN_LABELS[key.toLowerCase()];
+    if (known) return known;
+    const stripped = key.replace(/^[a-zA-Z]+_/, '');
+    return stripped
+        .replace(/([a-z])([A-Z])/g, '$1 $2')
+        .replace(/_/g, ' ')
+        .replace(/\b\w/g, (ch) => ch.toUpperCase())
+        .trim();
 }
+
+/** Extract an array of report rows from varying backend response structures. */
+function extractThirdPartyReportRows(responseJson: any): any[] {
+    if (!responseJson) return [];
+    if (Array.isArray(responseJson)) return responseJson;
+
+    const extractFromContainer = (container: any): any[] | null => {
+        if (!container) return null;
+        if (Array.isArray(container)) return container;
+        if (Array.isArray(container.$values)) return container.$values;
+        if (typeof container !== 'object') return null;
+
+        if (Array.isArray(container.list) && container.list.length > 0) {
+            const first = container.list[0];
+            if (typeof first?.result_data === 'string') {
+                try {
+                    const parsed = JSON.parse(first.result_data);
+                    if (Array.isArray(parsed)) return parsed;
+                } catch {
+                    // Fall back to container.list if result_data is not JSON
+                }
+            }
+            return container.list;
+        }
+
+        const preferredKeys = [
+            'thirdpartyreport',
+            'thirdPartyReportData',
+            'thirdpartyReportData',
+            'getthirdpartyreport',
+            'reportdatelist',
+            'reportdata',
+            'reportData',
+            'reportlist',
+            'result',
+            'items'
+        ];
+        for (const k of preferredKeys) {
+            if (Array.isArray(container[k])) return container[k];
+            if (Array.isArray(container[k]?.$values)) return container[k].$values;
+        }
+
+        for (const val of Object.values(container)) {
+            if (Array.isArray(val)) return val;
+            if (val && typeof val === 'object' && Array.isArray((val as any).$values)) {
+                return (val as any).$values;
+            }
+        }
+        return null;
+    };
+
+    return extractFromContainer(responseJson.data) ?? extractFromContainer(responseJson) ?? [];
+}
+
+/** Format a cell value for display in the table, Excel export, and print view. */
+function formatCellValue(value: any, key: string): string {
+    if (value === null || value === undefined || value === '') return '-';
+    if (typeof value === 'number') return value.toLocaleString();
+    if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+    const str = String(value).trim();
+    if (!str) return '-';
+
+    if (key.toLowerCase().includes('date') && /^\d{4}-\d{2}-\d{2}/.test(str)) {
+        const parsed = new Date(str);
+        if (!Number.isNaN(parsed.getTime())) {
+            return parsed.toLocaleDateString('en-GB', {
+                day: '2-digit',
+                month: '2-digit',
+                year: 'numeric'
+            });
+        }
+    }
+    return str;
+}
+
+function escapeHtml(text: string): string {
+    return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
 export default function FeeThirdPartyReport() {
     const {
         handleSubmit,
-        setValue,
         control,
-        watch,
         formState: { errors, isSubmitting }
     } = useForm<FormFields>({
         resolver: zodResolver(feeItemWiseReportSophia),
@@ -56,35 +164,18 @@ export default function FeeThirdPartyReport() {
             academicYearId: undefined,
             classId: undefined,
             sectionId: undefined,
-            classwise: false, // ✅ Fixed: initialized to false
-            fromDate: format(new Date(), 'yyyy-MM-dd'), // ✅ Added
-            toDate: format(new Date(), 'yyyy-MM-dd') // ✅ Added
+            classwise: false,
+            fromDate: format(new Date(), 'yyyy-MM-dd'),
+            toDate: format(new Date(), 'yyyy-MM-dd')
         }
     });
 
-    const classWiseChecked = watch('classwise');
-    // const selectedClassId = watch("classId");
-
     const [academicYears, setAcademicYears] = useState<IAcademicYear[]>([]);
-    const [classes, setClasses] = useState<IFeeClassDropdownList[]>([]);
-    const [sections, setSections] = useState<IFeeSectionDropdownList[]>([]);
-    const [reportData, setReportData] = useState<IFeeItemWiseReportofSophia[]>([]);
+    const [reportData, setReportData] = useState<ThirdPartyReportRow[]>([]);
     const [selectedIds, setSelectedIds] = useState<number[]>([]);
-    const toggleAllstudents = () => {
-        if (selectedIds.length === reportData.length) {
-            setSelectedIds([]);
-        } else {
-            setSelectedIds(reportData.map((r) => r.id));
-        }
-    };
-    const toggleRow = (id: number) => {
-        setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
-    };
+    const [hasSearched, setHasSearched] = useState(false);
+
     const { data: academicData, isLoading: loadingAcademic, error: academicError } = useAcademicYearDropdown();
-
-    const { data: classListResponse, isLoading: loadingClasses, error: classListError } = useFeeClassListDefaulterreport();
-
-    const { data: sectionListResponse, isLoading: loadingSections, error: sectionListError } = useFeeSectionListDefaulterreport();
 
     useEffect(() => {
         if (academicError) {
@@ -102,119 +193,155 @@ export default function FeeThirdPartyReport() {
         }
     }, [academicData, academicError]);
 
-    useEffect(() => {
-        if (classListError) {
-            toast.error(classListError?.message || 'Failed to load classes');
-            setClasses([]);
-            return;
-        }
-        if (classListResponse?.data && Array.isArray(classListResponse.data)) {
-            setClasses(classListResponse.data);
-        }
-    }, [classListResponse, classListError]);
+    const columns = useMemo(() => {
+        if (reportData.length === 0) return [] as Array<{ key: string; label: string; isNumeric: boolean }>;
+        const seen = new Set<string>();
+        const keys: string[] = [];
 
-    useEffect(() => {
-        if (sectionListError) {
-            toast.error(sectionListError?.message || 'Failed to load Sections');
-            setClasses([]);
-            return;
+        for (const row of reportData) {
+            for (const key of Object.keys(row)) {
+                const lower = key.toLowerCase();
+                if (HIDDEN_KEYS.has(lower) || seen.has(key)) continue;
+                seen.add(key);
+                keys.push(key);
+            }
         }
-        if (sectionListResponse?.data && Array.isArray(sectionListResponse.data)) {
-            setSections(sectionListResponse.data);
+
+        return keys.map((key) => ({
+            key,
+            label: formatColumnLabel(key),
+            isNumeric: reportData.some((row) => typeof row[key] === 'number')
+        }));
+    }, [reportData]);
+
+    const toggleAllRows = () => {
+        if (selectedIds.length === reportData.length) {
+            setSelectedIds([]);
+        } else {
+            setSelectedIds(reportData.map((r) => r._rowId));
         }
-    }, [classListResponse, sectionListError]);
+    };
+
+    const toggleRow = (rowId: number) => {
+        setSelectedIds((prev) => (prev.includes(rowId) ? prev.filter((x) => x !== rowId) : [...prev, rowId]));
+    };
 
     const onSubmit: SubmitHandler<FormFields> = async (data) => {
         try {
-            const payload = {
-                classlist: data.classwise === true ? [data.classId] : [],
-                sectionlist: data.classwise === true ? [data.sectionId] : [],
-                fromdate: data.fromDate,
-                todate: data.toDate,
-                fmT_Ids: [],
-                customflag: 'ITEMWISE',
-                asmaY_Id: data.academicYearId,
-                radioval: '',
-                active: 0,
-                deactive: 0,
-                left: 0
-            };
-
-            const apiData = await feeClassWiseDueListreportSophia(payload);
-            // biome-ignore lint/suspicious/noConsoleLog: <explanation>
-            console.log('apiData', apiData);
+            setHasSearched(true);
+            const apiData = await getFeeThirdPartyReportData(Number(data.academicYearId), data.fromDate, data.toDate);
             const responseJson = typeof apiData === 'string' ? JSON.parse(apiData) : apiData;
-            if (responseJson?.data) {
-                const report = responseJson.data ?? [];
-                const mapApiToReportRows = (apiData: any[]): IFeeItemWiseReportofSophia[] => {
-                    return apiData.map((item, index) => ({
-                        id: index + 1,
-                        fee_ItemName: item.fee_ItemName,
-                        actual: item.actual,
-                        paid: item.paid,
-                        balance: item.balance,
-                        fine: item.fine,
-                        discount: item.discount,
-                        excess: item.excess,
-                        asmcL_Id: item.asmcL_Id,
-                        asmcL_ClassName: item.asmcL_ClassName,
-                        asmS_Id: item.asmS_Id,
-                        asmC_SectionName: item.asmC_SectionName,
-                        asmcL_Order: item.asmcL_Order
-                    }));
-                };
-                const list = mapApiToReportRows(report);
 
-                setReportData(list || []);
-                // setReportData(responseJson.data);
-                // setShowReport(true);
+            if (responseJson?.success === false) {
+                setReportData([]);
+                setSelectedIds([]);
+                toast.error(responseJson.message || 'Failed to generate report');
+                return;
+            }
+
+            const rawRows = extractThirdPartyReportRows(responseJson);
+            const rows: ThirdPartyReportRow[] = rawRows
+                .filter((item) => item && typeof item === 'object')
+                .map((item, index) => ({
+                    ...item,
+                    _rowId: index + 1
+                }));
+
+            setReportData(rows);
+            setSelectedIds(rows.map((r) => r._rowId));
+
+            if (rows.length > 0) {
                 toast.success('Report Generated Successfully');
-                // setReportData(responseJson.data);
-                if (list.length > 0) {
-                    toast.success('Report Generated Successfully');
-                } else {
-                    toast.error('No Data Found');
-                }
             } else {
-                toast.error(responseJson.message || 'No Data Found');
+                toast.info(responseJson?.message || 'No Data Found');
             }
         } catch (error: any) {
-            console.error('Error generating report:', error);
-            toast.error(error.message || 'Failed to generate report');
+            console.error('Error generating third party report:', error);
+            setReportData([]);
+            setSelectedIds([]);
+            toast.error(typeof error === 'string' ? error : error?.message || 'Failed to generate report');
         }
     };
-    const selectedRows = reportData.filter((r) => selectedIds.includes(r.id));
+
+    const selectedRows = reportData.filter((r) => selectedIds.includes(r._rowId));
+
     const handleExport = () => {
         if (!selectedRows.length) {
             toast.error('Please select at least one record');
             return;
         }
-        //  exportToExcel(selectedRows, 'Fee-Item-Wise-Report');
+
+        const dataForExcel = selectedRows.map((row, index) => {
+            const excelRow: Record<string, any> = { 'Sl No': index + 1 };
+            for (const col of columns) {
+                const raw = row[col.key];
+                excelRow[col.label] = typeof raw === 'number' ? raw : formatCellValue(raw, col.key);
+            }
+            return excelRow;
+        });
+
+        const worksheet = XLSX.utils.json_to_sheet(dataForExcel);
+        const workbook = XLSX.utils.book_new();
+        worksheet['!cols'] = Object.keys(dataForExcel[0] || {}).map((key) => ({
+            wch: Math.min(Math.max(key.length, ...dataForExcel.map((r) => String(r[key] ?? '').length)) + 2, 50)
+        }));
+
+        XLSX.utils.book_append_sheet(workbook, worksheet, 'Third Party Report');
+        XLSX.writeFile(workbook, 'Fee_Third_Party_Report.xlsx');
     };
 
     const handlePrint = () => {
-        const selected = reportData.filter((row) => selectedIds.includes(row.id));
-
-        if (!selected || selected.length === 0) {
+        if (!selectedRows.length) {
             toast.error('No data selected to print');
             return;
         }
-        const columnHeaders = ['Sl No', 'Item Name', 'Actual Amount', 'Paid Amount', 'Fine', 'Discount', 'Excess'];
 
-        const printableRows = selected.map((row, index) => {
-            const baseRow = {
-                'Sl No': index + 1,
-                'Item Name': row.fee_ItemName || '',
-                'Actual Amount': row.actual || '',
-                'Paid Amount': row.paid || '',
-                Fine: row.fine || '',
-                Discount: row.discount || '',
-                Excess: row.excess || ''
-            };
-            return baseRow;
-        });
-        //  printTable(columnHeaders, printableRows, 'Fee-Item-Wise-Report');
+        const printWindow = window.open('', '', 'width=1200,height=800');
+        if (!printWindow) return;
+
+        const headersHtml = ['Sl No', ...columns.map((c) => c.label)].map((label) => `<th>${escapeHtml(label)}</th>`).join('');
+        const bodyHtml = selectedRows
+            .map((row, index) => {
+                const cells = [
+                    `<td style="text-align:center">${index + 1}</td>`,
+                    ...columns.map(
+                        (col) =>
+                            `<td style="text-align:${col.isNumeric ? 'right' : 'left'}">${escapeHtml(formatCellValue(row[col.key], col.key))}</td>`
+                    )
+                ].join('');
+                return `<tr>${cells}</tr>`;
+            })
+            .join('');
+
+        printWindow.document.write(`
+            <html>
+            <head>
+                <title>Fee Third Party Report</title>
+                <style>
+                    body { font-family: Arial, sans-serif; padding: 20px; }
+                    h2 { text-align: center; margin-bottom: 16px; }
+                    table { width: 100%; border-collapse: collapse; }
+                    th, td { border: 1px solid #333; padding: 6px; font-size: 12px; }
+                    th { background: #eaeaea; }
+                    tr:nth-child(even) td { background: #fafafa; }
+                    @media print { body { margin: 0; } }
+                </style>
+            </head>
+            <body>
+                <h2>Fee Third Party Report</h2>
+                <table>
+                    <thead><tr>${headersHtml}</tr></thead>
+                    <tbody>${bodyHtml}</tbody>
+                </table>
+            </body>
+            </html>
+        `);
+
+        printWindow.document.close();
+        printWindow.focus();
+        printWindow.print();
     };
+
     return (
         <div className='min-h-screen bg-gray-50 py-8'>
             <form onSubmit={handleSubmit(onSubmit)} className='space-y-8'>
@@ -261,7 +388,7 @@ export default function FeeThirdPartyReport() {
                                     </div>
                                 </div>
 
-                                {/* Dates - Now controlled by react-hook-form */}
+                                {/* Dates */}
                                 <div className='flex items-center gap-12'>
                                     <div className='flex w-[420px] items-center gap-4'>
                                         <Label htmlFor='fromDate'>
@@ -301,8 +428,6 @@ export default function FeeThirdPartyReport() {
                                     </div>
                                 </div>
 
-                                {/* Class and Section - Only show when classwise is checked */}
-
                                 <div>
                                     <div className='flex justify-end gap-4 border-t pt-8'>
                                         <Button
@@ -317,36 +442,38 @@ export default function FeeThirdPartyReport() {
                                             {isSubmitting ? 'Generating...' : 'Report'}
                                         </Button>
                                     </div>
-                                    {reportData.length > 0 && (
+
+                                    {reportData.length > 0 ? (
                                         <div className='mx-10 mt-10'>
-                                            {/* Loading State */}
                                             <CollapsibleSection
                                                 defaultOpen={true}
                                                 variant='default'
                                                 size='lg'
                                                 className='shadow-lg transition-shadow duration-300 hover:shadow-xl'>
                                                 <div className='flex items-center justify-between border-b bg-primary/5 px-8 py-6'>
-                                                    <div className='mb-6 text-center'>
-                                                        <h2 className='font-bold text-2xl text-primary'>Fee Item Wise Report</h2>
+                                                    <div className='text-center'>
+                                                        <h2 className='font-bold text-2xl text-primary'>Fee Third Party Report</h2>
                                                     </div>
-                                                    <div className='flex gap-3'>
-                                                        <div className='mb-4 flex justify-end gap-2'>
-                                                            <Button size='sm' className='h-8 w-auto px-3 text-xs' onClick={handleExport}>
-                                                                Export Excel
-                                                            </Button>
+                                                    <div className='flex gap-2'>
+                                                        <Button
+                                                            type='button'
+                                                            size='sm'
+                                                            className='h-8 w-auto px-3 text-xs'
+                                                            onClick={handleExport}>
+                                                            Export Excel
+                                                        </Button>
 
-                                                            <Button
-                                                                size='sm'
-                                                                variant='outline'
-                                                                className='h-8 w-auto px-3 text-xs'
-                                                                onClick={handlePrint}>
-                                                                Print
-                                                            </Button>
-                                                        </div>
+                                                        <Button
+                                                            type='button'
+                                                            size='sm'
+                                                            variant='outline'
+                                                            className='h-8 w-auto px-3 text-xs'
+                                                            onClick={handlePrint}>
+                                                            Print
+                                                        </Button>
                                                     </div>
                                                 </div>
                                                 <div>
-                                                    {/* Table */}
                                                     <div className='overflow-x-auto px-8 pb-8'>
                                                         <table className='w-full border-collapse border border-gray-300 text-sm'>
                                                             <thead className='bg-primary text-white'>
@@ -357,52 +484,38 @@ export default function FeeThirdPartyReport() {
                                                                                 selectedIds.length === reportData.length &&
                                                                                 reportData.length > 0
                                                                             }
-                                                                            onCheckedChange={toggleAllstudents}
+                                                                            onCheckedChange={toggleAllRows}
                                                                         />
                                                                     </th>
                                                                     <th className='border px-2 py-2 text-center font-semibold'>Sl No</th>
-                                                                    <th className='border px-2 py-2 text-center font-semibold'>
-                                                                        Item Name
-                                                                    </th>
-                                                                    <th className='border px-2 py-2 text-center font-semibold'>
-                                                                        Actual Amount
-                                                                    </th>
-                                                                    <th className='border px-2 py-2 text-center font-semibold'>
-                                                                        Paid Amount
-                                                                    </th>
-                                                                    <th className='border px-2 py-2 text-center font-semibold'>Fine</th>
-                                                                    <th className='border px-2 py-2 text-center font-semibold'>Discount</th>
-                                                                    <th className='border px-2 py-2 text-center font-semibold'>Excess</th>
+                                                                    {columns.map((col) => (
+                                                                        <th
+                                                                            key={col.key}
+                                                                            className='border px-2 py-2 text-center font-semibold'>
+                                                                            {col.label}
+                                                                        </th>
+                                                                    ))}
                                                                 </tr>
                                                             </thead>
                                                             <tbody>
                                                                 {reportData.map((row, index) => (
                                                                     <tr
-                                                                        key={row.id}
+                                                                        key={row._rowId}
                                                                         className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
                                                                         <td className='p-2 text-center'>
                                                                             <Checkbox
-                                                                                checked={selectedIds.includes(row.id)}
-                                                                                onCheckedChange={() => toggleRow(row.id)}
+                                                                                checked={selectedIds.includes(row._rowId)}
+                                                                                onCheckedChange={() => toggleRow(row._rowId)}
                                                                             />
                                                                         </td>
                                                                         <td className='border px-2 py-2 text-center'>{index + 1}</td>
-                                                                        <td className='border px-2 py-2 text-left'>{row.fee_ItemName}</td>
-                                                                        <td className='border px-2 py-2 text-right'>
-                                                                            {row.actual?.toLocaleString() || '-'}
-                                                                        </td>
-                                                                        <td className='border px-2 py-2 text-right'>
-                                                                            {row.paid?.toLocaleString() || '-'}
-                                                                        </td>
-                                                                        <td className='border px-2 py-2 text-right'>
-                                                                            {row.fine?.toLocaleString() || '-'}
-                                                                        </td>
-                                                                        <td className='border px-2 py-2 text-right'>
-                                                                            {row.discount?.toLocaleString() || '-'}
-                                                                        </td>
-                                                                        <td className='border px-2 py-2 text-right'>
-                                                                            {row.excess?.toLocaleString() || '-'}
-                                                                        </td>
+                                                                        {columns.map((col) => (
+                                                                            <td
+                                                                                key={col.key}
+                                                                                className={`border px-2 py-2 ${col.isNumeric ? 'text-right' : 'text-left'}`}>
+                                                                                {formatCellValue(row[col.key], col.key)}
+                                                                            </td>
+                                                                        ))}
                                                                     </tr>
                                                                 ))}
                                                             </tbody>
@@ -411,6 +524,13 @@ export default function FeeThirdPartyReport() {
                                                 </div>
                                             </CollapsibleSection>
                                         </div>
+                                    ) : (
+                                        hasSearched &&
+                                        !isSubmitting && (
+                                            <div className='mt-8 text-center text-gray-500 text-sm'>
+                                                No records found for the selected academic year and date range.
+                                            </div>
+                                        )
                                     )}
                                 </div>
                             </div>

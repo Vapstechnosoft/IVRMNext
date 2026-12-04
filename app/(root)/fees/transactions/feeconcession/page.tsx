@@ -2,18 +2,21 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { GenericDataTable, useDataTableProps } from '@/components/ui/data-table/generic-data-table';
+import { useDataTableProps } from '@/components/ui/data-table/generic-data-table';
 import { CollapsibleSection } from '@/components/ui/form/collapsible-section';
 import { FormProvider, useFormContext } from '@/components/ui/form/form-provider';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { FEES_QUERY_KEYS } from '@/constants/query-keys';
-import { useFeeConcessionStudentConcessionGrid, useconcessionacademicyerdropdowndatafee } from '@/hooks/fees/useTrasactions';
-import { useQueryClient } from '@tanstack/react-query';
+import { useconcessionacademicyerdropdowndatafee } from '@/hooks/fees/useTrasactions';
+import { getConcessionStudentConcessionGrid } from '@/server/fees/trasactions/FeeConcession';
+import type { ApiSearchparams } from '@/types';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, X } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
+import { MSDataTable, fetchPagedChunks } from '@/components/ui/ms-data-table/MS_data-table';
 import type { IFeeConcessionStudentConcessionGrid } from '@/types/fees/transactions/transactions';
 import AddFeeConcessionForm from './_components/add-form';
 import { concessionColumns } from './_components/columns';
@@ -58,13 +61,19 @@ export default function FeeConcessionPage() {
     const {
         data: response,
         isLoading,
+        isFetching,
         refetch,
-        refetchAll,
         error
-    } = useFeeConcessionStudentConcessionGrid(MI_ID, selectedAsmaY_Id ?? 0, asmcL_Id, apiSearchParams as any);
-
-    const tableData: IFeeConcessionStudentConcessionGrid[] = response?.data ?? [];
-    const totalRecords = response?.total ?? 0;
+    } = useQuery({
+        queryKey: [FEES_QUERY_KEYS.FEE_CONCESSION_STUDENT_GRID, MI_ID, selectedAsmaY_Id ?? 0, asmcL_Id, apiSearchParams],
+        queryFn: () =>
+            fetchPagedChunks(
+                (params: ApiSearchparams | undefined) => getConcessionStudentConcessionGrid(MI_ID, selectedAsmaY_Id ?? 0, asmcL_Id, params),
+                apiSearchParams as ApiSearchparams
+            ),
+        staleTime: 0,
+        enabled: !!MI_ID && !!selectedAsmaY_Id
+    });
 
     const handleRefetch = useCallback(() => {
         queryClient.invalidateQueries({
@@ -77,6 +86,12 @@ export default function FeeConcessionPage() {
     const handleAcademicYearChange = (value: string) => {
         const newAsmaY_Id = Number.parseInt(value, 10);
         setSelectedAsmaY_Id(newAsmaY_Id);
+        const params = new URLSearchParams(searchParamsString);
+        if (params.has('page')) {
+            params.delete('page');
+            const query = params.toString();
+            router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+        }
     };
 
     // return (
@@ -101,7 +116,7 @@ export default function FeeConcessionPage() {
         <FormProvider<IFeeConcessionStudentConcessionGrid>>
             <PageContent
                 response={response}
-                isLoading={isLoading}
+                isLoading={isLoading || isFetching}
                 error={error}
                 academicYears={academicYears}
                 loadingYears={loadingYears}
@@ -191,7 +206,7 @@ function PageContent({
                 </div>
 
                 <CollapsibleSection defaultOpen={true} variant='default' size='lg' className='rounded-xl border bg-white shadow-xl'>
-                    <GenericDataTable<IFeeConcessionStudentConcessionGrid>
+                    <MSDataTable<IFeeConcessionStudentConcessionGrid>
                         {...tableProps}
                         columns={concessionColumns}
                         isLoading={isLoading}
@@ -199,7 +214,6 @@ function PageContent({
                         loadingMessage='Loading concessions...'
                         noDataTitle='No Concession Records Found'
                         noDataDescription='No records exist for the selected filters.'
-                        // totalItems={totalRecords}
                     />
                 </CollapsibleSection>
 
