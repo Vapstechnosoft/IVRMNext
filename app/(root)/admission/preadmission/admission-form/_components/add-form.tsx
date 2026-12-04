@@ -43,7 +43,7 @@ import { Controller, useFieldArray, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import Swal from 'sweetalert2';
 import type { z } from 'zod';
-import { extractAcademicYears, pickField, resolveAcademicYear } from './application-form-helper';
+import { buildAcademicYearOrderMap, extractAcademicYears, pickField, resolveAcademicYear, sortAcademicYearsDesc } from './application-form-helper';
 
 type FormFields = z.infer<typeof studentAdmissionFormSchema.add>;
 
@@ -97,8 +97,6 @@ const steps = [
 export default function AddStudentAdmissionForm({
     onSuccess,
     className = '',
-    selectedAsmayId,
-    selectedAcademicYear,
     academicYearList = []
 }: AddStudentApplicationFormProps) {
     const [currentStep, setCurrentStep] = useState(1);
@@ -309,12 +307,10 @@ export default function AddStudentAdmissionForm({
     const resolvedAcademicYear = useMemo(
         () =>
             resolveAcademicYear({
-                selectedAsmayId,
-                selectedAcademicYear,
                 academicYearList,
                 admissionDetails
             }),
-        [selectedAsmayId, selectedAcademicYear, academicYearList, admissionDetails]
+        [academicYearList, admissionDetails]
     );
 
     useEffect(() => {
@@ -370,8 +366,10 @@ export default function AddStudentAdmissionForm({
     const source = useMemo(() => ({ data: (admissionDetails as any)?.allSources || [] }), [admissionDetails]);
     const reference = useMemo(() => ({ data: (admissionDetails as any)?.allReference || [] }), [admissionDetails]);
     const academicYears = useMemo(() => {
-        const detailYears = extractAcademicYears(admissionDetails);
-        return { data: detailYears.length > 0 ? detailYears : academicYearList || [] };
+        const orderMap = buildAcademicYearOrderMap(academicYearList);
+        const detailYears = sortAcademicYearsDesc(extractAcademicYears(admissionDetails), orderMap);
+        const fallbackYears = sortAcademicYearsDesc(academicYearList || [], orderMap);
+        return { data: detailYears.length > 0 ? detailYears : fallbackYears };
     }, [admissionDetails, academicYearList]);
 
     const genderOptions = (admissionDetails as any)?.allGender?.map((g: any) => ({
@@ -3305,7 +3303,9 @@ export default function AddStudentAdmissionForm({
                                                         value={asmaYYear || resolvedAcademicYear.year || ''}
                                                         error={(errors as any)?.asmaY_Id?.message}
                                                         className='font-semibold'
+                                                        inputClassName='cursor-not-allowed bg-muted text-muted-foreground opacity-80'
                                                         disabled
+                                                        readOnly
                                                     />
                                                     <InputText
                                                         label='Registration No'

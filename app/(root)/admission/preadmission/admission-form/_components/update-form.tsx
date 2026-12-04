@@ -49,7 +49,7 @@ import Swal from 'sweetalert2';
 import type { z } from 'zod';
 import { SubjectGroupTable } from './subject-group-table';
 
-import { extractAcademicYears, resolveAcademicYear } from './application-form-helper';
+import { buildAcademicYearOrderMap, extractAcademicYears, resolveAcademicYear, sortAcademicYearsDesc } from './application-form-helper';
 
 type FormFields = z.infer<typeof studentAdmissionFormSchema.add>;
 
@@ -113,8 +113,6 @@ export default function UpdateStudentAdmissionForm({
     onSuccess,
     className = '',
     rowData,
-    selectedAsmayId,
-    selectedAcademicYear,
     academicYearList = []
 }: AddStudentApplicationFormProps) {
     // Reusable upload box size for photo and signature previews/placeholders
@@ -271,9 +269,11 @@ export default function UpdateStudentAdmissionForm({
         return { data: fromHook.length > 0 ? fromHook : fromDetails };
     }, [admissionDetails, concessionDropdown]);
     const academicYears = useMemo(() => {
-        const detailYears = extractAcademicYears(admissionDetails);
+        const orderMap = buildAcademicYearOrderMap(academicYearList);
+        const detailYears = sortAcademicYearsDesc(extractAcademicYears(admissionDetails), orderMap);
+        const fallbackYears = sortAcademicYearsDesc(academicYearList || [], orderMap);
         return {
-            data: detailYears.length > 0 ? detailYears : academicYearList || []
+            data: detailYears.length > 0 ? detailYears : fallbackYears
         };
     }, [admissionDetails, academicYearList]);
 
@@ -2021,12 +2021,11 @@ export default function UpdateStudentAdmissionForm({
     const resolvedAcademicYear = useMemo(
         () =>
             resolveAcademicYear({
-                selectedAsmayId: Number(asmaYId) > 0 ? Number(asmaYId) : selectedAsmayId,
-                selectedAcademicYear: Number(asmaYId) > 0 ? undefined : selectedAcademicYear,
+                selectedAsmayId: Number(asmaYId) > 0 ? Number(asmaYId) : undefined,
                 academicYearList,
                 admissionDetails
             }),
-        [asmaYId, selectedAsmayId, selectedAcademicYear, academicYearList, admissionDetails]
+        [asmaYId, academicYearList, admissionDetails]
     );
 
     // Ensure the academic year is present in react-hook-form state without overwriting an existing student year
@@ -4808,7 +4807,9 @@ export default function UpdateStudentAdmissionForm({
                                                         placeholder='Academic Year'
                                                         value={asmaYYear || resolvedAcademicYear.year || ''}
                                                         className='font-semibold'
+                                                        inputClassName='cursor-not-allowed bg-muted text-muted-foreground opacity-80'
                                                         disabled
+                                                        readOnly
                                                     />
                                                     <InputText
                                                         label='Registration No'

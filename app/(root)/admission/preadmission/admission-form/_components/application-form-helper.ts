@@ -74,6 +74,52 @@ const toArray = (val: unknown): any[] => {
 };
 
 /**
+ * Builds a lookup map of asmaY_Id -> asmaY_Order from an academic year list.
+ */
+export const buildAcademicYearOrderMap = (items: any[] = []): Map<number, number> => {
+    const map = new Map<number, number>();
+    if (!Array.isArray(items)) return map;
+    for (const item of items) {
+        const id = Number(item?.asmaY_Id ?? item?.ASMAY_Id ?? 0);
+        const order = Number(item?.asmaY_Order ?? item?.ASMAY_Order);
+        if (id > 0 && !Number.isNaN(order)) {
+            map.set(id, order);
+        }
+    }
+    return map;
+};
+
+/**
+ * Sorts academic years in descending order based on ASMAY_Order (fallback: ASMAY_Year desc, ASMAY_Id desc).
+ */
+export const sortAcademicYearsDesc = <T extends Record<string, any>>(
+    years: T[] = [],
+    orderMap?: Map<number, number>
+): T[] => {
+    if (!Array.isArray(years) || years.length === 0) return [];
+    return [...years].sort((a, b) => {
+        const idA = Number(a?.asmaY_Id ?? a?.ASMAY_Id ?? 0);
+        const idB = Number(b?.asmaY_Id ?? b?.ASMAY_Id ?? 0);
+        const rawOrderA = orderMap?.get(idA) ?? a?.asmaY_Order ?? a?.ASMAY_Order;
+        const rawOrderB = orderMap?.get(idB) ?? b?.asmaY_Order ?? b?.ASMAY_Order;
+        const hasOrderA = rawOrderA !== undefined && rawOrderA !== null && !Number.isNaN(Number(rawOrderA));
+        const hasOrderB = rawOrderB !== undefined && rawOrderB !== null && !Number.isNaN(Number(rawOrderB));
+
+        if (hasOrderA && hasOrderB) {
+            const orderDiff = Number(rawOrderB) - Number(rawOrderA);
+            if (orderDiff !== 0) return orderDiff;
+        }
+
+        const yearA = String(a?.asmaY_Year ?? a?.ASMAY_Year ?? '');
+        const yearB = String(b?.asmaY_Year ?? b?.ASMAY_Year ?? '');
+        const yearDiff = yearB.localeCompare(yearA);
+        if (yearDiff !== 0) return yearDiff;
+
+        return idB - idA;
+    });
+};
+
+/**
  * Extracts normalized academic year list from Getdetails response, supporting camelCase, PascalCase, and $values wrappers.
  */
 export const extractAcademicYears = (admissionDetails: any): any[] => {
@@ -88,7 +134,7 @@ export const extractAcademicYears = (admissionDetails: any): any[] => {
     ];
     for (const candidate of candidates) {
         const arr = toArray(candidate);
-        if (arr.length > 0) return arr;
+        if (arr.length > 0) return sortAcademicYearsDesc(arr);
     }
     return [];
 };
@@ -107,7 +153,7 @@ export const resolveAcademicYear = ({
     academicYearList?: any[];
     admissionDetails?: any;
 }): { id: number; year: string } => {
-    const propYears = toArray(academicYearList);
+    const propYears = sortAcademicYearsDesc(toArray(academicYearList));
     const detailYears = extractAcademicYears(admissionDetails);
     const combinedYears = propYears.length > 0 ? propYears : detailYears;
 
