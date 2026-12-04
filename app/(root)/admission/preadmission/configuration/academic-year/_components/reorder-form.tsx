@@ -24,8 +24,16 @@ export default function ReorderAcademicYearForm() {
             console.log('🔵 [ReorderAcademicYearForm] API Response:', orderResponse);
             const data = orderResponse?.data;
             const items = Array.isArray(data) ? data : (data as any)?.academic_year_order_list || (data as any)?.records || [];
-            console.log('🔵 [ReorderAcademicYearForm] Extracted Items:', items);
-            setOrderedItems(items);
+            const sortedItems = [...items].sort((a: any, b: any) => {
+                const orderA = Number(a?.asmaY_Order ?? a?.ASMAY_Order ?? 0);
+                const orderB = Number(b?.asmaY_Order ?? b?.ASMAY_Order ?? 0);
+                if (orderB !== orderA) return orderB - orderA;
+                const yearDiff = String(b?.asmaY_Year ?? b?.ASMAY_Year ?? '').localeCompare(String(a?.asmaY_Year ?? a?.ASMAY_Year ?? ''));
+                if (yearDiff !== 0) return yearDiff;
+                return Number(b?.asmaY_Id ?? b?.ASMAY_Id ?? 0) - Number(a?.asmaY_Id ?? a?.ASMAY_Id ?? 0);
+            });
+            console.log('🔵 [ReorderAcademicYearForm] Extracted Items:', sortedItems);
+            setOrderedItems(sortedItems);
             setIsDialogOpen(true);
         } catch (error) {
             console.error('🔴 [ReorderAcademicYearForm] Failed to open dialog:', error);
@@ -59,10 +67,10 @@ export default function ReorderAcademicYearForm() {
         e?.preventDefault();
         setIsSaving(true);
         try {
-            // build a simple payload with new order; adjust shape as your API expects
+            // Assign descending order numbers so the top item retains the highest ASMAY_Order when bound by order desc
             const payload = orderedItems.map((item, index) => ({
                 asmaY_Id: Number(item.asmaY_Id),
-                asmaY_Order: index + 1
+                asmaY_Order: orderedItems.length - index
             }));
 
             const response = await updateAcademicYearSetorder(payload as any);

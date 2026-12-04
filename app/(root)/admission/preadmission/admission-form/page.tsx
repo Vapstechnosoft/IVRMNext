@@ -10,8 +10,9 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { Plus, X } from 'lucide-react';
 import { useSession } from 'next-auth/react';
 import { useQueryState } from 'nuqs';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import AddStudentAdmissionForm from './_components/add-form';
+import { buildAcademicYearOrderMap, sortAcademicYearsDesc } from './_components/application-form-helper';
 import { studentApplicationColumns } from './_components/columns';
 import ApplicationFormSuccessDialog from './_components/success-dialog';
 
@@ -22,23 +23,40 @@ export default function StudentApplicationPage(props: {
 }) {
     const searchParams = (React as any).use(props.searchParams);
     const [selectedAsmayId, setSelectedAsmayId] = useState<number | null>(null);
+    const [hasUserSelectedYear, setHasUserSelectedYear] = useState(false);
     // const { data: activePreadmission } = useGetAllAdmissionLists();
     const { data: academicYearData, isLoading: loadingYears } = useFeeDefaulterReport();
-    const [selectedAcademicYear, setSelectedAcademicYear] = useState('');
-    const { data: response, isLoading, error, refetch } = useGetAllAdmissionLists(Number(selectedAsmayId),searchParams);
+    const { data: setOrderData, isLoading: loadingSetOrder } = usePreAdmissionAcademicYearSetOrder();
+    const { data: response, isLoading, error, refetch } = useGetAllAdmissionLists(Number(selectedAsmayId), searchParams);
     const { data: masterConfig } = useAcademicYearMasterConfiguration(0);
+
+    const academicYearOrderMap = useMemo(() => {
+        const raw = setOrderData?.data;
+        const orderList = Array.isArray(raw)
+            ? raw
+            : (raw as any)?.academic_year_order_list || (raw as any)?.records || [];
+        return buildAcademicYearOrderMap(orderList);
+    }, [setOrderData]);
+
+    const sortedAcademicYears = useMemo(() => {
+        const list = academicYearData?.data;
+        if (!Array.isArray(list) || list.length === 0) return [];
+        const enrichedList = list.map((item: any) => {
+            const id = Number(item?.asmaY_Id ?? 0);
+            const orderFromSetOrder = academicYearOrderMap.get(id);
+            return orderFromSetOrder !== undefined ? { ...item, asmaY_Order: orderFromSetOrder } : item;
+        });
+        return sortAcademicYearsDesc(enrichedList, academicYearOrderMap);
+    }, [academicYearData?.data, academicYearOrderMap]);
+
     useEffect(() => {
-        if (!loadingYears && academicYearData?.data && academicYearData.data.length > 0) {
-            const firstId = academicYearData.data[0].asmaY_Id;
-            if (selectedAsmayId && academicYearData?.data) {
-                const selectedItem = academicYearData.data.find((item) => item.asmaY_Id === selectedAsmayId);
-                if (selectedItem) {
-                    setSelectedAcademicYear(selectedItem.asmaY_Year);
-                }
+        if (!loadingYears && !loadingSetOrder && sortedAcademicYears.length > 0) {
+            const firstItem = sortedAcademicYears[0];
+            if (!hasUserSelectedYear && selectedAsmayId !== firstItem.asmaY_Id) {
+                setSelectedAsmayId(firstItem.asmaY_Id);
             }
-            setSelectedAsmayId((prev) => prev ?? firstId);
         }
-    }, [loadingYears, academicYearData]);
+    }, [loadingYears, loadingSetOrder, sortedAcademicYears, hasUserSelectedYear, selectedAsmayId]);
     return (
         <FormProvider<IadmissionStudentApplicationList>>
             <StudentApplicationPageContent
@@ -49,10 +67,9 @@ export default function StudentApplicationPage(props: {
                 masterConfig={masterConfig}
                 selectedAsmayId={selectedAsmayId}
                 setSelectedAsmayId={setSelectedAsmayId}
-                setSelectedAcademicYear={setSelectedAcademicYear}
-                academicYearData={academicYearData}
-                loadingYears={loadingYears}
-                selectedasmayYear={selectedAcademicYear}
+                setHasUserSelectedYear={setHasUserSelectedYear}
+                sortedAcademicYears={sortedAcademicYears}
+                loadingYears={loadingYears || loadingSetOrder}
             />
         </FormProvider>
     );
@@ -64,23 +81,21 @@ function StudentApplicationPageContent({
     error,
     refetch,
     selectedAsmayId,
-    selectedasmayYear,
     setSelectedAsmayId,
-    setSelectedAcademicYear,
+    setHasUserSelectedYear,
     loadingYears,
-    academicYearData
+    sortedAcademicYears
 }: {
     response: any;
     isLoading: boolean;
     error: any;
     refetch: () => void;
     masterConfig: any;
-        selectedasmayYear: string;
     selectedAsmayId: number | null;
     setSelectedAsmayId: (id: number | null) => void;
-    setSelectedAcademicYear: (year: string) => void;
+    setHasUserSelectedYear: (selected: boolean) => void;
     loadingYears: boolean;
-    academicYearData: any;
+    sortedAcademicYears: IFeeAcademicYearDropdownList[];
 }) {
     const { openAddForm } = useFormContext();
     const tableProps = useDataTableProps(
@@ -108,34 +123,7 @@ function StudentApplicationPageContent({
         <div className='min-h-screen'>
             <div className='container space-y-4 p-1'>
                 {/* Header */}
-                <div className='flex items-center justify-between'>
-                    <div className='flex items-center gap-6 rounded-lg border bg-white px-5 py-4 shadow-sm'>
-                        <Label className='whitespace-nowrap text-right'>
-                            Academic Year <span className='text-red-500'>*</span>
-                        </Label>
-                        <Select
-                            value={selectedAsmayId?.toString() || ''}
-                            onValueChange={(v) => {
-                                setSelectedAsmayId(Number(v));
-                                const selectedItem = academicYearData?.data?.find(
-                                    (item: IFeeAcademicYearDropdownList) => item.asmaY_Id === Number(v)
-                                );
-                                setSelectedAcademicYear(selectedItem.asmaY_Year);
-                            }}
-                            disabled={loadingYears}>
-                            <SelectTrigger className='w-64'>
-                                <SelectValue placeholder='Select Academic Year' />
-                            </SelectTrigger>
-
-                            <SelectContent>
-                                {academicYearData?.data?.map((item: any) => (
-                                    <SelectItem key={item.asmaY_Id} value={String(item.asmaY_Id)}>
-                                        {item.asmaY_Year}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                    </div>
+                <div className='flex justify-end'>
                     <Button
                         type='button'
                         onClick={openAddForm}
@@ -162,6 +150,7 @@ function StudentApplicationPageContent({
                         setSuccessOpen(true);
                     }}
                     refetch={refetch}
+                    academicYearList={sortedAcademicYears}
                 />
                 {/* Data Table Section */}
                 <CollapsibleSection
@@ -169,6 +158,31 @@ function StudentApplicationPageContent({
                     variant='default'
                     size='lg'
                     className='shadow-lg transition-shadow duration-300 hover:shadow-xl'>
+                    <div className='mb-4 flex items-center gap-4'>
+                        <Label className='whitespace-nowrap text-right'>
+                            Academic Year <span className='text-red-500'>*</span>
+                        </Label>
+                        <Select
+                            value={selectedAsmayId?.toString() || ''}
+                            onValueChange={(v) => {
+                                const nextId = Number(v);
+                                setHasUserSelectedYear(true);
+                                setSelectedAsmayId(nextId);
+                            }}
+                            disabled={loadingYears}>
+                            <SelectTrigger className='w-64'>
+                                <SelectValue placeholder='Select Academic Year' />
+                            </SelectTrigger>
+
+                            <SelectContent>
+                                {sortedAcademicYears.map((item: any) => (
+                                    <SelectItem key={item.asmaY_Id} value={String(item.asmaY_Id)}>
+                                        {item.asmaY_Year}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
                     <div className='[&_table_tbody_tr:nth-child(even)]:!bg-primary/5 [&_table_tbody_tr[data-state=selected]]:!bg-purple-100 [&_table_tbody_tr:hover]:!bg-purple-200 [&_table_tbody_tr:hover_td]:!bg-purple-200 [&_table_tbody_tr]:cursor-pointer [&_table_tbody_tr]:transition-colors'>
                         <GenericDataTable<IadmissionStudentApplicationList>
                             {...tableProps}
@@ -192,7 +206,7 @@ function StudentApplicationPageContent({
 }
 
 import { useGetAllAdmissionLists } from '@/hooks/admission/admissionForm';
-import { useAcademicYearMasterConfiguration } from '@/hooks/admission/preadmission/useConfigurations';
+import { useAcademicYearMasterConfiguration, usePreAdmissionAcademicYearSetOrder } from '@/hooks/admission/preadmission/useConfigurations';
 import UpdateStudentAdmissionForm from './_components/update-form';
 import { useFeeDefaulterReport } from '@/hooks/fees/useReports';
 import { Label } from '@/components/ui/label';
@@ -200,10 +214,12 @@ import { IFeeAcademicYearDropdownList } from '@/types/fees/reports/reports';
 
 function FormSections({
     setSuccess,
-    refetch
+    refetch,
+    academicYearList
 }: {
     setSuccess: (type: 'create' | 'update') => void;
     refetch: () => void;
+    academicYearList: IFeeAcademicYearDropdownList[];
 }) {
     const { isAddFormOpen, closeAddForm, addFormRef, isEditFormOpen, closeEditForm, editFormRef, selectedRow } = useFormContext();
 
@@ -229,6 +245,7 @@ function FormSections({
                                 <X className='h-4 w-4 text-destructive' /> Close
                             </Button>
                             <AddStudentAdmissionForm
+                                academicYearList={academicYearList}
                                 onSuccess={() => {
                                     closeAddForm();
                                     setSuccess('create');
@@ -261,6 +278,7 @@ function FormSections({
                             </Button>
                             <UpdateStudentAdmissionForm
                                 rowData={selectedRow}
+                                academicYearList={academicYearList}
                                 onSuccess={() => {
                                     closeEditForm();
                                     setSuccess('update');
