@@ -51,7 +51,7 @@ export default function SalaryApprovalPage() {
     const [fromDate, setFromDate] = useState<string>('');
     const [toDate, setToDate] = useState<string>('');
     const [currentSearchData, setCurrentSearchData] = useState<SearchForm | null>(null);
-
+    const [key, setKey] = useState(0); // For forcing re-render of the table when needed
     const {
         control,
         handleSubmit,
@@ -73,7 +73,7 @@ export default function SalaryApprovalPage() {
     const watchedDepartment = watch('department');
 
     // Cascading dropdowns logic
-    const { data: yearsData } = useLeaveYearDropdown();
+    const { data: yearsData, isLoading: isYearsLoading } = useLeaveYearDropdown();
     const groupTypesData = useReportGroupTypes();
     console.log('groupTypesData', groupTypesData);
     const departmentsData = useReportDepartments(watchedGroupType.join(','));
@@ -116,7 +116,7 @@ export default function SalaryApprovalPage() {
             hrmdeS_IdList: data.designation.map(Number),
             hrmdeS_Ids: 'string',
             groupTypeIdList: data.groupType.map(Number),
-            hrmD_IdList: data.department.map(Number),
+            hrmD_IdList: data.department.map(Number)
         };
         console.log('form data', data);
 
@@ -367,6 +367,7 @@ export default function SalaryApprovalPage() {
         setEmployees([]);
         setHasSearched(false);
         setSelectedEmployees([]);
+        setKey((prev) => prev + 1); // Force re-render of the table to reset internal state
     };
 
     return (
@@ -382,16 +383,31 @@ export default function SalaryApprovalPage() {
                     <form onSubmit={handleSubmit(handleSearch)} className='space-y-6'>
                         <div className='grid grid-cols-1 gap-6 lg:grid-cols-5'>
                             <div className='space-y-3'>
-                                <Label className='font-semibold'>Year<span className='text-destructive'>*</span></Label>
+                                <Label className='font-semibold'>
+                                    Year<span className='text-destructive'>*</span>
+                                </Label>
                                 <Controller
+                                    key={key} // Force re-render when key changes
                                     name='salaryYear'
                                     control={control}
                                     rules={{ required: 'Year is required' }}
                                     render={({ field }) => (
-                                        <Select onValueChange={field.onChange} value={field.value}>
+                                        <Select
+                                            onValueChange={field.onChange}
+                                            value={field.value}
+                                            disabled={isYearsLoading || yearOptions.length === 0}>
                                             <SelectTrigger className={errors.salaryYear ? 'border-destructive' : ''}>
-                                                <SelectValue placeholder='Select Year' />
+                                                <SelectValue
+                                                    placeholder={
+                                                        isYearsLoading
+                                                            ? 'Years Loading...'
+                                                            : yearOptions.length === 0
+                                                              ? 'No years available'
+                                                              : 'Select Year'
+                                                    }
+                                                />
                                             </SelectTrigger>
+
                                             <SelectContent>
                                                 {yearOptions.map((year: any) => (
                                                     <SelectItem
@@ -408,8 +424,11 @@ export default function SalaryApprovalPage() {
                             </div>
 
                             <div className='space-y-3'>
-                                <Label className='font-semibold'>Month<span className='text-destructive'>*</span></Label>
+                                <Label className='font-semibold'>
+                                    Month<span className='text-destructive'>*</span>
+                                </Label>
                                 <Controller
+                                    key={key}
                                     name='salaryMonth'
                                     control={control}
                                     rules={{ required: 'Month is required' }}
@@ -432,7 +451,9 @@ export default function SalaryApprovalPage() {
                             </div>
 
                             <div className='space-y-3'>
-                                <Label className='font-semibold'>Group Type<span className='text-destructive'>*</span></Label>
+                                <Label className='font-semibold'>
+                                    Group Type<span className='text-destructive'>*</span>
+                                </Label>
                                 <Controller
                                     name='groupType'
                                     control={control}
@@ -455,7 +476,9 @@ export default function SalaryApprovalPage() {
                             </div>
 
                             <div className='space-y-3'>
-                                <Label className='font-semibold'>Department<span className='text-destructive'>*</span></Label>
+                                <Label className='font-semibold'>
+                                    Department<span className='text-destructive'>*</span>
+                                </Label>
                                 <Controller
                                     name='department'
                                     control={control}
@@ -479,7 +502,9 @@ export default function SalaryApprovalPage() {
                             </div>
 
                             <div className='space-y-3'>
-                                <Label className='font-semibold'>Designation<span className='text-destructive'>*</span></Label>
+                                <Label className='font-semibold'>
+                                    Designation<span className='text-destructive'>*</span>
+                                </Label>
                                 <Controller
                                     name='designation'
                                     control={control}
