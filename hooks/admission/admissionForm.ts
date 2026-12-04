@@ -70,7 +70,17 @@ export const useAdmissionFormDetails = (): UseQueryResult<IadmissionFormDetails>
         queryKey: [ADMISSION_QUERY_KEYS.ADMISSION_FORM_DETAILS],
         queryFn: async () => {
             const response = await getAdmissionFormDetails();
-            return response.data as IadmissionFormDetails;
+            if (response?.data) {
+                return response.data as IadmissionFormDetails;
+            }
+            if (
+                response &&
+                typeof response === 'object' &&
+                ('allClass' in response || 'allAcademicYear' in response || 'academicYearOnLoad' in response)
+            ) {
+                return response as unknown as IadmissionFormDetails;
+            }
+            return response?.data as IadmissionFormDetails;
         },
         staleTime: 0
     });

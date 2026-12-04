@@ -30,15 +30,16 @@ export default function StudentApplicationPage(props: {
     useEffect(() => {
         if (!loadingYears && academicYearData?.data && academicYearData.data.length > 0) {
             const firstId = academicYearData.data[0].asmaY_Id;
-            if (selectedAsmayId && academicYearData?.data) {
-                const selectedItem = academicYearData.data.find((item) => item.asmaY_Id === selectedAsmayId);
-                if (selectedItem) {
-                    setSelectedAcademicYear(selectedItem.asmaY_Year);
-                }
+            const targetId = selectedAsmayId ?? firstId;
+            if (selectedAsmayId === null) {
+                setSelectedAsmayId(firstId);
             }
-            setSelectedAsmayId((prev) => prev ?? firstId);
+            const selectedItem = academicYearData.data.find((item) => item.asmaY_Id === targetId);
+            if (selectedItem) {
+                setSelectedAcademicYear(selectedItem.asmaY_Year);
+            }
         }
-    }, [loadingYears, academicYearData]);
+    }, [loadingYears, academicYearData, selectedAsmayId]);
     return (
         <FormProvider<IadmissionStudentApplicationList>>
             <StudentApplicationPageContent
@@ -116,11 +117,14 @@ function StudentApplicationPageContent({
                         <Select
                             value={selectedAsmayId?.toString() || ''}
                             onValueChange={(v) => {
-                                setSelectedAsmayId(Number(v));
+                                const nextId = Number(v);
+                                setSelectedAsmayId(nextId);
                                 const selectedItem = academicYearData?.data?.find(
-                                    (item: IFeeAcademicYearDropdownList) => item.asmaY_Id === Number(v)
+                                    (item: IFeeAcademicYearDropdownList) => item.asmaY_Id === nextId
                                 );
-                                setSelectedAcademicYear(selectedItem.asmaY_Year);
+                                if (selectedItem) {
+                                    setSelectedAcademicYear(selectedItem.asmaY_Year);
+                                }
                             }}
                             disabled={loadingYears}>
                             <SelectTrigger className='w-64'>
@@ -162,6 +166,9 @@ function StudentApplicationPageContent({
                         setSuccessOpen(true);
                     }}
                     refetch={refetch}
+                    selectedAsmayId={selectedAsmayId}
+                    selectedAcademicYear={selectedasmayYear}
+                    academicYearList={academicYearData?.data || []}
                 />
                 {/* Data Table Section */}
                 <CollapsibleSection
@@ -200,10 +207,16 @@ import { IFeeAcademicYearDropdownList } from '@/types/fees/reports/reports';
 
 function FormSections({
     setSuccess,
-    refetch
+    refetch,
+    selectedAsmayId,
+    selectedAcademicYear,
+    academicYearList
 }: {
     setSuccess: (type: 'create' | 'update') => void;
     refetch: () => void;
+    selectedAsmayId: number | null;
+    selectedAcademicYear: string;
+    academicYearList: IFeeAcademicYearDropdownList[];
 }) {
     const { isAddFormOpen, closeAddForm, addFormRef, isEditFormOpen, closeEditForm, editFormRef, selectedRow } = useFormContext();
 
@@ -229,6 +242,9 @@ function FormSections({
                                 <X className='h-4 w-4 text-destructive' /> Close
                             </Button>
                             <AddStudentAdmissionForm
+                                selectedAsmayId={selectedAsmayId}
+                                selectedAcademicYear={selectedAcademicYear}
+                                academicYearList={academicYearList}
                                 onSuccess={() => {
                                     closeAddForm();
                                     setSuccess('create');
@@ -261,6 +277,9 @@ function FormSections({
                             </Button>
                             <UpdateStudentAdmissionForm
                                 rowData={selectedRow}
+                                selectedAsmayId={selectedAsmayId}
+                                selectedAcademicYear={selectedAcademicYear}
+                                academicYearList={academicYearList}
                                 onSuccess={() => {
                                     closeEditForm();
                                     setSuccess('update');
