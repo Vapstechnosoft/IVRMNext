@@ -45,6 +45,7 @@ export default function MasterDeleteStudentSectionPage(props: {
     const [showTable, setShowTable] = useState(false);
     const [selectedStudents, setSelectedStudents] = useState<Set<number>>(new Set());
     const [selectAll, setSelectAll] = useState(false);
+    const [resetKey, setResetKey] = useState(0);
 
     const { data: academicYear, isLoading: ayLoading } = useAcademicYearDropdown();
 
@@ -216,6 +217,7 @@ export default function MasterDeleteStudentSectionPage(props: {
         setShowTable(false);
         setSelectedStudents(new Set());
         setSelectAll(false);
+        setResetKey((k) => k + 1);
     };
 
     return (
@@ -240,8 +242,9 @@ export default function MasterDeleteStudentSectionPage(props: {
                                         control={control}
                                         render={({ field }) => (
                                             <Select
+                                                key={`ay-${resetKey}-${field.value > 0 ? field.value : 'empty'}`}
                                                 onValueChange={handleAcademicYearChange}
-                                                value={field.value > 0 ? field.value.toString() : ''}>
+                                                value={field.value > 0 ? field.value.toString() : undefined}>
                                                 <SelectTrigger className='w-full'>
                                                     <SelectValue placeholder='Select Academic Year' />
                                                 </SelectTrigger>
@@ -272,7 +275,11 @@ export default function MasterDeleteStudentSectionPage(props: {
                                         name='classCategory'
                                         control={control}
                                         render={({ field }) => (
-                                            <Select onValueChange={handleClassChange} value={field.value} disabled={academicYearId === 0}>
+                                            <Select
+                                                key={`cls-${resetKey}-${field.value || 'empty'}`}
+                                                onValueChange={handleClassChange}
+                                                value={field.value || undefined}
+                                                disabled={academicYearId === 0}>
                                                 <SelectTrigger className='w-full'>
                                                     <SelectValue placeholder='Select Class' />
                                                 </SelectTrigger>
@@ -307,7 +314,11 @@ export default function MasterDeleteStudentSectionPage(props: {
                                         name='section'
                                         control={control}
                                         render={({ field }) => (
-                                            <Select onValueChange={handleSectionChange} value={field.value} disabled={classId === 0}>
+                                            <Select
+                                                key={`sec-${resetKey}-${field.value || 'empty'}`}
+                                                onValueChange={handleSectionChange}
+                                                value={field.value || undefined}
+                                                disabled={classId === 0}>
                                                 <SelectTrigger className='w-full'>
                                                     <SelectValue placeholder='Select Section' />
                                                 </SelectTrigger>

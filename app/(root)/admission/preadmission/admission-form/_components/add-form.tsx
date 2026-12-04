@@ -43,6 +43,7 @@ import { Controller, useFieldArray, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import Swal from 'sweetalert2';
 import type { z } from 'zod';
+import { validateMobileNumber } from './application-form-helper';
 
 type FormFields = z.infer<typeof studentAdmissionFormSchema.add>;
 
@@ -683,7 +684,11 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
             // Check mobile and email - allowing either root field or first array item
             const mobile = v.amsT_MobileNo || v.mobileNos?.[0]?.amsT_MobileNo;
             const email = v.amsT_emailId || v.adm_M_Student_EmailIdDTO?.[0]?.amsT_emailId;
-            const contactValid = checkFilled(mobile) && checkFilled(email);
+            const mobileInfo = phoneExpectedInfo.amsT_MobileNo;
+            const mobileValid =
+                checkFilled(mobile) &&
+                validateMobileNumber(String(mobile), mobileInfo?.dial, mobileInfo?.expected, mobileInfo?.name).isValid;
+            const contactValid = mobileValid && checkFilled(email);
 
             const photoValid = !!studentPhoto?.amsT_Photoname;
 
@@ -2188,35 +2193,45 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
             }
         }
         const expected = getExpectedPhoneLength(countryData);
+        const countryName = countryData?.name ?? countryData?.country;
+        const countryDial = String(countryData?.dialCode ?? '');
         setPhoneExpectedInfo((prev) => ({
             ...prev,
             [fieldName]: {
                 expected,
-                name: countryData?.name ?? countryData?.country,
-                dial: String(countryData?.dialCode ?? '')
+                name: countryName,
+                dial: countryDial
             }
         }));
-        if (expected !== undefined) {
-            if (numberPart.length === 0) {
-                setError(fieldName as any, {
-                    type: 'manual',
-                    message: 'Mobile Number is required'
-                });
-            } else if (numberPart.length < expected) {
-                setError(fieldName as any, {
-                    type: 'manual',
-                    message: `Mobile number must be exactly ${expected} digits for ${countryData?.name ?? countryData?.country ?? 'selected country'}`
-                });
-            } else if (numberPart.length > expected) {
-                setError(fieldName as any, {
-                    type: 'manual',
-                    message: `Mobile number must be exactly ${expected} digits for ${countryData?.name ?? countryData?.country ?? 'selected country'}`
-                });
-            } else {
-                clearErrors(fieldName as any);
-            }
+        const phoneCheck = validateMobileNumber(formattedPhone, countryDial, expected, countryName);
+        if (!phoneCheck.isValid) {
+            setError(fieldName as any, {
+                type: 'manual',
+                message: phoneCheck.message || 'Please enter a valid 10-digit mobile number'
+            });
+            return;
         }
+        clearErrors(fieldName as any);
         trigger(fieldName as any);
+    };
+
+    const handlePhoneBlur = async (fieldName: string) => {
+        const rawVal = String(watch(fieldName as any) ?? '');
+        const info = phoneExpectedInfo[fieldName];
+        if (!rawVal) {
+            await trigger(fieldName as any);
+            return;
+        }
+        const phoneCheck = validateMobileNumber(rawVal, info?.dial, info?.expected, info?.name);
+        if (!phoneCheck.isValid) {
+            setError(fieldName as any, {
+                type: 'manual',
+                message: phoneCheck.message || 'Please enter a valid 10-digit mobile number'
+            });
+            return;
+        }
+        clearErrors(fieldName as any);
+        await trigger(fieldName as any);
     };
 
     // initialize at least one mobile entry so UI remains the same
@@ -4073,7 +4088,7 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
                                                                     onChange={(phone: any, countryData: any) =>
                                                                         handlePhoneChange(phone, countryData, 'amsT_MobileNo')
                                                                     }
-                                                                    onBlur={() => trigger('amsT_MobileNo')}
+                                                                    onBlur={() => handlePhoneBlur('amsT_MobileNo')}
                                                                     inputProps={{
                                                                         id: 'amsT_MobileNo',
                                                                         name: 'amsT_MobileNo',
@@ -4704,7 +4719,7 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
                                                                         onChange={(phone: any, countryData: any) =>
                                                                             handlePhoneChange(phone, countryData, 'fatherMobileNumbers')
                                                                         }
-                                                                        onBlur={() => trigger('fatherMobileNumbers')}
+                                                                        onBlur={() => handlePhoneBlur('fatherMobileNumbers')}
                                                                         inputProps={{
                                                                             id: 'fatherMobileNumbers',
                                                                             name: 'fatherMobileNumbers',
@@ -5253,7 +5268,7 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
                                                                                         'fatherOfficePhone'
                                                                                     )
                                                                                 }
-                                                                                onBlur={() => trigger('fatherOfficePhone')}
+                                                                                onBlur={() => handlePhoneBlur('fatherOfficePhone')}
                                                                                 inputProps={{
                                                                                     id: 'fatherOfficePhone',
                                                                                     name: 'fatherOfficePhone',
@@ -5616,7 +5631,7 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
                                                                         onChange={(phone: any, countryData: any) =>
                                                                             handlePhoneChange(phone, countryData, 'motherMobileNumbers')
                                                                         }
-                                                                        onBlur={() => trigger('motherMobileNumbers')}
+                                                                        onBlur={() => handlePhoneBlur('motherMobileNumbers')}
                                                                         inputProps={{
                                                                             id: 'motherMobileNumbers',
                                                                             name: 'motherMobileNumbers',
@@ -6174,7 +6189,7 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
                                                                                         'motherOfficePhone'
                                                                                     )
                                                                                 }
-                                                                                onBlur={() => trigger('motherOfficePhone')}
+                                                                                onBlur={() => handlePhoneBlur('motherOfficePhone')}
                                                                                 inputProps={{
                                                                                     id: 'motherOfficePhone',
                                                                                     name: 'motherOfficePhone',
@@ -6796,7 +6811,7 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
                                                                                             `guardian.${idx}.guardianPhone`
                                                                                         )
                                                                                     }
-                                                                                    onBlur={() => trigger(`guardian.${idx}.guardianPhone`)}
+                                                                                    onBlur={() => handlePhoneBlur(`guardian.${idx}.guardianPhone`)}
                                                                                     inputProps={{
                                                                                         id: `guardianPhone_${idx}`,
                                                                                         name: `guardian.${idx}.guardianPhone`,

@@ -183,6 +183,7 @@ export default function SophiaRegistration() {
 
     const [documentList, setDocumentList] = useState<any[]>([]);
     const [studentSearch, setStudentSearch] = useState('');
+    const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
     // Modal States
     const [printModalOpen, setPrintModalOpen] = useState(false);
@@ -339,6 +340,12 @@ export default function SophiaRegistration() {
 
     /* -------------------- Handlers -------------------- */
     const handleInputChange = (field: string, value: any) => {
+        setFieldErrors((prev) => {
+            if (!prev[field]) return prev;
+            const next = { ...prev };
+            delete next[field];
+            return next;
+        });
         setReg((prev: any) => {
             const updated = { ...prev, [field]: value };
 
@@ -479,12 +486,114 @@ export default function SophiaRegistration() {
         });
     };
 
+    const validateRegistrationForm = (): Record<string, string> => {
+        const errors: Record<string, string> = {};
+
+        if (!String(reg.PASR_FirstName || '').trim()) {
+            errors.PASR_FirstName = 'First Name is required';
+        }
+
+        const mobile = String(reg.PASR_MobileNo || '').trim();
+        if (!mobile) {
+            errors.PASR_MobileNo = 'Mobile No is required';
+        } else if (!/^[6-9]\d{9}$/.test(mobile)) {
+            errors.PASR_MobileNo = 'Please enter a valid 10-digit mobile number';
+        }
+
+        if (!String(reg.PASR_BirthPlace || '').trim()) {
+            errors.PASR_BirthPlace = 'Place of Birth is required';
+        }
+
+        const email = String(reg.PASR_emailId || '').trim();
+        if (!email) {
+            errors.PASR_emailId = 'Email ID is required';
+        } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            errors.PASR_emailId = 'Please enter a valid Email ID';
+        }
+
+        if (!reg.Religion_Id || Number(reg.Religion_Id) <= 0) {
+            errors.Religion_Id = 'Please select a Religion';
+        }
+        if (!reg.IMCC_Id || Number(reg.IMCC_Id) <= 0) {
+            errors.IMCC_Id = 'Please select a Caste Category';
+        }
+        if (!reg.Caste_Id || Number(reg.Caste_Id) <= 0) {
+            errors.Caste_Id = 'Please select a Caste';
+        }
+        if (!String(reg.PASR_Sex || '').trim()) {
+            errors.PASR_Sex = 'Please select Gender';
+        }
+        if (!reg.PASR_DOB) {
+            errors.PASR_DOB = 'Date of Birth is required';
+        }
+        if (!reg.ASMCL_Id || Number(reg.ASMCL_Id) <= 0) {
+            errors.ASMCL_Id = 'Please select Applying For (Class)';
+        }
+        if (!reg.ASMAY_Id || Number(reg.ASMAY_Id) <= 0) {
+            errors.ASMAY_Id = 'Please select Academic Year';
+        }
+        if (!reg.PASR_Nationality || Number(reg.PASR_Nationality) <= 0) {
+            errors.PASR_Nationality = 'Please select Nationality';
+        }
+        if (!String(reg.PASR_FatherName || '').trim()) {
+            errors.PASR_FatherName = 'Father Name is required';
+        }
+        const fatherMobile = String(reg.PASR_FatherMobleNo || '').trim();
+        if (fatherMobile && !/^[6-9]\d{9}$/.test(fatherMobile)) {
+            errors.PASR_FatherMobleNo = 'Please enter a valid 10-digit Father mobile number';
+        }
+        if (!String(reg.PASR_MotherName || '').trim()) {
+            errors.PASR_MotherName = 'Mother Name is required';
+        }
+        const motherMobile = String(reg.PASR_MotherMobleNo || '').trim();
+        if (motherMobile && !/^[6-9]\d{9}$/.test(motherMobile)) {
+            errors.PASR_MotherMobleNo = 'Please enter a valid 10-digit Mother mobile number';
+        }
+
+        return errors;
+    };
+
+    const extractErrorMessage = (err: any): { message: string; serverFieldErrors?: Record<string, string> } => {
+        if (!err) return { message: 'Unable to save registration. Please try again.' };
+        if (typeof err === 'string') return { message: err };
+
+        const responseData = err?.response?.data ?? err;
+        const errorsObj = responseData?.errors;
+        if (errorsObj && typeof errorsObj === 'object') {
+            const mapped: Record<string, string> = {};
+            const messages: string[] = [];
+            for (const [key, val] of Object.entries(errorsObj)) {
+                const msg = Array.isArray(val) ? String(val[0] ?? '') : String(val ?? '');
+                if (msg) {
+                    mapped[key] = msg;
+                    messages.push(msg);
+                }
+            }
+            if (messages.length > 0) {
+                return { message: messages[0], serverFieldErrors: mapped };
+            }
+        }
+
+        const message =
+            responseData?.message ||
+            responseData?.title ||
+            err?.message ||
+            'Unable to save registration. Please check your entries and try again.';
+
+        return { message };
+    };
+
     /* Save Submission */
     const handleSave = async () => {
-        if (!reg.PASR_FirstName || !reg.PASR_MobileNo) {
-            toast.error('Please fill required basic student fields (First Name and Mobile).');
+        const validationErrors = validateRegistrationForm();
+        if (Object.keys(validationErrors).length > 0) {
+            setFieldErrors(validationErrors);
+            const firstMsg = Object.values(validationErrors)[0];
+            const extraCount = Object.keys(validationErrors).length - 1;
+            toast.error(extraCount > 0 ? `${firstMsg} (+${extraCount} more required/invalid field${extraCount > 1 ? 's' : ''})` : firstMsg);
             return;
         }
+        setFieldErrors({});
 
         const payload = {
             ...reg,
@@ -496,19 +605,28 @@ export default function SophiaRegistration() {
         try {
             const res: any = await saveMutation.mutateAsync(payload);
             const data = res?.data || res;
-            if (data?.returnval === true || data?.status === 'success') {
+            if (res?.success === true || data?.returnval === true || data?.status === 'success') {
                 Swal.fire('Saved!', 'Registration submitted successfully.', 'success');
                 setActiveTab('list');
             } else {
-                toast.error(data?.message || 'Error occurred while saving application');
+                const { message, serverFieldErrors } = extractErrorMessage(res?.message ? res : data);
+                if (serverFieldErrors) {
+                    setFieldErrors((prev) => ({ ...prev, ...serverFieldErrors }));
+                }
+                toast.error(message);
             }
-        } catch {
-            toast.error('Server error saving registration');
+        } catch (error: any) {
+            const { message, serverFieldErrors } = extractErrorMessage(error);
+            if (serverFieldErrors) {
+                setFieldErrors((prev) => ({ ...prev, ...serverFieldErrors }));
+            }
+            toast.error(message);
         }
     };
 
     /* Reset / Clear */
     const handleClear = () => {
+        setFieldErrors({});
         setReg({
             pasR_Id: 0,
             ASMAY_Id: reg.ASMAY_Id,
@@ -852,8 +970,9 @@ export default function SophiaRegistration() {
                                                 placeholder='First Name'
                                                 value={reg.PASR_FirstName}
                                                 onChange={(e) => handleInputChange('PASR_FirstName', e.target.value)}
-                                                className='h-10 text-uppercase'
+                                                className={`h-10 text-uppercase ${fieldErrors.PASR_FirstName ? 'border-red-500 focus-visible:ring-red-500' : ''}`}
                                             />
+                                            {fieldErrors.PASR_FirstName && <p className='text-red-500 text-xs'>{fieldErrors.PASR_FirstName}</p>}
                                         </div>
                                         <div className='space-y-2'>
                                             <Label className='font-bold text-slate-500 text-xs uppercase'>Middle Name</Label>
@@ -882,8 +1001,9 @@ export default function SophiaRegistration() {
                                                 maxLength={10}
                                                 value={reg.PASR_MobileNo}
                                                 onChange={(e) => handleInputChange('PASR_MobileNo', e.target.value)}
-                                                className='h-10'
+                                                className={`h-10 ${fieldErrors.PASR_MobileNo ? 'border-red-500 focus-visible:ring-red-500' : ''}`}
                                             />
+                                            {fieldErrors.PASR_MobileNo && <p className='text-red-500 text-xs'>{fieldErrors.PASR_MobileNo}</p>}
                                         </div>
                                         <div className='space-y-2'>
                                             <Label className='font-bold text-slate-500 text-xs uppercase'>
@@ -893,8 +1013,9 @@ export default function SophiaRegistration() {
                                                 placeholder='Place of Birth'
                                                 value={reg.PASR_BirthPlace}
                                                 onChange={(e) => handleInputChange('PASR_BirthPlace', e.target.value)}
-                                                className='h-10 text-uppercase'
+                                                className={`h-10 text-uppercase ${fieldErrors.PASR_BirthPlace ? 'border-red-500 focus-visible:ring-red-500' : ''}`}
                                             />
+                                            {fieldErrors.PASR_BirthPlace && <p className='text-red-500 text-xs'>{fieldErrors.PASR_BirthPlace}</p>}
                                         </div>
                                         <div className='space-y-2'>
                                             <Label className='font-bold text-slate-500 text-xs uppercase'>
@@ -905,8 +1026,9 @@ export default function SophiaRegistration() {
                                                 type='email'
                                                 value={reg.PASR_emailId}
                                                 onChange={(e) => handleInputChange('PASR_emailId', e.target.value)}
-                                                className='h-10'
+                                                className={`h-10 ${fieldErrors.PASR_emailId ? 'border-red-500 focus-visible:ring-red-500' : ''}`}
                                             />
+                                            {fieldErrors.PASR_emailId && <p className='text-red-500 text-xs'>{fieldErrors.PASR_emailId}</p>}
                                         </div>
                                         <div className='space-y-2'>
                                             <Label className='font-bold text-slate-500 text-xs uppercase'>
@@ -915,7 +1037,7 @@ export default function SophiaRegistration() {
                                             <Select
                                                 value={reg.Religion_Id && reg.Religion_Id !== 0 ? reg.Religion_Id.toString() : ''}
                                                 onValueChange={(v) => handleInputChange('Religion_Id', Number(v))}>
-                                                <SelectTrigger className='h-10'>
+                                                <SelectTrigger className={`h-10 ${fieldErrors.Religion_Id ? 'border-red-500' : ''}`}>
                                                     <SelectValue placeholder='Select Religion' />
                                                 </SelectTrigger>
                                                 <SelectContent>
@@ -932,6 +1054,7 @@ export default function SophiaRegistration() {
                                                     })}
                                                 </SelectContent>
                                             </Select>
+                                            {fieldErrors.Religion_Id && <p className='text-red-500 text-xs'>{fieldErrors.Religion_Id}</p>}
                                         </div>
                                         <div className='space-y-2'>
                                             <Label className='font-bold text-slate-500 text-xs uppercase'>
@@ -940,7 +1063,7 @@ export default function SophiaRegistration() {
                                             <Select
                                                 value={reg.IMCC_Id && reg.IMCC_Id !== 0 ? reg.IMCC_Id.toString() : ''}
                                                 onValueChange={handleCasteCategoryChange}>
-                                                <SelectTrigger className='h-10'>
+                                                <SelectTrigger className={`h-10 ${fieldErrors.IMCC_Id ? 'border-red-500' : ''}`}>
                                                     <SelectValue placeholder='Select Category' />
                                                 </SelectTrigger>
                                                 <SelectContent>
@@ -960,6 +1083,7 @@ export default function SophiaRegistration() {
                                                     })}
                                                 </SelectContent>
                                             </Select>
+                                            {fieldErrors.IMCC_Id && <p className='text-red-500 text-xs'>{fieldErrors.IMCC_Id}</p>}
                                         </div>
                                         <div className='space-y-2'>
                                             <Label className='font-bold text-slate-500 text-xs uppercase'>
@@ -968,7 +1092,7 @@ export default function SophiaRegistration() {
                                             <Select
                                                 value={reg.Caste_Id ? reg.Caste_Id.toString() : ''}
                                                 onValueChange={(v) => handleInputChange('Caste_Id', Number(v))}>
-                                                <SelectTrigger className='h-10'>
+                                                <SelectTrigger className={`h-10 ${fieldErrors.Caste_Id ? 'border-red-500' : ''}`}>
                                                     <SelectValue placeholder='Select Caste' />
                                                 </SelectTrigger>
                                                 <SelectContent>
@@ -984,13 +1108,14 @@ export default function SophiaRegistration() {
                                                     })}
                                                 </SelectContent>
                                             </Select>
+                                            {fieldErrors.Caste_Id && <p className='text-red-500 text-xs'>{fieldErrors.Caste_Id}</p>}
                                         </div>
                                         <div className='space-y-2'>
                                             <Label className='font-bold text-slate-500 text-xs uppercase'>
                                                 Gender <span className='text-red-500'>*</span>
                                             </Label>
                                             <Select value={reg.PASR_Sex} onValueChange={(v) => handleInputChange('PASR_Sex', v)}>
-                                                <SelectTrigger className='h-10'>
+                                                <SelectTrigger className={`h-10 ${fieldErrors.PASR_Sex ? 'border-red-500' : ''}`}>
                                                     <SelectValue />
                                                 </SelectTrigger>
                                                 <SelectContent>
@@ -998,6 +1123,7 @@ export default function SophiaRegistration() {
                                                     <SelectItem value='Male'>Male</SelectItem>
                                                 </SelectContent>
                                             </Select>
+                                            {fieldErrors.PASR_Sex && <p className='text-red-500 text-xs'>{fieldErrors.PASR_Sex}</p>}
                                         </div>
                                         <div className='space-y-2'>
                                             <Label className='font-bold text-slate-500 text-xs uppercase'>
@@ -1007,8 +1133,9 @@ export default function SophiaRegistration() {
                                                 type='date'
                                                 value={reg.PASR_DOB ? new Date(reg.PASR_DOB).toISOString().split('T')[0] : ''}
                                                 onChange={(e) => handleInputChange('PASR_DOB', e.target.value)}
-                                                className='h-10'
+                                                className={`h-10 ${fieldErrors.PASR_DOB ? 'border-red-500 focus-visible:ring-red-500' : ''}`}
                                             />
+                                            {fieldErrors.PASR_DOB && <p className='text-red-500 text-xs'>{fieldErrors.PASR_DOB}</p>}
                                         </div>
                                         <div className='space-y-2'>
                                             <Label className='font-bold text-slate-500 text-xs uppercase'>
@@ -1017,7 +1144,7 @@ export default function SophiaRegistration() {
                                             <Select
                                                 value={reg.ASMCL_Id ? reg.ASMCL_Id.toString() : ''}
                                                 onValueChange={(v) => handleInputChange('ASMCL_Id', Number(v))}>
-                                                <SelectTrigger className='h-10'>
+                                                <SelectTrigger className={`h-10 ${fieldErrors.ASMCL_Id ? 'border-red-500' : ''}`}>
                                                     <SelectValue placeholder='Select Class' />
                                                 </SelectTrigger>
                                                 <SelectContent>
@@ -1033,6 +1160,7 @@ export default function SophiaRegistration() {
                                                     {classes.length === 0 && <SelectItem value='0'>Nursery</SelectItem>}
                                                 </SelectContent>
                                             </Select>
+                                            {fieldErrors.ASMCL_Id && <p className='text-red-500 text-xs'>{fieldErrors.ASMCL_Id}</p>}
                                         </div>
                                         <div className='space-y-2'>
                                             <Label className='font-bold text-slate-500 text-xs uppercase'>
@@ -1041,7 +1169,7 @@ export default function SophiaRegistration() {
                                             <Select
                                                 value={reg.ASMAY_Id ? reg.ASMAY_Id.toString() : ''}
                                                 onValueChange={(v) => handleInputChange('ASMAY_Id', Number(v))}>
-                                                <SelectTrigger className='h-10'>
+                                                <SelectTrigger className={`h-10 ${fieldErrors.ASMAY_Id ? 'border-red-500' : ''}`}>
                                                     <SelectValue placeholder='Academic Year' />
                                                 </SelectTrigger>
                                                 <SelectContent>
@@ -1052,6 +1180,7 @@ export default function SophiaRegistration() {
                                                     ))}
                                                 </SelectContent>
                                             </Select>
+                                            {fieldErrors.ASMAY_Id && <p className='text-red-500 text-xs'>{fieldErrors.ASMAY_Id}</p>}
                                         </div>
                                         <div className='space-y-2'>
                                             <Label className='font-bold text-slate-500 text-xs uppercase'>
@@ -1060,7 +1189,7 @@ export default function SophiaRegistration() {
                                             <Select
                                                 value={reg.PASR_Nationality ? reg.PASR_Nationality.toString() : ''}
                                                 onValueChange={(v) => handleInputChange('PASR_Nationality', Number(v))}>
-                                                <SelectTrigger className='h-10'>
+                                                <SelectTrigger className={`h-10 ${fieldErrors.PASR_Nationality ? 'border-red-500' : ''}`}>
                                                     <SelectValue placeholder='Select Country' />
                                                 </SelectTrigger>
                                                 <SelectContent>
@@ -1378,8 +1507,11 @@ export default function SophiaRegistration() {
                                                 <Input
                                                     value={reg.PASR_FatherName}
                                                     onChange={(e) => handleInputChange('PASR_FatherName', e.target.value)}
-                                                    className='h-9 text-uppercase'
+                                                    className={`h-9 text-uppercase ${fieldErrors.PASR_FatherName ? 'border-red-500 focus-visible:ring-red-500' : ''}`}
                                                 />
+                                                {fieldErrors.PASR_FatherName && (
+                                                    <p className='text-red-500 text-xs'>{fieldErrors.PASR_FatherName}</p>
+                                                )}
                                             </div>
                                             <div className='space-y-2'>
                                                 <Label className='font-bold text-[10px] text-slate-500 uppercase'>Surname *</Label>
@@ -1547,8 +1679,11 @@ export default function SophiaRegistration() {
                                                 <Input
                                                     value={reg.PASR_MotherName}
                                                     onChange={(e) => handleInputChange('PASR_MotherName', e.target.value)}
-                                                    className='h-9 text-uppercase'
+                                                    className={`h-9 text-uppercase ${fieldErrors.PASR_MotherName ? 'border-red-500 focus-visible:ring-red-500' : ''}`}
                                                 />
+                                                {fieldErrors.PASR_MotherName && (
+                                                    <p className='text-red-500 text-xs'>{fieldErrors.PASR_MotherName}</p>
+                                                )}
                                             </div>
                                             <div className='space-y-2'>
                                                 <Label className='font-bold text-[10px] text-slate-500 uppercase'>Surname *</Label>

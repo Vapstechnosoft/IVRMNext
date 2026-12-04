@@ -42,6 +42,7 @@ import PhoneInput from 'react-phone-input-2';
 import { toast } from 'sonner';
 import type { z } from 'zod';
 import { IneligibleClassesDialog } from './InEligibleDialog';
+import { normalizePhoneForBind, validateMobileNumber } from './application-form-helper';
 
 type FormFields = z.infer<typeof studentApplicationFormUpdateSchema.update>;
 
@@ -211,6 +212,19 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
 
                 setValue(key as any, normalized);
             });
+
+            // Normalize and bind saved phone numbers so PhoneInput preserves the saved country code (e.g. +91)
+            const initialPhoneValues: Record<string, string> = {};
+            for (const phoneKey of ['pasR_MobileNo', 'pasR_FatherMobleNo', 'pasR_MotherMobleNo', 'pasR_AltContactNo'] as const) {
+                const { raw, formatted } = normalizePhoneForBind(rowData[phoneKey]);
+                if (raw) {
+                    initialPhoneValues[phoneKey] = raw;
+                    setValue(phoneKey as any, formatted);
+                } else {
+                    initialPhoneValues[phoneKey] = '';
+                }
+            }
+            setPhoneValues(initialPhoneValues);
 
             // Set specific fields that might be named differently or need explicit setting
             if (rowData.pasR_Sex) setValue('pasR_Sex', rowData.pasR_Sex);
@@ -453,16 +467,17 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
             const rawVal = String(watch(fieldName) ?? '');
 
             if (!rawVal || rawVal === '') {
+                setError(fieldName, { type: 'manual', message: 'Mobile number is required' });
                 toast.error('Mobile number is required');
                 return;
             }
 
-            if (info?.expected) {
-                const digits = rawVal.replace(/\D/g, '');
-                if (digits.length !== info.expected) {
-                    toast.error(`Mobile number must be exactly ${info.expected} digits`);
-                    return;
-                }
+            const phoneCheck = validateMobileNumber(rawVal, info?.dial, info?.expected, info?.name);
+            if (!phoneCheck.isValid) {
+                const msg = phoneCheck.message || 'Please enter a valid 10-digit mobile number';
+                setError(fieldName, { type: 'manual', message: msg });
+                toast.error(msg);
+                return;
             }
         } else if (currentStep === 2) {
             fieldsToValidate = [
@@ -497,11 +512,12 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
                 const rawVal = String(watch(phoneField.name as any) ?? '');
                 const info = phoneExpectedInfo[phoneField.name];
 
-                if (rawVal && rawVal !== '' && info?.expected) {
-                    const digits = rawVal.replace(/\D/g, '');
-
-                    if (digits.length !== info.expected) {
-                        toast.error(`${phoneField.label} must be ${info.expected} digits`);
+                if (rawVal && rawVal !== '') {
+                    const phoneCheck = validateMobileNumber(rawVal, info?.dial, info?.expected, info?.name);
+                    if (!phoneCheck.isValid) {
+                        const msg = phoneCheck.message || `${phoneField.label} is invalid`;
+                        setError(phoneField.name as any, { type: 'manual', message: msg });
+                        toast.error(msg);
                         return;
                     }
                 }
@@ -569,7 +585,7 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
 
         const dial = String(countryData?.dialCode ?? '').replace(/\D/g, '');
         const fallback: Record<string, number> = {
-            '91': 12,
+            '91': 10,
             '1': 10,
             '44': 10,
             '61': 9
@@ -612,32 +628,48 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
         setPhoneValues((prev) => ({ ...prev, [fieldName]: rawPhone }));
         setValue(fieldName as any, formattedPhone);
 
+        const countryDial = String(countryData?.dialCode ?? '');
+        const countryName = countryData?.name ?? countryData?.country;
+
         setPhoneExpectedInfo((prev) => ({
             ...prev,
             [fieldName]: {
                 expected,
-                name: countryData?.name ?? countryData?.country,
-                dial: String(countryData?.dialCode ?? '')
+                name: countryName,
+                dial: countryDial
             }
         }));
 
-        if (expected !== undefined && numberPart.length > 0) {
-            if (numberPart.length < expected) {
-                setError(fieldName as any, {
-                    type: 'manual',
-                    message: `Mobile number must be at least ${expected} digits for ${countryData?.name ?? countryData?.country ?? 'selected country'}`
-                });
-            } else if (numberPart.length > expected) {
-                setError(fieldName as any, {
-                    type: 'manual',
-                    message: `Mobile number must be exactly ${expected} digits for ${countryData?.name ?? countryData?.country ?? 'selected country'}`
-                });
-            } else {
-                clearErrors(fieldName as any);
-            }
+        const phoneCheck = validateMobileNumber(formattedPhone, countryDial, expected, countryName);
+        if (!phoneCheck.isValid) {
+            setError(fieldName as any, {
+                type: 'manual',
+                message: phoneCheck.message || 'Please enter a valid 10-digit mobile number'
+            });
+            return;
         }
 
+        clearErrors(fieldName as any);
         trigger(fieldName as any);
+    };
+
+    const handlePhoneBlur = async (fieldName: string) => {
+        const rawVal = String(watch(fieldName as any) ?? '');
+        const info = phoneExpectedInfo[fieldName];
+        if (!rawVal) {
+            await trigger(fieldName as any);
+            return;
+        }
+        const phoneCheck = validateMobileNumber(rawVal, info?.dial, info?.expected, info?.name);
+        if (!phoneCheck.isValid) {
+            setError(fieldName as any, {
+                type: 'manual',
+                message: phoneCheck.message || 'Please enter a valid 10-digit mobile number'
+            });
+            return;
+        }
+        clearErrors(fieldName as any);
+        await trigger(fieldName as any);
     };
 
     const handleReset = () => {
@@ -1766,7 +1798,7 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
                                                                 onChange={(phone: any, countryData: any) =>
                                                                     handlePhoneChange(phone, countryData, 'pasR_MobileNo')
                                                                 }
-                                                                onBlur={() => trigger('pasR_MobileNo')}
+                                                                onBlur={() => handlePhoneBlur('pasR_MobileNo')}
                                                                 inputProps={{
                                                                     id: 'pasR_MobileNo',
                                                                     name: 'pasR_MobileNo',
@@ -2778,7 +2810,7 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
                                                                         onChange={(phone: any, countryData: any) =>
                                                                             handlePhoneChange(phone, countryData, 'pasR_FatherMobleNo')
                                                                         }
-                                                                        onBlur={() => trigger('pasR_FatherMobleNo')}
+                                                                        onBlur={() => handlePhoneBlur('pasR_FatherMobleNo')}
                                                                         inputProps={{
                                                                             id: 'pasR_FatherMobleNo',
                                                                             name: 'pasR_FatherMobleNo',
@@ -3126,7 +3158,7 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
                                                                         onChange={(phone: any, countryData: any) =>
                                                                             handlePhoneChange(phone, countryData, 'pasR_MotherMobleNo')
                                                                         }
-                                                                        onBlur={() => trigger('pasR_MotherMobleNo')}
+                                                                        onBlur={() => handlePhoneBlur('pasR_MotherMobleNo')}
                                                                         inputProps={{
                                                                             id: 'pasR_MotherMobleNo',
                                                                             name: 'pasR_MotherMobleNo',
@@ -3234,7 +3266,7 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
                                                                         onChange={(phone: any, countryData: any) =>
                                                                             handlePhoneChange(phone, countryData, 'pasR_AltContactNo')
                                                                         }
-                                                                        onBlur={() => trigger('pasR_AltContactNo')}
+                                                                        onBlur={() => handlePhoneBlur('pasR_AltContactNo')}
                                                                         inputProps={{
                                                                             id: 'pasR_AltContactNo',
                                                                             name: 'pasR_AltContactNo',

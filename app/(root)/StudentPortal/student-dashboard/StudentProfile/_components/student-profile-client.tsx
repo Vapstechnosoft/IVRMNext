@@ -464,7 +464,7 @@ export default function StudentProfileClient() {
         );
     }
 
-    if (!apiData) {
+    if (!apiData || (!studentJoined && !studentDetail)) {
         return (
             <div className='flex min-h-screen flex-col items-center justify-center space-y-4 bg-slate-50/60 p-4 dark:bg-zinc-950/60'>
                 <Card className='w-full max-w-md space-y-4 border p-6 text-center shadow-sm'>
@@ -563,7 +563,7 @@ export default function StudentProfileClient() {
 
                                 <div className='rounded-lg bg-slate-100 px-3 py-1 text-right text-xs dark:bg-zinc-800'>
                                     <span className='font-semibold text-slate-700 dark:text-slate-300'>
-                                        {currentAcademic?.asmaY_Year || '2026-2027'}
+                                        {currentAcademic?.asmaY_Year || studentJoined?.asmaY_Year || 'N/A'}
                                     </span>
                                     <div className='text-[10px] text-muted-foreground'>
                                         Roll No: {currentAcademic?.amaY_RollNo || 'N/A'}

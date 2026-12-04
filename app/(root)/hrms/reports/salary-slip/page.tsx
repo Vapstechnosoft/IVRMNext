@@ -144,6 +144,7 @@ export default function SalarySlipPage() {
                         } else {
                             setEmployees([]);
                             setTableResponse(null);
+                            toast.error(res.message || 'No employees found for the selected criteria');
                         }
                     }
                 }

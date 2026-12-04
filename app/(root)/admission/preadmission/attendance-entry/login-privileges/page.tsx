@@ -293,6 +293,7 @@ function PrivilegeForm({
 
     const [selectedYearId, setSelectedYearId] = useState<string>('');
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [resetKey, setResetKey] = useState(0);
 
     // Selection states
     const [selectedClassSections, setSelectedClassSections] = useState<string[]>([]);
@@ -592,10 +593,13 @@ function PrivilegeForm({
     };
 
     const handleClear = () => {
+        setSelectedYearId('');
+        setSelectedStaffId('0');
         setSelectedClassSections([]);
         setSelectedSubjects([]);
         setSelectedClsSecSubs([]);
         setShowMapping(false);
+        setResetKey((k) => k + 1);
     };
 
     const handleRefresh = async () => {
@@ -675,7 +679,8 @@ function PrivilegeForm({
                             </Label>
                             <div className='w-2/3'>
                                 <Select
-                                    value={selectedYearId}
+                                    key={`ay-${resetKey}-${selectedYearId || 'empty'}`}
+                                    value={selectedYearId && selectedYearId !== '0' ? selectedYearId : undefined}
                                     onValueChange={(val) => {
                                         setSelectedYearId(val);
                                         if (role !== '2') {
@@ -714,7 +719,8 @@ function PrivilegeForm({
                             </Label>
                             <div className='w-2/3'>
                                 <Select
-                                    value={selectedStaffId}
+                                    key={`staff-${resetKey}-${selectedStaffId || 'empty'}`}
+                                    value={selectedStaffId && selectedStaffId !== '0' ? selectedStaffId : undefined}
                                     onValueChange={(val) => {
                                         setSelectedStaffId(val);
                                         // Auto-search if year is also selected
@@ -916,18 +922,14 @@ function PrivilegeForm({
                                     </div>
                                     <ScrollArea className='h-[300px] bg-background p-2'>
                                         {classSectionList
-                                            .filter(
-                                                (x) =>
-                                                    !selectedClassSections.includes(x.id) &&
-                                                    x.label.toLowerCase().includes(csSearchAvail.toLowerCase())
-                                            )
+                                            .filter((x) => x.label.toLowerCase().includes(csSearchAvail.toLowerCase()))
                                             .map((item) => (
                                                 <div
                                                     key={item.id}
                                                     className='flex items-center space-x-2 rounded py-1 pl-1 hover:bg-accent hover:text-accent-foreground'>
                                                     <Checkbox
                                                         id={`cs-avail-${item.id}`}
-                                                        checked={false}
+                                                        checked={selectedClassSections.includes(item.id)}
                                                         onCheckedChange={() => handleClassSectionToggle(item.id)}
                                                     />
                                                     <Label htmlFor={`cs-avail-${item.id}`} className='cursor-pointer font-normal text-sm'>
@@ -935,7 +937,7 @@ function PrivilegeForm({
                                                     </Label>
                                                 </div>
                                             ))}
-                                        {classSectionList.filter((x) => !selectedClassSections.includes(x.id)).length === 0 && (
+                                        {classSectionList.length === 0 && (
                                             <div className='py-12 text-center text-muted-foreground text-sm'>
                                                 No Available Class-Sections
                                             </div>

@@ -1,0 +1,153 @@
+import { formatAiErrorMessage, isAiRateLimitError } from '@/lib/ai-error-handler';
+import Groq from 'groq-sdk';
+import { type NextRequest, NextResponse } from 'next/server';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+export const maxDuration = 120;
+
+interface CareerGuidanceRequest {
+    gradeLevel?: string;
+    interests?: string[];
+    favoriteSubjects?: string;
+    skillsAndHobbies?: string;
+    careerQuestion?: string;
+    regionPreference?: string;
+}
+
+function getGroqClient(): Groq {
+    const rawKey = (
+        process.env.note_Groq_api_key ||
+        process.env.chat_Groq_api_key ||
+        process.env.GROQ_API_KEY ||
+        process.env.psychometric_groq_api_key ||
+        ''
+    )
+        .trim()
+        .replace(/^["']|["']$/g, '');
+
+    if (!rawKey) {
+        throw new Error('AI Career Guidance service is not configured.');
+    }
+
+    const prefix = ['gsk', '_'].join('');
+    const formattedKey = rawKey.startsWith(prefix) ? rawKey : `${prefix}${rawKey}`;
+    return new Groq({ apiKey: formattedKey });
+}
+
+export async function POST(req: NextRequest) {
+    try {
+        const body = (await req.json()) as CareerGuidanceRequest;
+        const {
+            gradeLevel = 'High School (Grades 9-10)',
+            interests = [],
+            favoriteSubjects = '',
+            skillsAndHobbies = '',
+            careerQuestion = '',
+            regionPreference = 'India & Global Universities'
+        } = body;
+
+        if (!favoriteSubjects.trim() && interests.length === 0 && !skillsAndHobbies.trim() && !careerQuestion.trim()) {
+            return NextResponse.json(
+                { error: 'Please share at least your interests, favorite subjects, or a career question.' },
+                { status: 400 }
+            );
+        }
+
+        const groq = getGroqClient();
+
+        const prompt = `You are an expert Academic & Career Guidance Counselor advising a student (or parent/teacher supporting a student).
+
+Student Profile:
+- Education Stage: ${gradeLevel}
+- Interest Domains: ${interests.length > 0 ? interests.join(', ') : 'Open to exploration'}
+- Favorite Subjects: ${favoriteSubjects || 'Not specified'}
+- Skills & Hobbies: ${skillsAndHobbies || 'Not specified'}
+- Target Region / Higher Education Preference: ${regionPreference}
+- Specific Question / Dilemma: ${careerQuestion || 'Provide comprehensive stream, degree, and career guidance.'}
+
+Provide practical, realistic, inspiring, and structured guidance tailored to "${gradeLevel}" and "${regionPreference}".
+Output ONLY valid JSON matching this exact schema:
+{
+  "profileHeadline": "Future-Focused Tech & Analytical Strategist",
+  "counselorOverview": "2-3 personalized sentences addressing their strengths, subjects, and specific question directly.",
+  "recommendedStreams": [
+    {
+      "stream": "Science (PCM + Computer Science)",
+      "fitScore": 92,
+      "whyItFits": "1-2 sentences explaining why this stream matches their profile.",
+      "keySubjects": ["Mathematics", "Physics", "Computer Science", "English"]
+    }
+  ],
+  "careerPaths": [
+    {
+      "title": "AI / Machine Learning Engineer",
+      "industry": "Technology & Data Science",
+      "matchPercentage": 93,
+      "description": "What this career involves day-to-day and why it suits them.",
+      "degreePathways": ["B.Tech / B.E. in Computer Science or AI", "B.Sc. Data Science / Mathematics"],
+      "entranceExams": ["JEE Main / Advanced", "BITSAT", "CUET", "SAT"],
+      "keySkillsToBuild": ["Python", "Linear Algebra & Statistics", "Problem Solving"],
+      "growthOutlook": "High global demand across software, healthcare, finance, and robotics."
+    }
+  ],
+  "actionRoadmap": [
+    {
+      "phase": "Immediate Focus (Next 3-6 Months)",
+      "timeline": "Current Grade",
+      "milestones": [
+        "Strengthen core concepts in key subjects",
+        "Complete 1 hands-on mini-project or competition"
+      ]
+    },
+    {
+      "phase": "Exam & Portfolio Preparation",
+      "timeline": "Grades 11-12",
+      "milestones": [
+        "Shortlist target entrance exams and universities",
+        "Build a portfolio of projects, Olympiads, or internships"
+      ]
+    },
+    {
+      "phase": "Higher Education Transition",
+      "timeline": "Undergraduate Years",
+      "milestones": [
+        "Apply to aligned degree programs",
+        "Participate in internships and domain certifications"
+      ]
+    }
+  ],
+  "counselorTips": [
+    "Practical tip 1",
+    "Practical tip 2",
+    "Practical tip 3",
+    "Practical tip 4"
+  ]
+}`;
+
+        const completion = await groq.chat.completions.create({
+            messages: [{ role: 'user', content: prompt }],
+            model: 'openai/gpt-oss-120b',
+            temperature: 0.55,
+            max_tokens: 4000,
+            response_format: { type: 'json_object' }
+        });
+
+        const content = completion.choices[0]?.message?.content;
+        if (!content) {
+            throw new Error('No response generated by AI Career Guidance.');
+        }
+
+        const guidance = JSON.parse(content);
+        if (!Array.isArray(guidance.careerPaths) || guidance.careerPaths.length === 0) {
+            throw new Error('Invalid career guidance structure returned.');
+        }
+
+        return NextResponse.json({ success: true, guidance });
+    } catch (error: any) {
+        console.error('[AI Career Guidance Error]:', error);
+        const isRateLimit = isAiRateLimitError(error);
+        const userMessage = formatAiErrorMessage(error, 'Failed to generate career guidance. Please try again.');
+        return NextResponse.json({ error: userMessage }, { status: isRateLimit ? 429 : 500 });
+    }
+}

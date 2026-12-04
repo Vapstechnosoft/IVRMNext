@@ -10,12 +10,13 @@ export const getNoticeBoardColumns = (
     onEdit: (row: INoticeBoard) => void,
     onToggle: (row: INoticeBoard) => void,
     onViewRecords: (row: INoticeBoard) => void,
-    onViewAttachment: (row: INoticeBoard) => void
+    onViewAttachment: (row: INoticeBoard) => void,
+    rowOffset = 0
 ): ColumnDef<INoticeBoard>[] => [
     {
         accessorKey: 'index',
         header: 'SL.NO',
-        cell: ({ row }) => row.index + 1,
+        cell: ({ row }) => rowOffset + row.index + 1,
         enableSorting: false
     },
     {
