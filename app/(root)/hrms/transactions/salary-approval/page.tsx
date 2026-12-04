@@ -537,7 +537,7 @@ export default function SalaryApprovalPage() {
                             onEmployeeSelect={handleEmployeeSelect}
                             onSelectAll={handleSelectAll}
                             onApprove={handleApprove}
-                            onReject={handleApprove}
+                            onReject={handleClear}
                             onSaveUpdates={handleSaveUpdates}
                             onUpdateAmount={handleUpdateAmount}
                             fromDate={fromDate}
@@ -688,7 +688,7 @@ function SalaryApprovalTable({
                         disabled={selectedEmployees.length === 0}
                         variant='destructive'
                         className='transition-all duration-200 hover:scale-105'>
-                        <XCircle className='mr-2 h-4 w-4' /> Reject
+                        <XCircle className='mr-2 h-4 w-4' /> Clear
                     </Button>
                 </div>
             </div>
