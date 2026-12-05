@@ -60,6 +60,7 @@ export default function LoginPrivilegePage() {
 
 function LoginPrivilegePageContent() {
     const [role, setRole] = useState<string>('');
+    const [selectedYearId, setSelectedYearId] = useState<string>('');
     const [selectedStaffId, setSelectedStaffId] = useState<string>('0');
 
     const {
@@ -71,7 +72,8 @@ function LoginPrivilegePageContent() {
     } = useLoginPrivileges({
         entryType: Number(role),
         hrmeId: Number(selectedStaffId),
-        enabled: role === '2' && selectedStaffId !== '0'
+        asmayId: Number(selectedYearId || 0),
+        enabled: role === '2' && selectedStaffId !== '0' && selectedYearId !== '' && selectedYearId !== '0'
     });
     const [showList, setShowList] = useState(false);
     const [tableData, setTableData] = useState<any[]>([]);
@@ -221,6 +223,8 @@ function LoginPrivilegePageContent() {
                     }}
                     role={role}
                     setRole={setRole}
+                    selectedYearId={selectedYearId}
+                    setSelectedYearId={setSelectedYearId}
                     selectedStaffId={selectedStaffId}
                     setSelectedStaffId={setSelectedStaffId}
                     showMapping={showMapping}
@@ -262,6 +266,8 @@ interface PrivilegeFormProps {
     onSearchSuccess: (data: any[], total: number) => void;
     role: string;
     setRole: (val: string) => void;
+    selectedYearId: string;
+    setSelectedYearId: (val: string) => void;
     selectedStaffId: string;
     setSelectedStaffId: (val: string) => void;
     showMapping: boolean;
@@ -279,6 +285,8 @@ function PrivilegeForm({
     onSearchSuccess,
     role,
     setRole,
+    selectedYearId,
+    setSelectedYearId,
     selectedStaffId,
     setSelectedStaffId,
     showMapping,
@@ -291,7 +299,6 @@ function PrivilegeForm({
     const { selectedRow, isDeleteFormOpen, closeDeleteForm } = useFormContext<ILoginPrivilege>();
     const { fetchDataByType, fetchEditData } = useLoginPrivileges();
 
-    const [selectedYearId, setSelectedYearId] = useState<string>('');
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [resetKey, setResetKey] = useState(0);
 
