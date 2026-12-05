@@ -481,9 +481,15 @@ export default function CumulativeReportPage() {
                                           det?.eyceS_AplResultFlg ??
                                           det?.EYCES_AplResultFlg
                                   ) ?? true),
-                            type: (det?.eyceS_GradeDisplayFlg ?? s.eyceS_GradeDisplayFlg ?? s.EYCES_GradeDisplayFlg) ? 'Grade' : 'Marks',
-                            eyceS_MarksDisplayFlg: det?.eyceS_MarksDisplayFlg ?? s.eyceS_MarksDisplayFlg ?? s.EYCES_MarksDisplayFlg ?? true,
-                            eyceS_GradeDisplayFlg: det?.eyceS_GradeDisplayFlg ?? s.eyceS_GradeDisplayFlg ?? s.EYCES_GradeDisplayFlg ?? true,
+                            type: parseApplicabilityFlag(det?.eyceS_GradeDisplayFlg ?? s.eyceS_GradeDisplayFlg ?? s.EYCES_GradeDisplayFlg)
+                                ? 'Grade'
+                                : 'Marks',
+                            eyceS_MarksDisplayFlg: parseApplicabilityFlag(
+                                det?.eyceS_MarksDisplayFlg ?? s.eyceS_MarksDisplayFlg ?? s.EYCES_MarksDisplayFlg
+                            ),
+                            eyceS_GradeDisplayFlg: parseApplicabilityFlag(
+                                det?.eyceS_GradeDisplayFlg ?? s.eyceS_GradeDisplayFlg ?? s.EYCES_GradeDisplayFlg
+                            ),
                             eyceS_SubjectOrder: s.eyceS_SubjectOrder ?? s.EYCES_SubjectOrder ?? det?.eyceS_SubjectOrder ?? 999,
                             estmpS_MaxMarks: maxMarks != null ? parseMarks(maxMarks) : null
                         });
@@ -512,9 +518,15 @@ export default function CumulativeReportPage() {
                             ismS_Id: ismsId,
                             ismS_SubjectName: subjName,
                             eyceS_AplResultFlg: false,
-                            type: (det?.eyceS_GradeDisplayFlg ?? s.eyceS_GradeDisplayFlg ?? s.EYCES_GradeDisplayFlg) ? 'Grade' : 'Marks',
-                            eyceS_MarksDisplayFlg: det?.eyceS_MarksDisplayFlg ?? s.eyceS_MarksDisplayFlg ?? s.EYCES_MarksDisplayFlg ?? true,
-                            eyceS_GradeDisplayFlg: det?.eyceS_GradeDisplayFlg ?? s.eyceS_GradeDisplayFlg ?? s.EYCES_GradeDisplayFlg ?? true,
+                            type: parseApplicabilityFlag(det?.eyceS_GradeDisplayFlg ?? s.eyceS_GradeDisplayFlg ?? s.EYCES_GradeDisplayFlg)
+                                ? 'Grade'
+                                : 'Marks',
+                            eyceS_MarksDisplayFlg: parseApplicabilityFlag(
+                                det?.eyceS_MarksDisplayFlg ?? s.eyceS_MarksDisplayFlg ?? s.EYCES_MarksDisplayFlg
+                            ),
+                            eyceS_GradeDisplayFlg: parseApplicabilityFlag(
+                                det?.eyceS_GradeDisplayFlg ?? s.eyceS_GradeDisplayFlg ?? s.EYCES_GradeDisplayFlg
+                            ),
                             eyceS_SubjectOrder: s.eyceS_SubjectOrder ?? s.EYCES_SubjectOrder ?? det?.eyceS_SubjectOrder ?? 999,
                             estmpS_MaxMarks: maxMarks != null ? parseMarks(maxMarks) : null
                         });
@@ -553,20 +565,32 @@ export default function CumulativeReportPage() {
                                       s.ECYSES_AplResultFlg ??
                                       existing?.eyceS_AplResultFlg
                               ) ?? true);
+                        const marksDisplayFlag = parseApplicabilityFlag(
+                            s.eyceS_MarksDisplayFlg ?? s.EYCES_MarksDisplayFlg ?? det?.eyceS_MarksDisplayFlg
+                        );
+                        const gradeDisplayFlag = parseApplicabilityFlag(
+                            s.eyceS_GradeDisplayFlg ?? s.EYCES_GradeDisplayFlg ?? det?.eyceS_GradeDisplayFlg
+                        );
 
                         if (!existing) {
                             subjMap.set(ismsId, {
                                 ismS_Id: ismsId,
                                 ismS_SubjectName: subjName,
                                 eyceS_AplResultFlg: isApplicable,
-                                type: (s.eyceS_GradeDisplayFlg ?? s.EYCES_GradeDisplayFlg ?? det?.eyceS_GradeDisplayFlg) ? 'Grade' : 'Marks',
-                                eyceS_MarksDisplayFlg: s.eyceS_MarksDisplayFlg ?? s.EYCES_MarksDisplayFlg ?? det?.eyceS_MarksDisplayFlg ?? true,
-                                eyceS_GradeDisplayFlg: s.eyceS_GradeDisplayFlg ?? s.EYCES_GradeDisplayFlg ?? det?.eyceS_GradeDisplayFlg ?? true,
+                                type: gradeDisplayFlag ? 'Grade' : 'Marks',
+                                eyceS_MarksDisplayFlg: marksDisplayFlag,
+                                eyceS_GradeDisplayFlg: gradeDisplayFlag,
                                 eyceS_SubjectOrder: s.eyceS_SubjectOrder ?? s.EYCES_SubjectOrder ?? det?.eyceS_SubjectOrder ?? 999,
                                 estmpS_MaxMarks: maxMarks != null ? parseMarks(maxMarks) : null
                             });
                         } else {
                             if (!isApplicable) existing.eyceS_AplResultFlg = false;
+                            if (existing.eyceS_MarksDisplayFlg === undefined && marksDisplayFlag !== undefined) {
+                                existing.eyceS_MarksDisplayFlg = marksDisplayFlag;
+                            }
+                            if (existing.eyceS_GradeDisplayFlg === undefined && gradeDisplayFlag !== undefined) {
+                                existing.eyceS_GradeDisplayFlg = gradeDisplayFlag;
+                            }
                             if ((!existing.estmpS_MaxMarks || existing.estmpS_MaxMarks === 0) && maxMarks !== null && maxMarks > 0) {
                                 existing.estmpS_MaxMarks = maxMarks;
                             }
