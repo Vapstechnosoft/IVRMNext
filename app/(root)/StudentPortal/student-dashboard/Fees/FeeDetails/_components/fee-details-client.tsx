@@ -163,8 +163,8 @@ export default function FeeDetailsClient({ initialData }: FeeDetailsClientProps)
         Receivable: item.fsS_CurrentYrCharges,
         Concession: item.fsS_ConcessionAmount,
         Collection: item.fsS_PaidAmount,
-        Adjustment: 0, // Assuming no adjustment data in the current structure
-        Balance: item.fsS_ToBePaid - item.fsS_PaidAmount - item.fsS_ConcessionAmount
+        Adjustment: item.fsS_AdjustedAmount ?? 0,
+        Balance: item.fsS_ToBePaid
     }));
 
     return (
@@ -250,7 +250,7 @@ export default function FeeDetailsClient({ initialData }: FeeDetailsClientProps)
                                         <TableRow key={index} className='hover:bg-slate-50'>
                                             <TableCell className='text-center'>{index + 1}</TableCell>
                                             <TableCell className='text-center font-semibold'>
-                                                {row.concession + row.collection + row.balance}
+                                                {row.receivable ?? row.concession + row.collection + row.balance}
                                             </TableCell>
                                             <TableCell className='text-center'>{row.concession}</TableCell>
                                             <TableCell className='text-center font-bold text-green-600'>{row.collection}</TableCell>
@@ -348,8 +348,8 @@ export default function FeeDetailsClient({ initialData }: FeeDetailsClientProps)
                                                     <TableCell className='text-center font-bold text-green-600'>
                                                         {row.fsS_PaidAmount}
                                                     </TableCell>
-                                                    <TableCell className='text-center'>{row.fsS_CurrentYrCharges}</TableCell>
-                                                    <TableCell className='text-center font-bold text-red-600'>{row.fmH_FeeName}</TableCell>
+                                                    <TableCell className='text-center'>{row.fsS_AdjustedAmount ?? 0}</TableCell>
+                                                    <TableCell className='text-center font-bold text-red-600'>{row.fsS_ToBePaid}</TableCell>
                                                 </TableRow>
                                             ))}
                                         </TableBody>
