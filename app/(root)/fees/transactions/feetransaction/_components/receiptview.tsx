@@ -1,6 +1,7 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
+import { useFeeMasterConfiguration } from '@/hooks/fees/useTrasactions';
 import { getStudentPrintDetails } from '@/server/fees/trasactions/fee_student_transaction';
 import { getPrintdetails } from '@/server/fees/trasactions/feepreadmissiontrasaction';
 import type { CurrentPaymentDetails, Ifeetransaction, StudentPrintDetails } from '@/types/fees/transactions/transactions';
@@ -45,16 +46,18 @@ function pickFirstNonEmptyString(sources: Array<Record<string, any> | null | und
 const ITEM_FIELD_SYNONYMS: Record<string, (item: Record<string, any>) => any> = {
     fmh_feename: (i) => i.fmH_FeeName ?? i.fmh_feename ?? i.feeName ?? 'Fee Amount',
     feename: (i) => i.fmH_FeeName ?? i.fmh_feename ?? i.feeName ?? 'Fee Amount',
-    ftp_paid_amt: (i) => i.ftP_Paid_Amt ?? i.paid_amount ?? i.fyppM_TotalPaidAmount ?? 0,
-    paidamount: (i) => i.ftP_Paid_Amt ?? i.paid_amount ?? i.fyppM_TotalPaidAmount ?? 0,
-    paid_amount: (i) => i.ftP_Paid_Amt ?? i.paid_amount ?? i.fyppM_TotalPaidAmount ?? 0,
+    ftp_paid_amt: (i) => i.ftP_Paid_Amt ?? i.ftp_paid_amt ?? i.paid_amount ?? i.fyppM_TotalPaidAmount ?? 0,
+    paidamount: (i) => i.ftP_Paid_Amt ?? i.ftp_paid_amt ?? i.paid_amount ?? i.fyppM_TotalPaidAmount ?? 0,
+    paid_amount: (i) => i.ftP_Paid_Amt ?? i.ftp_paid_amt ?? i.paid_amount ?? i.fyppM_TotalPaidAmount ?? 0,
     totalcharges: (i) => i.totalcharges ?? i.totalCharges ?? i.feeAmount ?? i.fmA_Amount ?? 0,
     fma_amount: (i) => i.fmA_Amount ?? i.feeAmount ?? i.totalcharges ?? 0,
     feeamount: (i) => i.feeAmount ?? i.fmA_Amount ?? i.totalcharges ?? 0,
     rebate_amount: (i) => i.Rebate_Amount ?? i.rebate_amount ?? i.rebateAmount ?? 0,
-    ftp_concession_amt: (i) => i.ftP_Concession_Amt ?? i.concession_amount ?? i.concessionAmount ?? 0,
-    concession: (i) => i.ftP_Concession_Amt ?? i.concession_amount ?? i.concessionAmount ?? 0,
-    fss_tobepaid: (i) => i.fsS_ToBePaid ?? i.to_be_paid ?? i.tobepaid ?? 0,
+    ftp_concession_amt: (i) => i.ftP_Concession_Amt ?? i.ftp_concession_amt ?? i.concession_amount ?? i.concessionAmount ?? 0,
+    concession: (i) => i.ftP_Concession_Amt ?? i.ftp_concession_amt ?? i.concession_amount ?? i.concessionAmount ?? 0,
+    ftp_fine_amt: (i) => i.ftP_Fine_Amt ?? i.ftp_fine_amt ?? i.fine_amount ?? i.fineAmount ?? 0,
+    ftp_waived_amt: (i) => i.ftP_Waived_Amt ?? i.ftp_waived_amt ?? i.waived_amount ?? i.waivedAmount ?? 0,
+    fss_tobepaid: (i) => i.fsS_ToBePaid ?? i.fss_tobepaid ?? i.to_be_paid ?? i.tobepaid ?? 0,
     fti_name: (i) => i.ftI_Name ?? i.fti_name ?? i.fmt_name ?? '--',
     installment: (i) => i.ftI_Name ?? i.fti_name ?? i.fmt_name ?? '--',
     fyp_bank_or_cash: (i) => i.fyP_Bank_Or_Cash ?? i.ivrmmoD_Flag ?? 'C',
@@ -544,6 +547,7 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
     const [rawPrintResponse, setRawPrintResponse] = useState<any>({});
     const [rawBackendTemplate, setRawBackendTemplate] = useState<string | null>(null);
     const [iframeHeight, setIframeHeight] = useState<number>(650);
+    const { data: masterConfiguration } = useFeeMasterConfiguration();
 
     useEffect(() => {
         const targetFypId = Number(rowData.fyP_Id || (rowData as any).fP_Id || 0);
@@ -600,16 +604,21 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
                         pickNonEmptyArray(
                             res?.showdetailsreceipt,
                             res?.data?.showdetailsreceipt,
-                            res?.filltotaldetails,
-                            res?.data?.filltotaldetails,
-                            printtermDTOs?.filltotaldetails,
-                            printinstallmentDTOs?.filltotaldetails,
-                            printcommonDTOs?.filltotaldetails,
                             res?.receiptformatheads,
                             res?.data?.receiptformatheads,
                             printtermDTOs?.receiptformatheads,
                             res?.receiptformathead,
                             res?.data?.receiptformathead,
+                            res?.mergeFeeInstallments,
+                            res?.data?.mergeFeeInstallments,
+                            printtermDTOs?.mergeFeeInstallments,
+                            printinstallmentDTOs?.mergeFeeInstallments,
+                            printcommonDTOs?.mergeFeeInstallments,
+                            printinstallmentDTOs?.srkvsdetails,
+                            printinstallmentDTOs?.feeHeadTransactionDTOs,
+                            printinstallmentDTOs?.installment_transaction_details,
+                            res?.srkvsdetails,
+                            res?.data?.srkvsdetails,
                             printtermDTOs?.fee_termwise_fee_receipt_details,
                             res?.data?.fee_termwise_fee_receipt_details,
                             res?.fee_termwise_fee_receipt_details,
@@ -617,11 +626,6 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
                             printtermDTOs?.termname_fee_receipt_details,
                             printtermDTOs?.student_fee_transaction_details,
                             printtermDTOs?.getfeeheaddetails,
-                            printinstallmentDTOs?.srkvsdetails,
-                            printinstallmentDTOs?.feeHeadTransactionDTOs,
-                            printinstallmentDTOs?.installment_transaction_details,
-                            res?.srkvsdetails,
-                            res?.data?.srkvsdetails,
                             fillStudentHasFeeRows ? rawFillStudentDetails : []
                         )
                     )
@@ -775,7 +779,7 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
     const class_name = studentMeta?.classname || rowData.classname || '';
     const section_name = studentMeta?.sectionname || (rowData as any).sectionname || (rowData as any).asmC_SectionName || '';
     const full_class = section_name ? `${class_name} - ${section_name}` : class_name;
-    const academic_year = studentMeta?.asmaY_Year || asmayYear || '';
+    const academic_year = asmayYear || (rowData as any).asmaY_Year || studentMeta?.asmaY_Year || '';
     const parentNameSources = [
         studentMeta,
         rawPrintResponse?.printtermDTOs?.mergeFeeInstallments?.[0],
@@ -812,15 +816,23 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
             return sum + (p.fyppM_TotalPaidAmount ?? (p as any).ftP_Paid_Amt ?? 0);
         }, 0) || Number(rowData.fyP_Tot_Amount || 0);
 
+    const rawModeCode =
+        studentMeta?.fyP_Bank_Or_Cash ||
+        currentPaymentDetails[0]?.fyP_Bank_Or_Cash ||
+        currentPaymentDetails[0]?.ivrmmoD_ModeOfPayment ||
+        currentPaymentDetails[0]?.ivrmmoD_Flag ||
+        (rowData as any).modeOfPayment ||
+        'C';
     const paymentMode =
-        studentMeta?.fyP_Bank_Or_Cash === 'B'
+        rawModeCode === 'B'
             ? 'Bank'
-            : studentMeta?.fyP_Bank_Or_Cash === 'C'
+            : rawModeCode === 'C'
               ? 'Cash'
-              : currentPaymentDetails[0]?.ivrmmoD_ModeOfPayment ||
-                currentPaymentDetails[0]?.ivrmmoD_Flag ||
-                (rowData as any).modeOfPayment ||
-                'Cash';
+              : rawModeCode === 'O'
+                ? 'Online'
+                : rawModeCode === 'U'
+                  ? 'UPI'
+                  : rawModeCode || 'Cash';
 
     const noteText =
         rowData.mI_Id === 78 ? 'Fees Once Paid will not be Refunded.' : 'This receipt is valid subject to realisation of Cheque.';
@@ -901,6 +913,8 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
             }
         };
 
+        const masterConfig = Array.isArray(masterConfiguration?.data) ? masterConfiguration.data[0] : masterConfiguration?.data;
+        mergeScopeSource(masterConfig);
         mergeScopeSource(rawPrintResponse);
         mergeScopeSource(rawPrintResponse?.data);
         mergeScopeSource(rawPrintResponse?.printtermDTOs);
@@ -922,7 +936,19 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
             0
         );
         const totalConcession = studentDetails.reduce(
-            (sum, d: any) => sum + Number(d.ftP_Concession_Amt ?? d.concession_amount ?? d.concessionAmount ?? 0),
+            (sum, d: any) => sum + Number(d.ftP_Concession_Amt ?? d.ftp_concession_amt ?? d.concession_amount ?? d.concessionAmount ?? 0),
+            0
+        );
+        const totalFine = studentDetails.reduce(
+            (sum, d: any) => sum + Number(d.ftP_Fine_Amt ?? d.ftp_fine_amt ?? d.fine_amount ?? d.fineAmount ?? 0),
+            0
+        );
+        const totalWaived = studentDetails.reduce(
+            (sum, d: any) => sum + Number(d.ftP_Waived_Amt ?? d.ftp_waived_amt ?? d.waived_amount ?? d.waivedAmount ?? 0),
+            0
+        );
+        const totalBalance = studentDetails.reduce(
+            (sum, d: any) => sum + Number(d.fsS_ToBePaid ?? d.fss_tobepaid ?? d.to_be_paid ?? d.tobepaid ?? 0),
             0
         );
 
@@ -981,6 +1007,10 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
             paidAmount: currentPaidAmount,
             rtotA: getCaseInsensitiveProp(dynamicScope, 'rtota') ?? totalRebate,
             ctotA: getCaseInsensitiveProp(dynamicScope, 'ctota') ?? totalConcession,
+            ftotA: getCaseInsensitiveProp(dynamicScope, 'ftota') ?? totalFine,
+            wtotA: getCaseInsensitiveProp(dynamicScope, 'wtota') ?? totalWaived,
+            btotA: getCaseInsensitiveProp(dynamicScope, 'btota') ?? (totalBalance || dueAmount),
+            totalfma: getCaseInsensitiveProp(dynamicScope, 'totalfma') ?? totalChargesSum,
             totchar: getCaseInsensitiveProp(dynamicScope, 'totchar') ?? totalChargesSum,
             totalchargessss: getCaseInsensitiveProp(dynamicScope, 'totalchargessss') ?? fmaChargesSum,
             totbal: dueAmount,
@@ -997,6 +1027,11 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
             modeofpayment: paymentMode,
             fyppM_TransactionId: firstPayment?.fyppM_TransactionId || '',
             fyppM_PaymentReferenceId: firstPayment?.fyppM_PaymentReferenceId || '',
+            FYP_PaymentReference_Id:
+                getCaseInsensitiveProp(dynamicScope, 'FYP_PaymentReference_Id') ||
+                firstPayment?.fyppM_PaymentReferenceId ||
+                firstPayment?.fyppM_TransactionId ||
+                '',
             Refund_amount: getCaseInsensitiveProp(dynamicScope, 'refund_amount') ?? studentMeta?.fsS_RefundAmount ?? 0,
             groupwisebal: getCaseInsensitiveProp(dynamicScope, 'groupwisebal') ?? 0,
             fynP_QRCode: studentMeta?.fyP_QRCode || '',
@@ -1031,7 +1066,8 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
         studentDetails,
         currentPaymentDetails,
         studentMeta,
-        rowData
+        rowData,
+        masterConfiguration
     ]);
 
     const backendReceiptDoc = useMemo(() => {
@@ -1282,13 +1318,18 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
                                                                     {detail.fmH_FeeName || detail.fmh_feename || 'Fee Amount'}
                                                                 </td>
                                                                 <td className='border border-gray-300 px-2 py-1 text-right'>
-                                                                    {detail.feeAmount ?? detail.totalcharges ?? detail.paid_amount ?? 0}
+                                                                    {detail.feeAmount ??
+                                                                        detail.totalcharges ??
+                                                                        detail.paid_amount ??
+                                                                        detail.ftP_Paid_Amt ??
+                                                                        detail.ftp_paid_amt ??
+                                                                        0}
                                                                 </td>
                                                                 <td className='border border-gray-300 px-2 py-1 text-center'>
                                                                     {detail.ftI_Name || detail.fti_name || detail.fmt_name || '--'}
                                                                 </td>
                                                                 <td className='border border-gray-300 px-2 py-1 text-right font-semibold'>
-                                                                    {detail.paid_amount ?? detail.ftP_Paid_Amt ?? 0}
+                                                                    {detail.paid_amount ?? detail.ftP_Paid_Amt ?? detail.ftp_paid_amt ?? 0}
                                                                 </td>
                                                             </tr>
                                                         ))
@@ -1313,7 +1354,13 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
                                                             {studentDetails.length > 0
                                                                 ? studentDetails.reduce(
                                                                       (sum: number, d: any) =>
-                                                                          sum + (d.feeAmount ?? d.totalcharges ?? d.paid_amount ?? 0),
+                                                                          sum +
+                                                                          (d.feeAmount ??
+                                                                              d.totalcharges ??
+                                                                              d.paid_amount ??
+                                                                              d.ftP_Paid_Amt ??
+                                                                              d.ftp_paid_amt ??
+                                                                              0),
                                                                       0
                                                                   )
                                                                 : currentPaidAmount}
