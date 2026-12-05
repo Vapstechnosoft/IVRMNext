@@ -51,7 +51,8 @@ export type ApiBaseUrlKey =
     | 'pettycashandassettracking'
     | 'hrmsrecruitment'
     | 'collegepreadmission'
-    | 'visitors';
+    | 'visitors'
+    | 'clg_fee';
 
 class ApiService {
     private instances: Map<string, AxiosInstance>;
@@ -95,7 +96,8 @@ class ApiService {
                         : `${process.env.NEXT_PUBLIC_HRMS_FRONTOFFICE_BASE_URL}/api`
                     : '') ||
                 process.env.NEXT_PUBLIC_API_BASE_URL ||
-                ''
+                '',
+            clg_fee: process.env.NEXT_PUBLIC_CLG_FEE_API_BASE_URL || process.env.NEXT_PUBLIC_API_BASE_URL || ''
         };
 
         // Debug: info base URLs in development
