@@ -6,12 +6,12 @@ import type { IClgLoanScholarshipSavePayload } from '@/types/fees/college/transa
 
 export async function getCollegeLoanInitialData() {
     const url = '/CollegeLoanAndScholarship/get_initial_data';
-    return await api.get<any>('fees', url);
+    return await api.get<any>('clg_fee', url);
 }
 
 export async function getCollegeLoanBranches(data: { courselistarray: { amcO_Id: number }[] }) {
     const url = '/CollegeLoanAndScholarship/get_branches';
-    return await api.post<any>('fees', url, data);
+    return await api.post<any>('clg_fee', url, data);
 }
 
 export async function getCollegeLoanSemesters(data: {
@@ -19,7 +19,7 @@ export async function getCollegeLoanSemesters(data: {
     branchlistarray: { amB_Id: number }[];
 }) {
     const url = '/CollegeLoanAndScholarship/get_semesters';
-    return await api.post<any>('fees', url, data);
+    return await api.post<any>('clg_fee', url, data);
 }
 
 export async function getCollegeLoanStudents(data: {
@@ -29,21 +29,21 @@ export async function getCollegeLoanStudents(data: {
     semesterlistarray: { amsE_Id: number }[];
 }) {
     const url = '/CollegeLoanAndScholarship/get_students';
-    return await api.post<any>('fees', url, data);
+    return await api.post<any>('clg_fee', url, data);
 }
 
 export async function saveCollegeLoanAndScholarship(payload: IClgLoanScholarshipSavePayload) {
     const url = '/CollegeLoanAndScholarship/save_data';
-    return await api.post<any>('fees', url, payload);
+    return await api.post<any>('clg_fee', url, payload);
 }
 
 export async function getCollegeLoanSavedRecords(acmB_Id: number, searchParams?: ApiSearchparams) {
     const urlParams = getSearchParamsUrl(searchParams ?? {});
     const url = `/CollegeLoanAndScholarship/get_records/${acmB_Id}${urlParams ? `?${urlParams}` : ''}`;
-    return await api.get<any>('fees', url);
+    return await api.get<any>('clg_fee', url);
 }
 
 export async function deleteCollegeLoanRecord(fcL_Id: number) {
     const url = `/CollegeLoanAndScholarship/delete_record/${fcL_Id}`;
-    return await api.delete<any>('fees', url);
+    return await api.delete<any>('clg_fee', url);
 }
