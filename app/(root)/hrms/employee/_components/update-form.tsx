@@ -4474,7 +4474,9 @@ export default function UpdateEmployeeForm({
 
                           {/* Multiple Email IDs */}
                           <div className="flex flex-col gap-1.5">
-                            <Label>Email -Id</Label>
+                            <Label>
+                              Email -Id <span className="text-red-500">*</span>
+                            </Label>
                             <div className="space-y-2">
                               {emailFields.map((field, index) => (
                                 <div
@@ -4543,12 +4545,17 @@ export default function UpdateEmployeeForm({
                                   />
                                   <InputText
                                     type="email"
+                                    required
                                     placeholder="Enter email address"
                                     maxLength={100}
                                     {...register(
                                       `emailDetails.${index}.emailId`,
                                     )}
                                     className="min-w-[200px] flex-1"
+                                    error={
+                                      (errors.emailDetails as any)?.[index]
+                                        ?.emailId?.message
+                                    }
                                   />
                                   <Button
                                     type="button"
