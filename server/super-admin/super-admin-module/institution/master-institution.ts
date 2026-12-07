@@ -37,7 +37,9 @@ export async function getTrustNameDropdown() {
 export async function saveMasterInstitution(data: any) {
     const url = '/Institution/add_or_update_master_trust';
     try {
-        const response = await api.post<any>('sadmin', url, data);
+        const response = await api.post<any>('sadmin', url, JSON.stringify(data), {
+            headers: { 'Content-Type': 'application/json' }
+        });
         return response;
     } catch (error: any) {
         return {

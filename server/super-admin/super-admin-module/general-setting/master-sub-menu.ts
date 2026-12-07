@@ -10,7 +10,7 @@ const FACADE_URL = '/MasterSubMenuFacade'; // Assumed FACADE URL based on conven
 export async function getMasterSubMenuData(searchParams: any) {
     const page = Number(searchParams?.page || 1);
     const pageSize = Number(searchParams?.page_size || 10);
-    const searchQuery = searchParams?.search_query || searchParams?.search || '';
+    const searchQuery = String(searchParams?.search_query || searchParams?.search || '').trim();
 
     const params = {
         page,
@@ -21,44 +21,70 @@ export async function getMasterSubMenuData(searchParams: any) {
     const query = getSearchParamsUrl(params);
     const url = `${FACADE_URL}/get_onload_grid_master_sub_menu?${query}`;
     try {
-        const response = await api.get<any>('sadmin', url);
+        let response = await api.get<any>('sadmin', url);
 
         if (response.success && response.data) {
-            const rawRecords = response.data?.pagesdata || [];
-            let records = rawRecords.map((record: any) => ({
-                ...record,
-                ivrmmS_Id: record.ivrmmM_Id, // API returns SubMenuID as ivrmmM_Id in this grid
-                ivrmmS_SubMenuName: record.subMenuName,
-                ivrmmS_Order: record.ivrmmM_MenuOrder,
-                mainMenuName: record.ivrmmM_MenuName // For column display
-            }));
+            const mapRecords = (rawRecords: any[]) =>
+                rawRecords.map((record: any) => ({
+                    ...record,
+                    ivrmmS_Id: record.ivrmmM_Id, // API returns SubMenuID as ivrmmM_Id in this grid
+                    ivrmmS_SubMenuName: record.subMenuName,
+                    ivrmmS_Order: record.ivrmmM_MenuOrder,
+                    mainMenuName: record.ivrmmM_MenuName // For column display
+                }));
+            let rawRecords = response.data?.pagesdata || [];
+            let records = mapRecords(rawRecords);
 
             // Fallback in-memory filter in case backend returns unfiltered results
             if (searchQuery) {
+                const totalRecords = Number(response.data?.total ?? response.total ?? 0);
+                if (totalRecords > records.length) {
+                    const completeParams = {
+                        ...params,
+                        page: 1,
+                        page_size: totalRecords
+                    };
+                    const completeQuery = getSearchParamsUrl(completeParams);
+                    response = await api.get<any>(
+                        'sadmin',
+                        `${FACADE_URL}/get_onload_grid_master_sub_menu?${completeQuery}`
+                    );
+                    if (!response.success || !response.data) {
+                        return {
+                            success: false,
+                            message: response.message || 'Failed to fetch all matching sub menus',
+                            data: [],
+                            total: 0,
+                            page,
+                            pageSize
+                        };
+                    }
+                    rawRecords = response.data?.pagesdata || [];
+                    records = mapRecords(rawRecords);
+                }
+
                 const q = String(searchQuery).toLowerCase().trim();
                 const filtered = records.filter(
                     (item: any) =>
-                        // biome-ignore lint/complexity/useOptionalChain: <explanation>
-                        (item.modulename && item.modulename.toLowerCase().includes(q)) ||
-                        // biome-ignore lint/complexity/useOptionalChain: <explanation>
-                        (item.mainMenuName && item.mainMenuName.toLowerCase().includes(q)) ||
-                        // biome-ignore lint/complexity/useOptionalChain: <explanation>
-                        (item.ivrmmM_MenuName && item.ivrmmM_MenuName.toLowerCase().includes(q)) ||
-                        // biome-ignore lint/complexity/useOptionalChain: <explanation>
-                        (item.ivrmmS_SubMenuName && item.ivrmmS_SubMenuName.toLowerCase().includes(q)) ||
-                        // biome-ignore lint/complexity/useOptionalChain: <explanation>
-                        (item.subMenuName && item.subMenuName.toLowerCase().includes(q))
+                        String(item.modulename ?? '').toLowerCase().includes(q) ||
+                        String(item.mainMenuName ?? '').toLowerCase().includes(q) ||
+                        String(item.ivrmmM_MenuName ?? '').toLowerCase().includes(q) ||
+                        String(item.ivrmmS_SubMenuName ?? '').toLowerCase().includes(q) ||
+                        String(item.subMenuName ?? '').toLowerCase().includes(q)
                 );
                 if (filtered.length !== records.length) {
                     records = filtered;
                 }
             }
 
+            const total = searchQuery ? records.length : (response.total || response.data?.total || records.length);
+            const pageRecords = searchQuery ? records.slice((page - 1) * pageSize, page * pageSize) : records;
+
             return {
                 success: true,
                 message: response.message,
-                data: records,
-                total: searchQuery ? records.length : (response.total || response.data?.total || records.length),
+                data: pageRecords,
+                total,
                 page: response.page || page,
                 pageSize: response.page_size || pageSize
             };

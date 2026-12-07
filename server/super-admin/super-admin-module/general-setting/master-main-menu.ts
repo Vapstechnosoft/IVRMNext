@@ -30,7 +30,7 @@ export async function getMasterMainMenuData(searchParams?: any) {
     console.log('Fetching Master Main Menu data from URL:', url); // Debug log
 
     try {
-        const response = await api.get<any>('sadmin', url);
+        let response = await api.get<any>('sadmin', url);
         console.log('MasterMainMenu Onload Response:', JSON.stringify(response)); // Debug log
 
         // Handle the specific response structure provided by user
@@ -40,22 +40,54 @@ export async function getMasterMainMenuData(searchParams?: any) {
 
             // Fallback in-memory filter in case backend returns unfiltered results
             if (searchQuery) {
+                const totalRecords = Number(response.data?.total ?? response.total ?? 0);
+                if (totalRecords > records.length) {
+                    const completeParams = {
+                        ...params,
+                        page: 1,
+                        page_size: totalRecords
+                    };
+                    const completeQuery = getSearchParamsUrl(completeParams);
+                    response = await api.get<any>(
+                        'sadmin',
+                        `${FACADE_URL}/get_onload_grid_master_main_menu?${completeQuery}`
+                    );
+                    if (!response.success) {
+                        return {
+                            success: false,
+                            message: response.message || 'Failed to fetch all matching main menus',
+                            data: [],
+                            total: 0,
+                            page,
+                            pageSize
+                        };
+                    }
+                    records = response.data?.records || (Array.isArray(response.data) ? response.data : []);
+                }
+
                 const q = String(searchQuery).toLowerCase().trim();
                 const filtered = records.filter(
                     (item: any) =>
-                        (item.ivrmmM_MenuName && item.ivrmmM_MenuName.toLowerCase().includes(q)) ||
-                        (item.modulename && item.modulename.toLowerCase().includes(q))
+                        String(item.ivrmmM_MenuName ?? '')
+                            .toLowerCase()
+                            .includes(q) ||
+                        String(item.modulename ?? '')
+                            .toLowerCase()
+                            .includes(q)
                 );
                 if (filtered.length !== records.length) {
                     records = filtered;
                 }
             }
 
+            const total = searchQuery ? records.length : (response.total || response.data?.total || records.length);
+            const pageRecords = searchQuery ? records.slice((page - 1) * pageSize, page * pageSize) : records;
+
             return {
                 success: true,
                 message: response.message,
-                data: records,
-                total: searchQuery ? records.length : (response.total || response.data?.total || records.length),
+                data: pageRecords,
+                total,
                 page: response.page || page,
                 pageSize: response.page_size || pageSize
             };

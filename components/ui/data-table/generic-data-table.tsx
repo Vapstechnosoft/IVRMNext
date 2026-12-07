@@ -83,6 +83,7 @@ export const GenericDataTable = forwardRef<DataTableRef, GenericDataTableProps<a
         LoadingComponent,
         ErrorComponent,
         showSearchColumns = false,
+        searchQuery,
         showExportOptions = false,
         scrollable = false,
         maxHeight = '600px',
@@ -173,6 +174,7 @@ export const GenericDataTable = forwardRef<DataTableRef, GenericDataTableProps<a
                     columnPinning={columnPinning}
                     showSearchColumns={showSearchColumns}
                     showExportOptions={showExportOptions}
+                    searchQuery={searchQuery}
                     maxSelectableRows={maxSelectableRows}
                     manualPagination={manualPagination}
                     manualSorting={effectiveManualSorting}
@@ -210,6 +212,7 @@ export const GenericDataTable = forwardRef<DataTableRef, GenericDataTableProps<a
                 showSearchColumns={showSearchColumns}
                 scrollable={scrollable}
                 maxHeight={maxHeight}
+                searchQuery={searchQuery}
                 compact={compact}
                 headerTheme={headerTheme}
                 onRowSelectionChange={(selectedRows) => {

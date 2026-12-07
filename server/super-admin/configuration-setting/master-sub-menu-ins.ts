@@ -8,7 +8,7 @@ const API_KEY = 'sadmin';
 // Facades
 const COMMON_FACADE = 'MasterInstitutionRoleandModuleMappingFacade';
 const MENU_FACADE = 'MasterSubMenuFacade'; // Reusing for Main Menu Dropdown
-const INST_SUB_FACADE = 'InstituteSubMenuFacade';
+const INST_SUB_FACADE = '/InstituteSubMenuFacade';
 
 export async function getInstitutionDropdown() {
     try {
@@ -112,11 +112,11 @@ export async function deleteMasterSubMenuINS(ivrmmm_id: number) {
     }
 }
 
-export async function getMasterSubMenuINSList(mi_id = 0) {
+export async function getMasterSubMenuINSList(mi_id = 0, ivrmm_id = 0) {
     try {
         let url = `${INST_SUB_FACADE}/get_onload_master_Sub_Menu`;
         if (mi_id > 0) {
-            url += `?mi_id=${mi_id}&page_size=10000`;
+            url += `?mi_id=${mi_id}&module_Id=${ivrmm_id}&page_size=10000`;
         } else {
             url += '?page_size=10000';
         }
@@ -152,7 +152,7 @@ export async function setMasterSubMenuINSOrder(
         // Reverting to consistent pattern used in this file.
         // If INST_SUB_FACADE works for other calls, it should work here.
         // User's "/api/..." request likely referred to the full route, but our wrapper handles base URL.
-        const response = await api.put<any>(API_KEY, `/${INST_SUB_FACADE}/set_order`, payload);
+        const response = await api.put<any>(API_KEY, `${INST_SUB_FACADE}/set_order`, payload);
         console.log('Set Order Response:', JSON.stringify(response, null, 2));
 
         if (response.success) {
