@@ -5,6 +5,8 @@ export async function getUserByEmail(username: string, password: string) {
     const baseUrl = process.env.NEXT_PUBLIC_PREADMISSION_API_BASE_URL || process.env.NEXT_PUBLIC_API_BASE_URL || '';
     const url = `${baseUrl}/configuration/login?username=${encodeURIComponent(username)}&password=${encodeURIComponent(password)}`;
 
+    let apiFailureMessage: string | null = null;
+
     try {
         const response = await fetch(url, {
             method: 'POST',
@@ -14,11 +16,12 @@ export async function getUserByEmail(username: string, password: string) {
             }
         });
 
-        if (response.ok) {
-            const result = await response.json();
-            if (result?.success && result?.data) {
-                return result;
-            }
+        const result = await response.json().catch(() => null);
+        if (response.ok && result?.success && result?.data) {
+            return result;
+        }
+        if (result?.message && typeof result.message === 'string') {
+            apiFailureMessage = result.message;
         }
     } catch (error: any) {
         console.error('API login attempt error:', error.message || error);
@@ -80,7 +83,7 @@ export async function getUserByEmail(username: string, password: string) {
 
     return {
         success: false,
-        message: 'User details not found',
+        message: apiFailureMessage || 'User details not found',
         data: null
     };
 }

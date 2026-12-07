@@ -187,8 +187,14 @@ class ApiService {
                     let token: string | undefined;
 
                     if (typeof window !== 'undefined') {
+                        const { isInactivityExpired, logoutToLoginPage } = await import('@/lib/session-logout');
+                        if (isInactivityExpired()) {
+                            await logoutToLoginPage(true);
+                            return Promise.reject(new Error('Session Expired'));
+                        }
+
                         // Client-side: use getSession from next-auth/react
-                        const { getSession, signOut } = await import('next-auth/react');
+                        const { getSession } = await import('next-auth/react');
                         const session = await getSession();
 
                         // Check if the session is expired pre-emptively
@@ -197,11 +203,7 @@ class ApiService {
                             const currentTimestamp = Math.round(Date.now() / 1000);
                             // @ts-ignore
                             if (currentTimestamp >= session.expires_at) {
-                                const Swal = (await import('sweetalert2')).default;
-                                await signOut({ redirect: false });
-                                sessionStorage.removeItem('isLoggedIn'); // Prevent double Swal on the sign-in page
-                                await Swal.fire('Your Session has been Expired.....Please Re-login');
-                                window.location.href = '/sign-in';
+                                await logoutToLoginPage(true);
                                 return Promise.reject(new Error('Session Expired'));
                             }
                         }
@@ -233,12 +235,11 @@ class ApiService {
                 if (error.response?.status === 401) {
                     try {
                         if (typeof window !== 'undefined') {
-                            const { signOut } = await import('next-auth/react');
-                            const Swal = (await import('sweetalert2')).default;
+                            const { logoutToLoginPage } = await import('@/lib/session-logout');
+                            await logoutToLoginPage(true);
+                        } else {
+                            const { signOut } = await import('@/lib/auth');
                             await signOut({ redirect: false });
-                            sessionStorage.removeItem('isLoggedIn'); // Prevent double Swal on the sign-in page
-                            await Swal.fire('Your Session has been Expired.....Please Re-login');
-                            window.location.href = '/sign-in';
                         }
                     } catch (refreshError) {
                         console.error('Error handling session expiration:', refreshError);

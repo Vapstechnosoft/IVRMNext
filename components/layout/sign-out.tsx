@@ -1,6 +1,7 @@
 'use client ';
 
 import { AUTH_ROUTES } from '@/constants/routes';
+import { LAST_ACTIVITY_STORAGE_KEY } from '@/lib/session-logout';
 import { LogOutIcon } from 'lucide-react';
 import { signOut } from 'next-auth/react';
 import { toast } from 'sonner';
@@ -11,6 +12,7 @@ export default function SignOut() {
         try {
             if (typeof window !== 'undefined') {
                 sessionStorage.clear();
+                localStorage.removeItem(LAST_ACTIVITY_STORAGE_KEY);
                 localStorage.removeItem('activeNavigation');
                 localStorage.removeItem('moduleFilter');
             }
