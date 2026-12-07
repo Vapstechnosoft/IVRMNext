@@ -55,12 +55,37 @@ export async function getMasterModules(searchParams: any) {
         const query = getSearchParamsUrl(params);
         const url = `/MastersModuleFacade/get_master_module_onload_grid?${query}`;
 
-        const response = await api.get<any>('sadmin', url);
+        let response = await api.get<any>('sadmin', url);
 
         if (response.success && response.data?.masterModulesname) {
             let dataList = response.data.masterModulesname as IMasterModule[];
 
             if (searchQuery) {
+                const totalRecords = Number(response.data.total ?? response.total ?? 0);
+                if (totalRecords > dataList.length) {
+                    const completeParams = {
+                        ...params,
+                        page: 1,
+                        page_size: totalRecords
+                    };
+                    const completeQuery = getSearchParamsUrl(completeParams);
+                    response = await api.get<any>(
+                        'sadmin',
+                        `/MastersModuleFacade/get_master_module_onload_grid?${completeQuery}`
+                    );
+                    if (!response.success || !response.data?.masterModulesname) {
+                        return {
+                            success: false,
+                            data: [],
+                            message: response.message || 'Failed to fetch all matching modules',
+                            total: 0,
+                            page: 0,
+                            page_size: 0
+                        };
+                    }
+                    dataList = response.data.masterModulesname as IMasterModule[];
+                }
+
                 const q = searchQuery.toLowerCase();
                 const filtered = dataList.filter(
                     (item) =>
@@ -72,13 +97,20 @@ export async function getMasterModules(searchParams: any) {
                 }
             }
 
+            const total = searchQuery ? dataList.length : (response.data.total ?? response.total ?? dataList.length);
+            const page = Number(searchParams?.page ?? 1);
+            const pageSize = Number(searchParams?.page_size ?? 10);
+            const pageData = searchQuery
+                ? dataList.slice((page - 1) * pageSize, page * pageSize)
+                : dataList;
+
             return {
                 success: true,
-                data: dataList,
+                data: pageData,
                 message: response.message,
-                total: searchQuery ? dataList.length : (response.data.total ?? response.total ?? dataList.length),
-                page: response.data.page ?? response.page,
-                page_size: response.data.page_size ?? response.page_Size
+                total,
+                page: searchQuery ? page : (response.data.page ?? response.page),
+                page_size: searchQuery ? pageSize : (response.data.page_size ?? response.page_Size)
             };
         }
 

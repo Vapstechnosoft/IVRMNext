@@ -1598,11 +1598,27 @@ export default function UpdateStudentAdmissionForm({
 
                 // Replace with only filled guardians (allow empty array)
                 replaceGuardian(filledGuardians as any[]);
-                // sync guardian phone values so PhoneInput shows the number
+                // sync guardian phone values so PhoneInput shows the number with preserved country code
                 const nextPhoneVals: Record<string, string> = {};
                 filledGuardians.forEach((g: any, i: number) => {
                     if (g.guardianPhone) {
-                        nextPhoneVals[`guardian_${i}_phone`] = String(g.guardianPhone);
+                        const rawGPhone = String(g.guardianPhone).trim();
+                        const hasExplicitCode = !!(g.guardianCountryCode);
+                        const gCode = String(g.guardianCountryCode || '91').replace(/\D/g, '') || '91';
+                        const gDigits = rawGPhone.replace(/\D/g, '');
+                        let formattedGPhone = rawGPhone;
+                        if (gDigits) {
+                            if (rawGPhone.startsWith('+')) {
+                                formattedGPhone = gDigits.startsWith(gCode) ? `+${gCode} ${gDigits.slice(gCode.length)}` : `+${gDigits}`;
+                            } else if (gDigits.startsWith(gCode) && gDigits.length > 10) {
+                                formattedGPhone = `+${gCode} ${gDigits.slice(gCode.length)}`;
+                            } else if (!hasExplicitCode && gDigits.length > 10) {
+                                formattedGPhone = `+${gDigits}`;
+                            } else {
+                                formattedGPhone = `+${gCode} ${gDigits}`;
+                            }
+                        }
+                        nextPhoneVals[`guardian_${i}_phone`] = formattedGPhone;
                     }
                 });
                 if (Object.keys(nextPhoneVals).length > 0) setPhoneValues((p: any) => ({ ...p, ...nextPhoneVals }));
@@ -1871,18 +1887,38 @@ export default function UpdateStudentAdmissionForm({
                     dataMobileNos: data.mobileNos
                 });
 
-                if (mobileToUse) {
-                    const rawMob = String(mobileToUse).replace(/[^\d+]/g, '');
-                    const cleanMobCode = String(countryCodeToUse).replace(/\D/g, '');
-                    let numberOnly = rawMob;
-                    const tempCheck = rawMob.startsWith('+') ? rawMob.substring(1) : rawMob;
-                    if (cleanMobCode && tempCheck.startsWith(cleanMobCode)) {
-                        numberOnly = tempCheck.slice(cleanMobCode.length);
+                const formatPhoneForInput = (rawPhone: any, rawCountryCode?: any): string => {
+                    if (rawPhone == null || rawPhone === '' || rawPhone === 0 || rawPhone === '0') return '';
+                    const str = String(rawPhone).trim();
+                    if (!str) return '';
+
+                    const hasExplicitCode = rawCountryCode != null && String(rawCountryCode).replace(/\D/g, '') !== '';
+                    const cleanCode = String(rawCountryCode || '91').replace(/\D/g, '') || '91';
+                    const hasPlus = str.startsWith('+');
+                    const digits = str.replace(/\D/g, '');
+                    if (!digits) return '';
+
+                    if (hasPlus) {
+                        return digits.startsWith(cleanCode) ? `+${cleanCode} ${digits.slice(cleanCode.length)}` : `+${digits}`;
                     }
-                    const formatted = `+${cleanMobCode} ${numberOnly}`;
-                    console.debug('[UpdateAdmission] Formatting mobile:', { rawMob, cleanMobCode, numberOnly, formatted });
-                    setValue('amsT_MobileNo', formatted, { shouldValidate: true, shouldDirty: true });
-                    setPhoneValues((p: any) => ({ ...p, amsT_MobileNo: formatted }));
+
+                    if (cleanCode && digits.startsWith(cleanCode) && digits.length > 10) {
+                        return `+${cleanCode} ${digits.slice(cleanCode.length)}`;
+                    }
+
+                    if (!hasExplicitCode && digits.length > 10) {
+                        return `+${digits}`;
+                    }
+
+                    return `+${cleanCode} ${digits}`;
+                };
+
+                if (mobileToUse) {
+                    const formatted = formatPhoneForInput(mobileToUse, countryCodeToUse);
+                    if (formatted) {
+                        setValue('amsT_MobileNo', formatted, { shouldValidate: true, shouldDirty: true });
+                        setPhoneValues((p: any) => ({ ...p, amsT_MobileNo: formatted }));
+                    }
                 }
 
                 // 9. BLOOD GROUP
@@ -1928,14 +1964,38 @@ export default function UpdateStudentAdmissionForm({
                 // Parent mobile/email specifics
                 try {
                     if (payload.fatherMobileNumbers) {
-                        const fMob = String(payload.fatherMobileNumbers);
-                        setPhoneValues((p: any) => ({ ...p, fatherMobileNumbers: fMob }));
-                        setValue('fatherMobileNumbers' as any, fMob);
+                        const fMob = formatPhoneForInput(
+                            payload.fatherMobileNumbers,
+                            payload.fatherMobileCountryCode ?? payload.fatherCountryCode
+                        );
+                        if (fMob) {
+                            setPhoneValues((p: any) => ({ ...p, fatherMobileNumbers: fMob }));
+                            setValue('fatherMobileNumbers' as any, fMob);
+                        }
                     }
                     if (payload.motherMobileNumbers) {
-                        const mMob = String(payload.motherMobileNumbers);
-                        setPhoneValues((p: any) => ({ ...p, motherMobileNumbers: mMob }));
-                        setValue('motherMobileNumbers' as any, mMob);
+                        const mMob = formatPhoneForInput(
+                            payload.motherMobileNumbers,
+                            payload.motherMobileCountryCode ?? payload.motherCountryCode
+                        );
+                        if (mMob) {
+                            setPhoneValues((p: any) => ({ ...p, motherMobileNumbers: mMob }));
+                            setValue('motherMobileNumbers' as any, mMob);
+                        }
+                    }
+                    if (payload.fatherOfficePhone) {
+                        const fOff = formatPhoneForInput(payload.fatherOfficePhone);
+                        if (fOff) {
+                            setPhoneValues((p: any) => ({ ...p, fatherOfficePhone: fOff }));
+                            setValue('fatherOfficePhone' as any, fOff);
+                        }
+                    }
+                    if (payload.motherOfficePhone) {
+                        const mOff = formatPhoneForInput(payload.motherOfficePhone);
+                        if (mOff) {
+                            setPhoneValues((p: any) => ({ ...p, motherOfficePhone: mOff }));
+                            setValue('motherOfficePhone' as any, mOff);
+                        }
                     }
                 } catch (_e) {
                     /* ignore */

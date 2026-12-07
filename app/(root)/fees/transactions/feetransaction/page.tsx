@@ -28,16 +28,15 @@ export default function FeeTransactionPage(props: { searchParams: SearchParams }
 
     useEffect(() => {
         if (!loadingYears && academicYearData?.data && academicYearData.data.length > 0) {
-            const firstId = academicYearData.data[0].asmaY_Id;
-            if (selectedAsmayId && academicYearData?.data) {
-                const selectedItem = academicYearData.data.find((item) => item.asmaY_Id === selectedAsmayId);
-                if (selectedItem) {
-                    setSelectedAcademicYear(selectedItem.asmaY_Year);
-                }
+            const firstItem = academicYearData.data[0];
+            const targetId = selectedAsmayId ?? firstItem.asmaY_Id;
+            const selectedItem = academicYearData.data.find((item) => item.asmaY_Id === targetId) ?? firstItem;
+            if (selectedItem?.asmaY_Year) {
+                setSelectedAcademicYear(selectedItem.asmaY_Year);
             }
-            setSelectedAsmayId((prev) => prev ?? firstId);
+            setSelectedAsmayId((prev) => prev ?? firstItem.asmaY_Id);
         }
-    }, [loadingYears, academicYearData]);
+    }, [loadingYears, academicYearData, selectedAsmayId]);
 
     return (
         <FormProvider<Ifeetransaction>>
@@ -95,7 +94,7 @@ function FeeTransactionContent({
                                 const selectedItem = academicYearData?.data?.find(
                                     (item: IFeeAcademicYearDropdownList) => item.asmaY_Id === Number(v)
                                 );
-                                setSelectedAcademicYear(selectedItem.asmaY_Year);
+                                setSelectedAcademicYear(selectedItem?.asmaY_Year || '');
                             }}
                             disabled={loadingYears}>
                             <SelectTrigger className='w-64'>

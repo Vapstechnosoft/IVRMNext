@@ -54,13 +54,15 @@ export default function MasterSubMenuINSPage() {
 
     const institutionId = methods.watch('institution');
     const mainMenuId = methods.watch('mainMenu');
+    const moduleId = methods.watch('module');
 
     // Fetch Saved Grid (Bottom)
     useEffect(() => {
         const fetchGrid = async () => {
             try {
                 const mi_id = institutionId ? Number.parseInt(institutionId) : 0;
-                const response = await withLoading(() => getMasterSubMenuINSList(mi_id));
+                const ivrmm_id = moduleId ? Number.parseInt(moduleId) : 0;
+                const response = await withLoading(() => getMasterSubMenuINSList(mi_id,ivrmm_id));
                 if (response.success && response.data?.gridDetails) {
                     setGridData(response.data.gridDetails);
                 } else {
@@ -71,7 +73,7 @@ export default function MasterSubMenuINSPage() {
             }
         };
         fetchGrid();
-    }, [institutionId, gridRefreshKey, withLoading]);
+    }, [institutionId,moduleId, gridRefreshKey, withLoading]);
 
     // Fetch Sub Menu List (Middle) when Main Menu is selected
     useEffect(() => {
