@@ -66,7 +66,7 @@ export default function PrivilegesPage() {
         parseAsInteger.withOptions({ shallow: false }).withDefault(10)
     );
     const [searchQuery, setSearchQuery] = useQueryState(
-        tableSearchVariables.search,
+        'role_privileges_search',
         parseAsString.withOptions({ shallow: false }).withDefault('')
     );
 
