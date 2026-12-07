@@ -314,7 +314,8 @@ export const FEES_QUERY_KEYS = {
     FEE_INCOME_TAX_REPORT_CLASS: 'fee_income_tax_report_class',
     FEE_INCOME_TAX_REPORT_SECTION: 'fee_income_tax_report_section',
     FEE_INCOME_TAX_REPORT_STUDENTS: 'fee_income_tax_report_students',
-    FEE_INCOME_TAX_REPORT_RESULT: 'fee_income_tax_report_result'
+    FEE_INCOME_TAX_REPORT_RESULT: 'fee_income_tax_report_result',
+    FEE_MONTHLY_COLLECTION_DETAILS: 'fee_monthly_collection_details'
 };
 
 export const EXAM_QUERY_KEYS = {
