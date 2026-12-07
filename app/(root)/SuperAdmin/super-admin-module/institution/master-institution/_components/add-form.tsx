@@ -143,7 +143,7 @@ const faxField = register('mI_FaxNo');
                 ivrmmC_Id: initialData.ivrmmC_Id,
                 ivrmmS_Id: initialData.ivrmmS_Id,
                 mI_Pincode: initialData.mI_Pincode ? String(initialData.mI_Pincode) : '',
-                mI_FaxNo: initialData.mI_FaxNo || 0,
+                mI_FaxNo: (initialData.mI_FaxNo || 0),
                 mI_Name: initialData.mI_Name || '',
                 mI_Affiliation: initialData.mI_Affiliation || '',
                 mI_Subdomain: initialData.mI_Subdomain || '',
@@ -210,7 +210,54 @@ const faxField = register('mI_FaxNo');
 
     const onSubmit = async (data: FormFields) => {
         try {
-            const response = await saveMasterInstitution(data);
+            const now = new Date().toISOString();
+            const institutionId = data.mI_Id ?? 0;
+            const payload = {
+                createdDate: initialData?.createdDate ?? now,
+                updatedDate: now,
+                mI_Id: institutionId,
+                mO_Id: data.mO_Id,
+                mI_Name: data.mI_Name,
+                mI_Type: data.mI_OrganisationType,
+                mI_Affiliation: data.mI_Affiliation,
+                mI_Address1: data.mI_Address1,
+                mI_Address2: data.mI_Address2,
+                mI_Address3: data.mI_Address3,
+                ivrmmcT_Name: data.ivrmmcT_Name,
+                mI_Subdomain: data.mI_Subdomain,
+                mI_AboutInstitute: data.mI_AboutInstitute ?? '',
+                mI_ContactDetails: data.mI_ContactDetails ?? '',
+               mI_FaxNo: (data.mI_FaxNo ?? 0).toString(),
+                mI_Pincode: data.mI_Pincode,
+                userId: 0,
+                sessionMI_Id: 0,
+                ivrM_OTP_ADMNO: '',
+                phones: data.phones.map((phone) => ({
+                    mipN_Id: 0,
+                    mI_Id: institutionId,
+                    mipN_PhoneNo: Number(phone.mipN_PhoneNo)
+                })),
+                mobiles: data.mobiles.map((mobile) => ({
+                    mimN_Id: 0,
+                    mI_Id: institutionId,
+                    mimN_MobileNo: Number(mobile.mimN_MobileNo)
+                })),
+                emails: data.emails.map((email) => ({
+                    miE_Id: 0,
+                    mI_Id: institutionId,
+                    miE_EmailId: email.miE_EmailId
+                })),
+                alertemails: (data.emails1 ?? []).map((email) => ({
+                    mI_SMSAlertToemailids: email.mI_SMSAlertToemailids
+                })),
+                selectedvc: (data.vcDetails ?? [])
+                    .filter((vc) => vc.checkedvalue)
+                    .map((vc) => ({
+                        mvidcoN_Id: vc.mvidcoN_Id,
+                        mvidconinT_HostedURL: vc.mvidconinT_HostedURL ?? ''
+                    }))
+            };
+            const response = await saveMasterInstitution(payload);
             if (!response.success) {
                 toast.error(response.message || (initialData ? 'Failed to update institution' : 'Failed to add institution'));
                 return;

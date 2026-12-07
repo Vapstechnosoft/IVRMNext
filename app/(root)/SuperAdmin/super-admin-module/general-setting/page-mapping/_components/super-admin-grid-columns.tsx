@@ -27,7 +27,8 @@ export const superAdminGridColumns: ColumnDef<IPageMappingData>[] = [
             const meta = table.options.meta as any;
             return (
                 <div className='flex justify-center'>
-                    <button onClick={() => meta?.handleRemove?.(row.original)} className='text-red-500 hover:text-red-700' title='Remove'>
+                    {/* biome-ignore lint/a11y/useButtonType: <explanation> */}
+<button onClick={() => meta?.handleRemove?.(row.original)} className='text-red-500 hover:text-red-700' title='Remove'>
                         <Trash2 size={18} />
                     </button>
                 </div>

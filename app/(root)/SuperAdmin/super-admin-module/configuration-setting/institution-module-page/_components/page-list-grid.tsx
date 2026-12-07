@@ -10,10 +10,10 @@ import { useEffect, useState } from 'react';
 
 interface PageListGridProps {
     data: PageDTO[];
-    onAddToCart: (item: PageDTO, index: number) => void;
+    onPageSelectionChange: (item: PageDTO, checked: boolean) => void;
 }
 
-export default function PageListGrid({ data: initialData, onAddToCart }: PageListGridProps) {
+export default function PageListGrid({ data: initialData, onPageSelectionChange }: PageListGridProps) {
     const [data, setData] = useState<PageDTO[]>(initialData);
     const [isOpen, setIsOpen] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
@@ -48,10 +48,8 @@ export default function PageListGrid({ data: initialData, onAddToCart }: PageLis
     const toggleItem = (id: number, checked: boolean) => {
         const newData = data.map((item) => (item.ivrmP_Id === id ? { ...item, checked } : item));
         setData(newData);
-        if (checked) {
-            const item = data.find((i) => i.ivrmP_Id === id);
-            if (item) onAddToCart(item, 0); // Passing 0 index for now, or true index if needed
-        }
+        const item = data.find((page) => page.ivrmP_Id === id);
+        if (item) onPageSelectionChange(item, checked);
     };
 
     return (
