@@ -12,6 +12,14 @@ export const ColumnValue = [
         columnName: 'TC No.'
     },
     {
+        columnID: 'ASMCL_ClassName',
+        columnName: 'Leaving Class'
+    },
+    {
+        columnID: 'ASTC_ASMCL_ID',
+        columnName: 'Admission Class Name'
+    },
+    {
         columnID: 'ASTC_LeavingReason',
         columnName: 'Leaving Reason'
     },
