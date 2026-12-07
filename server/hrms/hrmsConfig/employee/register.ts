@@ -1,7 +1,7 @@
 'use server';
 
 import { extractListData, normalizeEmployeeList } from '@/app/(root)/hrms/employee/_components/employee-register-helper';
-import { type ApiResponse, api } from '@/lib/apiService';
+import { type ApiResponse, api, getSearchParamsUrl } from '@/lib/apiService';
 import { auth } from '@/lib/auth';
 import type { ApiSearchparams } from '@/types';
 import type {
@@ -32,6 +32,10 @@ import type {
     IStateDropdown,
     ITeachingTypeDropdown
 } from '@/types/hrms/hrms-config/employee';
+import type {
+    HRAuthorizationEditDetails,
+    HRAuthorizationSaveRequest
+} from '@/types/hrms/hr-authorization';
 
 // ==================== Dropdown Endpoints ====================
 
@@ -819,5 +823,115 @@ export async function getEmployeeEarningsDeductions(hrme_id: number): Promise<Ap
     } catch (error: any) {
         console.error('❌ [API ERROR] getEmployeeEarningsDeductions:', error);
         return { success: false, message: 'Failed to fetch earnings/deductions', data: [] };
+    }
+}
+
+
+
+export async function getProcessPrivilages(): Promise<ApiResponse<any[]>> {
+    const url = '/api/MasterDropDown/get_hr_process_privilages';
+    try {
+        const response = await api.get<any[]>('hrms', url);
+        return response;
+    } catch (error) {
+        console.error('❌ [API ERROR] Failed to fetch Grade Dropdown:', error);
+        return { success: false, message: 'Failed to fetch Grade Dropdown', data: [] };
+    }
+}
+
+
+export async function getStaffDetails(): Promise<ApiResponse<any[]>> {
+    const url = '/api/MasterDropDown/get_hr_staff_details';
+    try {
+        const response = await api.get<any[]>('hrms', url);
+        return response;
+    } catch (error) {
+        console.error('❌ [API ERROR] Failed to fetch Grade Dropdown:', error);
+        return { success: false, message: 'Failed to fetch Grade Dropdown', data: [] };
+    }
+}
+
+
+/**
+ * Get HR authorization grid data
+ * GET /api/HRAuthorizationProcessPrivilege/get_hr_authorization_grid
+ */
+export async function getHRAuthorization(searchParams?: ApiSearchparams): Promise<ApiResponse<any>> {
+    const queryParams = getSearchParamsUrl(
+        searchParams ?? {},
+        'hrmgT_EmployeeGroupType,hrmD_DepartmentName,hrmdeS_DesignationName,hrmG_GradeName,hrmE_EmployeeFirstName'
+    );
+    const url = `/api/HRAuthorizationProcessPrivilege/get_hr_authorization_grid?${queryParams}`;
+    try{
+        const response = await api.get<any>('hrms', url);
+        return response;
+    } catch (error) {
+        console.error('❌ [API ERROR] Failed to fetch HR Authorization Grid:', error);
+        return { success: false, message: 'Failed to fetch HR Authorization Grid', data: [] };
+    }
+
+}
+
+/**
+ * Get HR authorization details for editing
+ * POST /api/HRAuthorizationProcessPrivilege/get_hr_process_Id/{hrpaoN_Id}
+ */
+export async function getHRAuthorizationById(hrpaoN_Id: number): Promise<ApiResponse<HRAuthorizationEditDetails[]>> {
+    const url = `/api/HRAuthorizationProcessPrivilege/get_hr_process_Id/${hrpaoN_Id}`;
+    try {
+        return await api.post<HRAuthorizationEditDetails[]>('hrms', url);
+    } catch (error) {
+        console.error('❌ [API ERROR] Failed to fetch HR Authorization details:', error);
+        return {
+            success: false,
+            message: 'Failed to fetch HR Authorization details',
+            data: []
+        };
+    }
+}
+
+/**
+ * Delete HR authorization process
+ * POST /api/HRAuthorizationProcessPrivilege/delete_hr_process/{hrpA_Id}/{hrpaoN_Id}
+ */
+export async function deleteHRAuthorization(hrpA_Id: number, hrpaoN_Id: number): Promise<ApiResponse<unknown>> {
+    const url = `/api/HRAuthorizationProcessPrivilege/delete_hr_process/${hrpA_Id}/${hrpaoN_Id}`;
+    try {
+        return await api.post<unknown>('hrms', url);
+    } catch (error) {
+        console.error('❌ [API ERROR] Failed to delete HR Authorization:', error);
+        return {
+            success: false,
+            message: 'Failed to delete HR Authorization',
+            data: null
+        };
+    }
+}
+
+/**
+ * Save HR authorization configuration
+ * POST /api/HRAuthorizationProcessPrivilege/savedata
+ */
+export async function saveHRAuthorization(payload: HRAuthorizationSaveRequest): Promise<ApiResponse<unknown>> {
+    const url = '/api/HRAuthorizationProcessPrivilege/save_configuration';
+    console.log('📡 [API DEBUG] Saving HR Authorization with payload:', JSON.stringify(payload, null, 2));
+    try {
+        const response = await api.post<any>('hrms', url, payload);
+        const result = typeof response === 'string' ? JSON.parse(response) : response;
+        const success =
+            result?.success === true ||
+            String(result?.success).toLowerCase() === 'true' ||
+            result?.returnval === true ||
+            String(result?.returnval).toLowerCase() === 'true';
+
+        return {
+            success,
+            message: result?.message || result?.returnMsg,
+            data: result?.data
+        };
+    } catch (error) {
+        const message = error instanceof Error ? error.message : 'Failed to save HR authorization';
+        console.error('❌ [API ERROR] Failed to save HR authorization:', error);
+        throw new Error(message);
     }
 }
