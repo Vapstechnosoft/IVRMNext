@@ -550,6 +550,14 @@ export async function getUserAccessibleModules() {
                                     title: 'AI Career Guidance',
                                     description: 'Explore personalized career paths, streams, entrance exams, and roadmaps using AI'
                                 },
+                                {
+                                    id: 7,
+                                    name: 'AI Revision Assistant',
+                                    icon: 'Layers',
+                                    url: '/iframe/ai-revision-assistant',
+                                    title: 'AI Revision Assistant',
+                                    description: 'Upload study material to extract key topics and generate revision flashcards'
+                                },
                                 ...(showPsychometricTest
                                     ? [
                                           {
@@ -779,7 +787,7 @@ export async function getUserAccessibleModules() {
                                     url: '/SuperAdmin/super-admin-module/configuration-setting/mobileroleprivileges',
                                     title: 'Mobile APP Master Role Privileges',
                                     description: 'Mobile APP Master Role Privileges'
-                                },
+                                }
                                 // {
                                 //     id: 40011,
                                 //     name: 'Cumulative Subject',

@@ -9,6 +9,7 @@ export const PAGE_KEYWORDS: Record<string, string[]> = {
     'Student Dashboard': ['profile', 'home', 'overview', 'summary'],
     'AI Question Paper Generator': ['exam', 'test', 'quiz', 'creator', 'automation'],
     'AI Career Guidance': ['career guidance', 'career counselor', 'stream selection', 'college', 'entrance exams', 'future careers'],
+    'AI Revision Assistant': ['revision assistant', 'flashcards', 'study cards', 'key topics', 'active recall', 'notes revision'],
 
     // Admission Module - Section Allotment
     'Delete Student Section': ['remove section', 'unassign section', 'delete section allotment'],

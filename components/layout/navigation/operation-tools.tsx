@@ -22,8 +22,7 @@ export function OperationTools() {
     const pathname = usePathname();
     const { data: session } = useSession();
     const roleUpper = ((session as any)?.role || '').toString().toUpperCase();
-    const isStudentSession =
-        roleUpper.includes('STUDENT') || roleUpper.includes('ADMIN') || Number((session as any)?.amst_id || 0) > 0;
+    const isStudentSession = roleUpper.includes('STUDENT') || roleUpper.includes('ADMIN') || Number((session as any)?.amst_id || 0) > 0;
 
     // Close menu when route changes
     React.useEffect(() => {
@@ -66,12 +65,11 @@ export function OperationTools() {
 
     const selectedModule = React.useMemo(() => {
         const mod = accessibleModules?.data?.find((m: any) => m.id === selectedModuleId);
-        const lowerPath = (pathname || '').toLowerCase();
-        const isStudentOrAdminPortal =
-            isStudentSession || lowerPath.includes('/studentportal') || lowerPath.includes('/school-admin');
-        if (!mod || mod.name?.toLowerCase() !== 'ai edge' || !isStudentOrAdminPortal) {
+        if (!mod || mod.name?.toLowerCase() !== 'ai edge') {
             return mod;
         }
+        const lowerPath = (pathname || '').toLowerCase();
+        const isStudentOrAdminPortal = isStudentSession || lowerPath.includes('/studentportal') || lowerPath.includes('/school-admin');
         return {
             ...mod,
             menu: mod.menu?.map((menu: any, mIdx: number) =>
@@ -80,23 +78,47 @@ export function OperationTools() {
                           ...menu,
                           sub_menu: menu.sub_menu?.map((sub: any, sIdx: number) => {
                               if (sIdx !== 0) return sub;
-                              const alreadyHas = sub.pages?.some((p: any) => p.url?.includes('psychometric-test'));
-                              return alreadyHas
-                                  ? sub
-                                  : {
-                                        ...sub,
-                                        pages: [
-                                            ...(sub.pages || []),
-                                            {
-                                                id: 5,
-                                                name: 'Psychometric Test',
-                                                icon: 'BrainCircuit',
-                                                url: '/StudentPortal/psychometric-test',
-                                                title: 'AI Psychometric Test',
-                                                description: 'AI-powered aptitude, learning style, and career discovery assessment'
-                                            }
-                                        ]
-                                    };
+                              let pages = sub.pages || [];
+                              if (!pages.some((p: any) => p.url?.includes('ai-career-guidance'))) {
+                                  pages = [
+                                      ...pages,
+                                      {
+                                          id: 6,
+                                          name: 'AI Career Guidance',
+                                          icon: 'GraduationCap',
+                                          url: '/iframe/ai-career-guidance',
+                                          title: 'AI Career Guidance',
+                                          description: 'Explore personalized career paths, streams, entrance exams, and roadmaps using AI'
+                                      }
+                                  ];
+                              }
+                              if (!pages.some((p: any) => p.url?.includes('ai-revision-assistant'))) {
+                                  pages = [
+                                      ...pages,
+                                      {
+                                          id: 7,
+                                          name: 'AI Revision Assistant',
+                                          icon: 'Layers',
+                                          url: '/iframe/ai-revision-assistant',
+                                          title: 'AI Revision Assistant',
+                                          description: 'Upload study material to extract key topics and generate revision flashcards'
+                                      }
+                                  ];
+                              }
+                              if (isStudentOrAdminPortal && !pages.some((p: any) => p.url?.includes('psychometric-test'))) {
+                                  pages = [
+                                      ...pages,
+                                      {
+                                          id: 5,
+                                          name: 'Psychometric Test',
+                                          icon: 'BrainCircuit',
+                                          url: '/StudentPortal/psychometric-test',
+                                          title: 'AI Psychometric Test',
+                                          description: 'AI-powered aptitude, learning style, and career discovery assessment'
+                                      }
+                                  ];
+                              }
+                              return { ...sub, pages };
                           })
                       }
                     : menu
