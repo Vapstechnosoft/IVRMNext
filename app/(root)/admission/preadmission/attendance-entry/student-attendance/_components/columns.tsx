@@ -54,7 +54,7 @@ export const getStudentAttendanceColumns = (
                             type='number'
                             step='0.5'
                             className='w-20 text-center'
-                            value={row.original.pdays || ''}
+                            value={row.original.pdays ?? ''}
                             onChange={(e) => updateStudent(row.original.amsT_Id, 'pdays', Number.parseFloat(e.target.value) || 0)}
                         />
                     </div>
@@ -109,7 +109,7 @@ export const getStudentAttendanceColumns = (
         baseColumns.push({
             id: 'attendance',
             accessorKey: 'selected',
-            header: ({ column, table }) => (
+            header: ({ table }) => (
                 <div className='flex flex-col items-center justify-center gap-1'>
                     <span className='text-center font-bold text-black'>Attendance</span>
                     <Checkbox

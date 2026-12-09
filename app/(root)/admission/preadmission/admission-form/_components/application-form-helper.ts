@@ -73,6 +73,62 @@ const toArray = (val: unknown): any[] => {
     return [];
 };
 
+export const firstNonEmptyArray = <T = any>(...values: unknown[]): T[] => {
+    for (const value of values) {
+        const array = toArray(value);
+        if (array.length > 0) return array as T[];
+    }
+    return [];
+};
+
+export const formatPhoneForBind = (rawPhone: unknown, rawCountryCode?: unknown): string => {
+    const phoneArray = toArray(rawPhone);
+    const phoneEntry = phoneArray.length > 0 ? phoneArray[0] : rawPhone;
+    const phoneRecord = phoneEntry && typeof phoneEntry === 'object' ? (phoneEntry as Record<string, unknown>) : undefined;
+    const phoneValue = phoneRecord
+        ? (phoneRecord.amsT_MobileNo ??
+          phoneRecord.amstsmS_MobileNo ??
+          phoneRecord.AMSTSMS_MobileNo ??
+          phoneRecord.mobileNo ??
+          phoneRecord.MobileNo ??
+          phoneRecord.mobileNumber ??
+          phoneRecord.MobileNumber ??
+          phoneRecord.phone ??
+          phoneRecord.guardianPhone)
+        : phoneEntry;
+    const countryCodeValue = [
+        rawCountryCode,
+        phoneRecord?.MobileCountryCode,
+        phoneRecord?.amstsmS_CountryCode,
+        phoneRecord?.AMSTSMS_CountryCode,
+        phoneRecord?.countryCode,
+        phoneRecord?.mobileCountryCode,
+        phoneRecord?.countryDialCode,
+        phoneRecord?.dialCode,
+        phoneRecord?.guardianCountryCode
+    ].find((value) => value != null && String(value).trim() !== '');
+    const phone = String(phoneValue ?? '').trim();
+    if (!phone || phone === '0') return '';
+
+    const digits = phone.replace(/\D/g, '');
+    if (!digits) return '';
+
+    const countryCode = String(countryCodeValue ?? '').replace(/\D/g, '');
+    if (countryCode) {
+        const localNumber =
+            digits === countryCode
+                ? ''
+                : digits.startsWith(countryCode) && (phone.startsWith('+') || digits.length > 10)
+                  ? digits.slice(countryCode.length)
+                  : digits;
+        return `+${countryCode}${localNumber ? ` ${localNumber}` : ''}`;
+    }
+
+    if (phone.startsWith('+')) return `+${digits}`;
+
+    return phone;
+};
+
 /**
  * Builds a lookup map of asmaY_Id -> asmaY_Order from an academic year list.
  */

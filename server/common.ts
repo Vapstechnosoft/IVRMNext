@@ -1014,6 +1014,15 @@ export async function getUserAccessibleModules() {
             }
         });
 
+        const getSubModulesByParent = (moduleId: number, parentId: number): any[] => {
+            const matchingSubModules = subByParentKey.get(getMenuKey(moduleId, parentId));
+            if (matchingSubModules?.length) return matchingSubModules;
+
+            return (subByParentId.get(parentId) || []).filter(
+                (sub) => Number(sub.moduleId ?? sub.ivrmM_Id ?? moduleId) === moduleId
+            );
+        };
+
         // Pre-index pages by composite key (moduleId_menuId) and fallback menuId
         const pagesByMenuKey = new Map<string, any[]>();
         const pagesByMenuId = new Map<number, any[]>();
@@ -1056,12 +1065,7 @@ export async function getUserAccessibleModules() {
 
         // Recursive submenu builder
         function buildSubMenu(moduleId: number, menuId: number): any[] {
-            const compKey = getMenuKey(moduleId, menuId);
-            let children = subByParentKey.get(compKey);
-            if (!children || children.length === 0) {
-                children = subByParentId.get(menuId) || [];
-            }
-            children = [...children].sort(sortByOrder);
+            const children = [...getSubModulesByParent(moduleId, menuId)].sort(sortByOrder);
 
             const validChildren: any[] = [];
             for (const sub of children) {
@@ -1075,9 +1079,7 @@ export async function getUserAccessibleModules() {
                 }
 
                 // Check child submenu recursively
-                const childSubCompKey = getMenuKey(subModuleId, subMenuId);
-                const hasGrandChildren =
-                    (subByParentKey.get(childSubCompKey)?.length || 0) > 0 || (subByParentId.get(subMenuId)?.length || 0) > 0;
+                const hasGrandChildren = getSubModulesByParent(subModuleId, subMenuId).length > 0;
 
                 let subMenuItems: any[] = [];
                 if (hasGrandChildren) {
