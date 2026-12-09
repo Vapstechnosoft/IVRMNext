@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAcademicYearMasterConfiguration } from '@/hooks/admission/preadmission/useConfigurations';
+import { useAcademicYearDropdown } from '@/hooks/admission/preadmission/useMasters';
 import {
     useActivePreadmissionDetails,
     useCasteDropdown,
@@ -42,7 +43,7 @@ import PhoneInput from 'react-phone-input-2';
 import { toast } from 'sonner';
 import type { z } from 'zod';
 import { IneligibleClassesDialog } from './InEligibleDialog';
-import { normalizePhoneForBind, validateMobileNumber } from './application-form-helper';
+import { firstNonEmptyArray, normalizePhoneForBind, validateMobileNumber } from './application-form-helper';
 
 type FormFields = z.infer<typeof studentApplicationFormUpdateSchema.update>;
 
@@ -216,9 +217,9 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
             // Normalize and bind saved phone numbers so PhoneInput preserves the saved country code (e.g. +91)
             const initialPhoneValues: Record<string, string> = {};
             for (const phoneKey of ['pasR_MobileNo', 'pasR_FatherMobleNo', 'pasR_MotherMobleNo', 'pasR_AltContactNo'] as const) {
-                const { raw, formatted } = normalizePhoneForBind(rowData[phoneKey]);
-                if (raw) {
-                    initialPhoneValues[phoneKey] = raw;
+                const { formatted } = normalizePhoneForBind(rowData[phoneKey]);
+                if (formatted) {
+                    initialPhoneValues[phoneKey] = formatted;
                     setValue(phoneKey as any, formatted);
                 } else {
                     initialPhoneValues[phoneKey] = '';
@@ -259,10 +260,22 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
             if (rowData.previousSchoolDetails?.[0]) {
                 setPreviousSchool(rowData.previousSchoolDetails[0]);
             }
-            const docs = rowData.selectedDocuments || (rowData as any).student_documents || (rowData as any).selecteddocuments;
-            if (docs && Array.isArray(docs) && docs.length > 0) {
-                setUploadedDocuments(docs);
-            }
+            const docs = firstNonEmptyArray(
+                rowData.selectedDocuments,
+                rowData.student_documents,
+                rowData.Student_Documents,
+                rowData.selecteddocuments
+            );
+            setUploadedDocuments(
+                docs.map((doc: any) => ({
+                    ...doc,
+                    pasrD_Id: doc.pasrD_Id ?? doc.PASRD_Id ?? 0,
+                    pasR_Id: doc.pasR_Id ?? doc.PASR_Id ?? 0,
+                    amsmD_Id: Number(doc.amsmD_Id ?? doc.AMSMD_Id ?? 0),
+                    document_Path: doc.document_Path ?? doc.Document_Path ?? '',
+                    documentName: doc.documentName ?? doc.amsmD_DocumentName ?? doc.AMSMD_DocumentName ?? ''
+                }))
+            );
 
             if (rowData.pasR_Student_Pic_Path) {
                 setStudentPhoto({
@@ -344,8 +357,23 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
     const [documentErrors, setDocumentErrors] = useState<Record<number, string>>({});
 
     const { data: activePreadmission } = useActivePreadmissionDetails();
+    const { data: academicYears } = useAcademicYearDropdown();
 
-    const { data: masterConfig } = useAcademicYearMasterConfiguration(activePreadmission?.data?.asmaY_Id ?? 0);
+    const savedAsmayId = Number(rowData?.asmaY_Id ?? rowData?.ASMAY_Id ?? rowData?.asmay_Id ?? rowData?.asmay_id ?? 0);
+    const savedAcademicYear = useMemo(() => {
+        const directYear =
+            rowData?.asmaY_Year ?? rowData?.ASMAY_Year ?? rowData?.asmay_year ?? rowData?.academic_year ?? rowData?.academicYear;
+        if (directYear) return String(directYear);
+        if (savedAsmayId > 0 && Array.isArray(academicYears?.data)) {
+            const matched = academicYears.data.find((year) => Number(year.asmaY_Id) === savedAsmayId);
+            if (matched?.asmaY_Year) {
+                return String(matched.asmaY_Year);
+            }
+        }
+        return '';
+    }, [rowData, savedAsmayId, academicYears]);
+
+    const { data: masterConfig } = useAcademicYearMasterConfiguration(savedAsmayId || (activePreadmission?.data?.asmaY_Id ?? 0));
 
     const { data: religion, isLoading: religionLoading, error: religionError, refetchAll: refetchReligion } = useReligionDropdown();
 
@@ -623,9 +651,8 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
             numberPart = numberPart.slice(0, expected);
         }
 
-        const rawPhone = countryCode + numberPart;
         const formattedPhone = `+${countryCode} ${numberPart}`;
-        setPhoneValues((prev) => ({ ...prev, [fieldName]: rawPhone }));
+        setPhoneValues((prev) => ({ ...prev, [fieldName]: formattedPhone }));
         setValue(fieldName as any, formattedPhone);
 
         const countryDial = String(countryData?.dialCode ?? '');
@@ -1537,7 +1564,7 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
                                                     required
                                                     id='academic_year'
                                                     placeholder='Academic Year'
-                                                    defaultValue={activePreadmission?.data?.asmaY_Year}
+                                                    value={savedAcademicYear}
                                                     className='w-fit font-semibold'
                                                     disabled
                                                 />
@@ -1791,6 +1818,11 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
 
                                                             <PhoneInput
                                                                 country='in'
+                                                                disableCountryGuess={
+                                                                    !String(phoneValues.pasR_MobileNo ?? field.value ?? '')
+                                                                        .trim()
+                                                                        .startsWith('+')
+                                                                }
                                                                 value={
                                                                     phoneValues.pasR_MobileNo ??
                                                                     (field.value != null ? String(field.value) : null)
@@ -2803,6 +2835,11 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
                                                                     <Label htmlFor='pasR_FatherMobleNo'>Mobile No.</Label>
                                                                     <PhoneInput
                                                                         country='in'
+                                                                        disableCountryGuess={
+                                                                            !String(phoneValues.pasR_FatherMobleNo ?? field.value ?? '')
+                                                                                .trim()
+                                                                                .startsWith('+')
+                                                                        }
                                                                         value={
                                                                             phoneValues.pasR_FatherMobleNo ??
                                                                             (field.value != null ? String(field.value) : null)
@@ -3151,6 +3188,11 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
                                                                     <Label htmlFor='pasR_MotherMobleNo'>Mobile No.</Label>
                                                                     <PhoneInput
                                                                         country='in'
+                                                                        disableCountryGuess={
+                                                                            !String(phoneValues.pasR_MotherMobleNo ?? field.value ?? '')
+                                                                                .trim()
+                                                                                .startsWith('+')
+                                                                        }
                                                                         value={
                                                                             phoneValues.pasR_MotherMobleNo ??
                                                                             (field.value != null ? String(field.value) : null)
@@ -3259,6 +3301,11 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
                                                                     <Label htmlFor='pasR_AltContactNo'>Mobile No.</Label>
                                                                     <PhoneInput
                                                                         country='in'
+                                                                        disableCountryGuess={
+                                                                            !String(phoneValues.pasR_AltContactNo ?? field.value ?? '')
+                                                                                .trim()
+                                                                                .startsWith('+')
+                                                                        }
                                                                         value={
                                                                             phoneValues.pasR_AltContactNo ??
                                                                             (field.value != null ? String(field.value) : null)
