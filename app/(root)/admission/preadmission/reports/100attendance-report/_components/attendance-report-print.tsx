@@ -21,7 +21,7 @@ export const AttendanceReportPrint = forwardRef<HTMLDivElement, AttendanceReport
         const logo = data?.AMC_logo?.[0]?.amC_FilePath || '';
 
         return (
-            <div ref={ref} className='p-8 print:p-4'>
+            <div ref={ref} className='printable-content bg-white p-8 text-black print:p-4'>
                 <div className='mb-6 flex flex-col items-center justify-center text-center'>
                     {logo && <img src={logo} alt='School Logo' className='mb-4 max-h-24' />}
                     <h2 className='font-bold text-xl uppercase'>100% Attendance Report For Year {yearName}</h2>
