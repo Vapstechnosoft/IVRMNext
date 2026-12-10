@@ -1197,23 +1197,24 @@ export default function AddStudentAdmissionForm({
         } catch (e) {
             console.error('nextStep logging failed', e);
         }
-        // Step 1: enforce the exact mobile-number length before any schema
+        // Step 1: enforce the mobile-number length before any schema
         // validation or API call. react-hook-form's schema validation can clear
         // a manual setError(), so this check must be performed directly here.
         if (currentStep === 1) {
             const mobileValue = String(getValues('amsT_MobileNo') ?? phoneValues.amsT_MobileNo ?? '');
             const mobileInfo = phoneExpectedInfo.amsT_MobileNo;
             const dialCode = String(mobileInfo?.dial ?? '91').replace(/\D/g, '');
-            const expectedLength = mobileInfo?.expected ?? 10;
+            const minimumLength = 6;
+            const maximumLength = 15;
 
             let mobileDigits = mobileValue.replace(/\D/g, '');
             if (dialCode && mobileDigits.startsWith(dialCode)) {
                 mobileDigits = mobileDigits.slice(dialCode.length);
             }
 
-            if (mobileDigits.length !== expectedLength) {
+            if (mobileDigits.length < minimumLength || mobileDigits.length > maximumLength) {
                 const countryName = mobileInfo?.name ?? 'India';
-                const message = `Mobile number must be exactly ${expectedLength} digits for ${countryName}`;
+                const message = `Mobile number must be between ${minimumLength} and ${maximumLength} digits for ${countryName}`;
 
                 setError('amsT_MobileNo', {
                     type: 'manual',
@@ -4130,24 +4131,25 @@ export default function AddStudentAdmissionForm({
                                                                     name='amsT_MobileNo'
                                                                     type='text'
                                                                     inputMode='numeric'
-                                                                    placeholder='Enter 10-digit mobile number'
+                                                                    maxLength={15}
+                                                                    placeholder='Enter up to 15-digit mobile number'
                                                                     value={(() => {
                                                                         const d = String(field.value ?? '').replace(/\D/g, '');
-                                                                        return d.length > 10 ? d.slice(-10) : d;
+                                                                        return d.length > 15 ? d.slice(-15) : d;
                                                                     })()}
                                                                     onChange={(e) => {
                                                                         const rawDigits = e.target.value.replace(/\D/g, '');
-                                                                        const trimmed = rawDigits.slice(0, 10);
+                                                                        const trimmed = rawDigits.slice(0, 15);
                                                                         field.onChange(trimmed);
                                                                         setValue(
                                                                             'mobileNos',
                                                                             trimmed ? [{ amsT_MobileNo: trimmed, amstsmS_CountryCode: '91' }] : [],
                                                                             { shouldDirty: true }
                                                                         );
-                                                                        if (rawDigits.length > 10) {
+                                                                        if (rawDigits.length > 15) {
                                                                             setError('amsT_MobileNo', {
                                                                                 type: 'manual',
-                                                                                message: 'Mobile number cannot exceed 10 digits'
+                                                                                message: 'Mobile number cannot exceed 15 digits'
                                                                             });
                                                                         } else {
                                                                             clearErrors('amsT_MobileNo');

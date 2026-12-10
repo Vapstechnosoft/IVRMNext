@@ -138,14 +138,12 @@ export const studentAdmissionFormSchema = {
                     if (!val) return false;
                     // Strip country code (e.g. "+91 ") and spaces/dashes, keep only digits after dial code
                     const digitsOnly = val.replace(/\D/g, '');
-                    // For India (+91) the national number is the last 10 digits
                     // For other countries the number stored as "+(dialCode) (nationalNumber)"
-                    // We validate by checking national number part length is exactly 10
                     const spaceIdx = val.indexOf(' ');
                     const nationalPart = spaceIdx !== -1 ? val.slice(spaceIdx + 1).replace(/\D/g, '') : digitsOnly;
-                    return nationalPart.length === 10;
+                    return nationalPart.length >= 6 && nationalPart.length <= 15;
                 },
-                { message: 'Mobile number must be exactly 10 digits' }
+                { message: 'Mobile number must be between 6 and 15 digits' }
             )
             .refine(
                 (val) => {
