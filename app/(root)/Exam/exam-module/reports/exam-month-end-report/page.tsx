@@ -9,12 +9,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useMasterOrderedExamDropdownList } from '@/hooks/exam/exammodule/usemasters';
 import { useAcademicYearDropdown } from '@/hooks/fees/useMasters';
+import { feeReceiptLogo } from '@/hooks/fees/useReports';
 import { type ExamMonthEndReportFormValues, examMonthEndReportSchema } from '@/schemas/exam/exam-module/reports';
 import { getInitialData, getReportData } from '@/server/exam/exam-module/reports/exam-month-end-report';
-import { getMasterInstitution } from '@/server/exam/exam-module/reports/vvehpc_exam-report-card';
-import type { IMasterInstitution, Institution } from '@/types/exam/exam-module/report';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Loader2, Printer } from 'lucide-react';
+import { useSession } from 'next-auth/react';
 import { useEffect, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -79,9 +79,10 @@ export default function ExamMonthEndReportPage() {
     const [selectedYear, setSelectedYear] = useState('');
     const [selectedMonth, setSelectedMonth] = useState('');
     const [selectedExam, setSelectedExam] = useState('');
-    const [institution, setInstitution] = useState<IMasterInstitution | Institution | null>(null);
+    const { data: session } = useSession();
+    const { data: logoData } = feeReceiptLogo();
     const { data: academicYear, isLoading: academicYearLoading } = useAcademicYearDropdown();
-    const { data: examData, isLoading: examDataLoading } = useMasterOrderedExamDropdownList();
+    const { data: examData } = useMasterOrderedExamDropdownList();
     const printRef = useRef<HTMLDivElement>(null);
 
     const {
@@ -108,13 +109,31 @@ export default function ExamMonthEndReportPage() {
     }, [reportData]);
 
     const ienameValue = watch('iename');
-    const institutionName = institution?.mI_Name?.trim() || '';
-    const institutionLogo = resolveInstitutionLogo(institution?.mI_Logo);
+    const logoPayload = (logoData as any)?.data !== undefined ? (logoData as any).data : logoData;
+    const logoList = Array.isArray(logoPayload)
+        ? logoPayload
+        : logoPayload?.institutionlist || logoPayload?.logoList || logoPayload?.data || (logoPayload ? [logoPayload] : []);
+    const matchingInstitution = Array.isArray(logoList)
+        ? logoList.find((item: any) => Number(item.mI_Id || item.mi_id || item.MI_Id) === Number(session?.mi_id)) || logoList[0]
+        : null;
+    const apiLogo =
+        matchingInstitution?.mI_logo ||
+        matchingInstitution?.mI_Logo ||
+        matchingInstitution?.mi_logo ||
+        matchingInstitution?.mi_Logo ||
+        matchingInstitution?.MI_Logo ||
+        matchingInstitution?.logo ||
+        matchingInstitution?.logopath ||
+        matchingInstitution?.logoPath ||
+        matchingInstitution?.mI_LogoPath ||
+        matchingInstitution?.institution_logo;
+    const institutionName = session?.mi_name?.trim() || '';
+    const institutionLogo = resolveInstitutionLogo(session?.mi_logo || apiLogo);
 
     useEffect(() => {
         const fetchInitialData = async () => {
             try {
-                const [data, institutionRes] = await Promise.all([getInitialData(), getMasterInstitution()]);
+                const data = await getInitialData();
 
                 if (data.monthlist && data.monthlist.length > 0) {
                     setMonthList(data.monthlist);
@@ -123,10 +142,6 @@ export default function ExamMonthEndReportPage() {
                 }
                 if (data.acdlist && data.acdlist.length > 0) setInitialAcademicYears(data.acdlist);
                 if (data.examlist && data.examlist.length > 0) setInitialExams(data.examlist);
-
-                if (institutionRes?.success) {
-                    setInstitution(institutionRes.data);
-                }
             } catch (error) {
                 console.error('Error fetching initial data', error);
                 toast.error('Failed to load initial data');
@@ -233,7 +248,6 @@ export default function ExamMonthEndReportPage() {
         const printHeader = `
             <div class="header-container">
                 ${institutionLogo ? `<div class="logo-container"><img src="${escapeHtml(institutionLogo)}" alt="${escapeHtml(institutionName || 'Institution')} Logo" class="logo"></div>` : ''}
-                ${institutionName ? `<div class="school-details"><div class="school-name">${escapeHtml(institutionName)}</div></div>` : ''}
             </div>
             <div class="report-title" style="text-align: center; font-weight: bold; font-size: 16px; margin-top: 10px; text-transform: uppercase;">EXAM MODULE</div>
             <div class="sub-title" style="text-align: center; font-weight: bold; font-size: 14px; color: #0066cc; margin: 2px 0 10px 0; text-transform: uppercase;">${selectedExam} ${selectedMonth} MONTH END REPORT</div>
@@ -264,11 +278,8 @@ export default function ExamMonthEndReportPage() {
                             <style>
                                 @page { size: A4; margin: 10mm; }
                                 body { font-family: 'Times New Roman', serif; padding: 0; margin: 0; transform: scale(0.85); transform-origin: top center; width: 100%;  } /* Scaled to 0.85 + width compensation (100/0.85 ≈ 117%) */
-                                .header-container { display: flex; align-items: center; justify-content: center; gap: 16px; margin-bottom: 5px; border-bottom: 2px solid #ccc; padding-bottom: 5px; }
+                                .header-container { display: flex; align-items: center; justify-content: center; margin-bottom: 5px; border-bottom: 2px solid #ccc; padding-bottom: 5px; }
                                 .logo { height: 80px; width: auto; object-fit: contain; }
-                                .school-details { text-align: center; width: 100%; }
-                                .school-name { font-size: 24px; font-weight: bold; color: #2e57a0; margin: 0; text-transform: capitalize; font-family: sans-serif; }
-                                .address, .email { margin: 2px 0; font-size: 12px; }
                                 .report-title { text-align: center; font-weight: bold; font-size: 14px; margin-top: 10px; }
                                 .sub-title { text-align: center; font-weight: bold; font-size: 12px; margin: 2px 0 10px 0; }
                                 
@@ -561,9 +572,6 @@ export default function ExamMonthEndReportPage() {
                                         alt={`${institutionName || 'Institution'} Logo`}
                                         className='max-h-28 w-auto object-contain md:max-h-32'
                                     />
-                                )}
-                                {institutionName && (
-                                    <h2 className='font-bold text-slate-800 text-xl uppercase tracking-wide'>{institutionName}</h2>
                                 )}
                             </div>
                             <h3 className='text-center font-bold text-slate-800 text-xl uppercase tracking-wide'>EXAM MODULE</h3>
