@@ -199,6 +199,16 @@ const SelectLabel = React.forwardRef<
 ));
 SelectLabel.displayName = SelectPrimitive.Label.displayName;
 
+function getNodeText(node: React.ReactNode): string {
+    if (node === null || node === undefined || typeof node === 'boolean') return '';
+    if (typeof node === 'string' || typeof node === 'number') return String(node);
+    if (Array.isArray(node)) return node.map(getNodeText).join('');
+    if (React.isValidElement(node)) {
+        return getNodeText((node.props as { children?: React.ReactNode })?.children);
+    }
+    return '';
+}
+
 const SelectItem = React.forwardRef<
     React.ElementRef<typeof SelectPrimitive.Item>,
     React.ComponentPropsWithoutRef<typeof SelectPrimitive.Item> & { textValue?: string }
@@ -212,12 +222,7 @@ const SelectItem = React.forwardRef<
         if (!searchQuery || !searchQuery.trim()) return false;
         const q = searchQuery.trim().toLowerCase();
         const val = String(props.value || '').toLowerCase();
-        let text = textValue || '';
-        if (!text && typeof children === 'string') {
-            text = children;
-        } else if (!text && typeof children === 'number') {
-            text = String(children);
-        }
+        const text = textValue || getNodeText(children);
         return !text.toLowerCase().includes(q) && !val.includes(q);
     }, [searchQuery, textValue, children, props.value]);
 

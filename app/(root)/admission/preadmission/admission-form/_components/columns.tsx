@@ -2,6 +2,7 @@
 
 import { format } from 'date-fns';
 
+import { getStatusBadge } from '@/components/extras/helpers/helper';
 import { Button } from '@/components/ui/button';
 import { DataTableColumnHeader } from '@/components/ui/data-table-column-header';
 import { useFormContext } from '@/components/ui/form/form-provider';
@@ -129,6 +130,28 @@ export const studentApplicationColumns: ColumnDef<IadmissionStudentApplicationLi
         accessorKey: 'emailId',
         header: ({ column }) => <DataTableColumnHeader className='text-nowrap font-bold text-blue-600' column={column} title='Email Id' />,
         cell: ({ row }) => <div>{row.getValue('emailId')}</div>,
+        enableSorting: false,
+        enableHiding: true
+    },
+    {
+        accessorKey: 'status',
+        header: ({ column }) => <DataTableColumnHeader className='text-nowrap font-bold text-blue-600' column={column} title='Status' />,
+        cell: ({ row }) => {
+            const raw = row.original as any;
+            const rawStatus = raw?.status ?? raw?.Status;
+            let statusText: string | null = null;
+
+            if (typeof rawStatus === 'string' && rawStatus.trim() !== '') {
+                statusText = rawStatus.trim();
+            } else if (typeof raw?.isActive === 'boolean') {
+                statusText = raw.isActive ? 'Active' : 'Inactive';
+            } else if (typeof raw?.activeFlag === 'boolean') {
+                statusText = raw.activeFlag ? 'Active' : 'Inactive';
+            }
+
+            if (!statusText) return <div>N.A</div>;
+            return <div className='text-nowrap'>{getStatusBadge(statusText)}</div>;
+        },
         enableSorting: false,
         enableHiding: true
     },
