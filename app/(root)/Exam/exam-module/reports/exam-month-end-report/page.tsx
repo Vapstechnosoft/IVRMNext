@@ -9,12 +9,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useMasterOrderedExamDropdownList } from '@/hooks/exam/exammodule/usemasters';
 import { useAcademicYearDropdown } from '@/hooks/fees/useMasters';
+import { feeReceiptLogo } from '@/hooks/fees/useReports';
 import { type ExamMonthEndReportFormValues, examMonthEndReportSchema } from '@/schemas/exam/exam-module/reports';
 import { getInitialData, getReportData } from '@/server/exam/exam-module/reports/exam-month-end-report';
-import { getMasterInstitution } from '@/server/exam/exam-module/reports/vvehpc_exam-report-card';
-import type { IMasterInstitution, Institution } from '@/types/exam/exam-module/report';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Loader2, Printer } from 'lucide-react';
+import { useSession } from 'next-auth/react';
 import { useEffect, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -45,6 +45,31 @@ const FALLBACK_MONTHS = [
     { ivrM_Month_Id: 12, ivrM_Month_Name: 'December' }
 ];
 
+const escapeHtml = (value: string) =>
+    value.replace(/[&<>"']/g, (character) => {
+        const entities: Record<string, string> = {
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#39;'
+        };
+        return entities[character];
+    });
+
+const resolveInstitutionLogo = (logo?: string | null) => {
+    const rawLogo = logo?.trim();
+    if (!rawLogo || /^(https?:|data:)/i.test(rawLogo)) return rawLogo || '';
+
+    const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || '';
+    try {
+        const origin = baseUrl ? new URL(baseUrl).origin : '';
+        return `${origin}${rawLogo.startsWith('/') ? '' : '/'}${rawLogo}`;
+    } catch {
+        return rawLogo;
+    }
+};
+
 export default function ExamMonthEndReportPage() {
     const [isLoading, setIsLoading] = useState(true);
     const [monthList, setMonthList] = useState<any[]>([]);
@@ -54,9 +79,10 @@ export default function ExamMonthEndReportPage() {
     const [selectedYear, setSelectedYear] = useState('');
     const [selectedMonth, setSelectedMonth] = useState('');
     const [selectedExam, setSelectedExam] = useState('');
-    const [institution, setInstitution] = useState<IMasterInstitution | Institution | null>(null);
+    const { data: session } = useSession();
+    const { data: logoData } = feeReceiptLogo();
     const { data: academicYear, isLoading: academicYearLoading } = useAcademicYearDropdown();
-    const { data: examData, isLoading: examDataLoading } = useMasterOrderedExamDropdownList();
+    const { data: examData } = useMasterOrderedExamDropdownList();
     const printRef = useRef<HTMLDivElement>(null);
 
     const {
@@ -83,11 +109,31 @@ export default function ExamMonthEndReportPage() {
     }, [reportData]);
 
     const ienameValue = watch('iename');
+    const logoPayload = (logoData as any)?.data !== undefined ? (logoData as any).data : logoData;
+    const logoList = Array.isArray(logoPayload)
+        ? logoPayload
+        : logoPayload?.institutionlist || logoPayload?.logoList || logoPayload?.data || (logoPayload ? [logoPayload] : []);
+    const matchingInstitution = Array.isArray(logoList)
+        ? logoList.find((item: any) => Number(item.mI_Id || item.mi_id || item.MI_Id) === Number(session?.mi_id)) || logoList[0]
+        : null;
+    const apiLogo =
+        matchingInstitution?.mI_logo ||
+        matchingInstitution?.mI_Logo ||
+        matchingInstitution?.mi_logo ||
+        matchingInstitution?.mi_Logo ||
+        matchingInstitution?.MI_Logo ||
+        matchingInstitution?.logo ||
+        matchingInstitution?.logopath ||
+        matchingInstitution?.logoPath ||
+        matchingInstitution?.mI_LogoPath ||
+        matchingInstitution?.institution_logo;
+    const institutionName = session?.mi_name?.trim() || '';
+    const institutionLogo = resolveInstitutionLogo(session?.mi_logo || apiLogo);
 
     useEffect(() => {
         const fetchInitialData = async () => {
             try {
-                const [data, institutionRes] = await Promise.all([getInitialData(), getMasterInstitution()]);
+                const data = await getInitialData();
 
                 if (data.monthlist && data.monthlist.length > 0) {
                     setMonthList(data.monthlist);
@@ -96,10 +142,6 @@ export default function ExamMonthEndReportPage() {
                 }
                 if (data.acdlist && data.acdlist.length > 0) setInitialAcademicYears(data.acdlist);
                 if (data.examlist && data.examlist.length > 0) setInitialExams(data.examlist);
-
-                if (institutionRes?.success) {
-                    setInstitution(institutionRes.data);
-                }
             } catch (error) {
                 console.error('Error fetching initial data', error);
                 toast.error('Failed to load initial data');
@@ -204,13 +246,8 @@ export default function ExamMonthEndReportPage() {
 
         // Construct Header
         const printHeader = `
-            <div class="header-container" style="text-align: center; margin-bottom: 10px;">
-                <div class="logo-container" style="margin-bottom: 8px;">
-                    <img src="/assets/nda_logo.jpg" alt="Notre Dame Academy Logo" class="logo" style="height: 90px; width: auto;">
-                </div>
-                <div class="school-name" style="font-family: serif; font-size: 28px; font-weight: bold; color: #16356e; margin: 0;">Notre Dame Academy</div>
-                <div style="border-bottom: 2px solid #d4af37; margin: 4px auto; width: 80%;"></div>
-                <div class="address" style="font-family: serif; font-size: 13px; color: #333;">Siddheshwar Vidut Nagar, NTPC Township, Fatatewadi, P.O. HOT GI, Solapur-413215</div>
+            <div class="header-container">
+                ${institutionLogo ? `<div class="logo-container"><img src="${escapeHtml(institutionLogo)}" alt="${escapeHtml(institutionName || 'Institution')} Logo" class="logo"></div>` : ''}
             </div>
             <div class="report-title" style="text-align: center; font-weight: bold; font-size: 16px; margin-top: 10px; text-transform: uppercase;">EXAM MODULE</div>
             <div class="sub-title" style="text-align: center; font-weight: bold; font-size: 14px; color: #0066cc; margin: 2px 0 10px 0; text-transform: uppercase;">${selectedExam} ${selectedMonth} MONTH END REPORT</div>
@@ -241,12 +278,8 @@ export default function ExamMonthEndReportPage() {
                             <style>
                                 @page { size: A4; margin: 10mm; }
                                 body { font-family: 'Times New Roman', serif; padding: 0; margin: 0; transform: scale(0.85); transform-origin: top center; width: 100%;  } /* Scaled to 0.85 + width compensation (100/0.85 ≈ 117%) */
-                                .header-container { display: flex; flex-direction: column; align-items: center; justify-content: center; margin-bottom: 5px; border-bottom: 2px solid #ccc; padding-bottom: 5px; position: relative; }
-                                .logo-container { left: 0; top: 0; }
-                                .logo { height: 80px; width: auto; }
-                                .school-details { text-align: center; width: 100%; }
-                                .school-name { font-size: 24px; font-weight: bold; color: #2e57a0; margin: 0; text-transform: capitalize; font-family: sans-serif; }
-                                .address, .email { margin: 2px 0; font-size: 12px; }
+                                .header-container { display: flex; align-items: center; justify-content: center; margin-bottom: 5px; border-bottom: 2px solid #ccc; padding-bottom: 5px; }
+                                .logo { height: 80px; width: auto; object-fit: contain; }
                                 .report-title { text-align: center; font-weight: bold; font-size: 14px; margin-top: 10px; }
                                 .sub-title { text-align: center; font-weight: bold; font-size: 12px; margin: 2px 0 10px 0; }
                                 
@@ -352,10 +385,10 @@ export default function ExamMonthEndReportPage() {
 
     const rawExams = initialExams.length > 0 ? initialExams : examData?.data && examData.data.length > 0 ? examData.data : FALLBACK_EXAMS;
 
-    const examsList = rawExams
+    const examsList: { emE_Id: number; emE_ExamName: string }[] = rawExams
         .map((i: any) => ({
-            emE_Id: i.emE_Id ?? i.EME_Id ?? i.id ?? 0,
-            emE_ExamName: i.emE_ExamName || i.EME_ExamName || i.examName || ''
+            emE_Id: Number(i.emE_Id ?? i.EME_Id ?? i.id ?? 0),
+            emE_ExamName: String(i.emE_ExamName || i.EME_ExamName || i.examName || '')
         }))
         .filter((i: any) => i.emE_Id > 0);
 
@@ -532,12 +565,14 @@ export default function ExamMonthEndReportPage() {
                 <div id='printSectionId' ref={printRef}>
                     <Card className='fade-in-50 slide-in-from-bottom-5 w-full animate-in shadow-lg'>
                         <CardHeader className='border-b pb-4 text-center'>
-                            <div className='mb-2 flex justify-center'>
-                                <img
-                                    src='/assets/nda_logo.jpg'
-                                    alt='Institution Logo'
-                                    className='mx-auto max-h-28 w-auto object-contain md:max-h-32'
-                                />
+                            <div className='mb-2 flex items-center justify-center gap-4'>
+                                {institutionLogo && (
+                                    <img
+                                        src={institutionLogo}
+                                        alt={`${institutionName || 'Institution'} Logo`}
+                                        className='max-h-28 w-auto object-contain md:max-h-32'
+                                    />
+                                )}
                             </div>
                             <h3 className='text-center font-bold text-slate-800 text-xl uppercase tracking-wide'>EXAM MODULE</h3>
                             <h4 className='mt-1 text-center font-bold text-[#0066cc] text-lg uppercase tracking-wide'>

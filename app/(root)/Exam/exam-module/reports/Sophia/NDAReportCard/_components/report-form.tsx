@@ -183,10 +183,17 @@ export default function NDAReportCardForm({
         try {
             const response = await getNDAReportCard(data);
 
-            if (response.success && response.data) {
+            if (response.success && response.hasRecords && response.data) {
                 if (onSuccess) {
-                    await onSuccess(response.data);
+                    await onSuccess({
+                        ...response.data,
+                        selectedExamName: exams.find((exam) => exam.emE_Id === data.emE_Id)?.emE_ExamName || '',
+                        selectedAcademicYear: academicYears.find((year) => year.asmaY_Id === data.asmaY_Id)?.asmaY_Year || ''
+                    });
                 }
+            } else if (response.success) {
+                onClear();
+                toast.error('Records not found');
             } else {
                 toast.error(response.message || 'Failed to fetch report data');
             }
@@ -447,7 +454,7 @@ export default function NDAReportCardForm({
                                 className='min-w-[140px]'>
                                 {isSubmitting ? 'Generating...' : 'Report'}
                             </Button>
-                            <Button
+                            {/* <Button
                                 type='button'
                                 variant='outline'
                                 onClick={() => {
@@ -480,7 +487,7 @@ export default function NDAReportCardForm({
                                 }}
                                 className='min-w-[100px]'>
                                 Update
-                            </Button>
+                            </Button> */}
                             {isReportVisible && (
                                 <Button type='button' onClick={() => window.print()} className='no-print flex items-center gap-2'>
                                     <Printer className='h-4 w-4' /> Print

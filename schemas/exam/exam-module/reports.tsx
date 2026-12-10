@@ -25,7 +25,10 @@ export const cumulativereportSchema = {
 
             // Flags & Remarks
             applicableFlag: z.boolean().default(true).optional(),
-            nonApplicableFlag: z.boolean().default(true).optional()
+            nonApplicableFlag: z.boolean().default(true).optional(),
+            classrank: z.boolean().optional(),
+            sectionrank: z.boolean().optional(),
+            OverallGrade_Flag: z.boolean().optional()
         })
         .superRefine((data, ctx) => {
             // Disallow duplicate subjects
