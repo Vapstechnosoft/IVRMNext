@@ -10,6 +10,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Controller, useFormContext } from 'react-hook-form';
 import PhoneInput from 'react-phone-input-2';
 import 'react-phone-input-2/lib/style.css';
+import { getExpectedPhoneLength, parsePhoneInputChange } from '../application-form-helper';
 
 interface ParentsSectionProps {
     religion: any[];
@@ -47,40 +48,17 @@ export function ParentsSection({ religion, country, allState, allCaste, national
     // Phone helper states local to section for validation feedback
     const [phoneExpectedInfo, setPhoneExpectedInfo] = useState<Record<string, { expected?: number; name?: string; dial?: string }>>({});
 
-    const getExpectedPhoneLength = (countryData: any): number | undefined => {
-        if (!countryData) return undefined;
-        const format = countryData?.format;
-        if (format && typeof format === 'string') {
-            const placeholders = (format.match(/[0-9xX\.\#9]/g) || []).length;
-            if (placeholders > 0) return placeholders;
-        }
-        const dial = String(countryData?.dialCode ?? '').replace(/\D/g, '');
-        const fallback: Record<string, number> = {
-            '91': 10,
-            '1': 10,
-            '44': 10,
-            '61': 9
-        };
-        return fallback[dial] ?? undefined;
-    };
-
     const handlePhoneChange = (phone: string, countryData: any, fieldName: string) => {
-        const countryCode = countryData?.dialCode || '91';
-        let numberPart = phone.replace(/[^\d]/g, '');
-        if (numberPart.startsWith(countryCode)) {
-            numberPart = numberPart.slice(String(countryCode).length);
-        }
-
-        const formattedPhone = phone ? `+${countryCode} ${numberPart}` : '';
+        const expected = getExpectedPhoneLength(countryData);
+        const { formattedPhone, numberPart, countryCode } = parsePhoneInputChange(phone, countryData, expected);
         setValue(fieldName as any, formattedPhone, { shouldValidate: true, shouldDirty: true });
 
-        const expected = getExpectedPhoneLength(countryData);
         setPhoneExpectedInfo((prev) => ({
             ...prev,
             [fieldName]: {
                 expected,
                 name: countryData?.name ?? countryData?.country,
-                dial: String(countryData?.dialCode ?? '')
+                dial: countryCode
             }
         }));
 

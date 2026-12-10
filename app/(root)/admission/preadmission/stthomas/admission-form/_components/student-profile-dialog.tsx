@@ -12,8 +12,18 @@ export default function StudentProfileDialog({
     onClose,
     amstId,
     asmclId,
-    asmsId
-}: { isOpen: boolean; onClose: () => void; amstId: number; asmclId: number; asmsId: number }) {
+    asmsId,
+    mobileNo,
+    emailId
+}: {
+    isOpen: boolean;
+    onClose: () => void;
+    amstId: number;
+    asmclId: number;
+    asmsId: number;
+    mobileNo?: string;
+    emailId?: string;
+}) {
     const { data: applicationFormDetails, isLoading, error } = useStudentProfileView(amstId, asmclId, asmsId);
 
     const data = applicationFormDetails?.data || {};
@@ -102,10 +112,11 @@ export default function StudentProfileDialog({
                                 </p>
                                 <p>
                                     <span className='font-semibold text-gray-900'>Mobile :</span>{' '}
-                                    {viewStudentDetails?.amsT_MobileNo || 'N/A'}
+                                    {mobileNo || viewStudentDetails?.amsT_MobileNo || 'N/A'}
                                 </p>
                                 <p>
-                                    <span className='font-semibold text-gray-900'>Email :</span> {viewStudentDetails?.amsT_emailId || 'N/A'}
+                                    <span className='font-semibold text-gray-900'>Email :</span>{' '}
+                                    {emailId || viewStudentDetails?.amsT_emailId || 'N/A'}
                                 </p>
                             </div>
                         </div>

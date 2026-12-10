@@ -4125,46 +4125,37 @@ export default function AddStudentAdmissionForm({
                                                                 <Label htmlFor='amsT_MobileNo'>
                                                                     Mobile No. <span className='text-red-500'>*</span>
                                                                 </Label>
-                                                                <PhoneInput
-                                                                    country='in'
-                                                                    value={
-                                                                        phoneValues.amsT_MobileNo ??
-                                                                        (field.value != null ? String(field.value) : null)
-                                                                    }
-                                                                    onChange={(phone: any, countryData: any) =>
-                                                                        handlePhoneChange(phone, countryData, 'amsT_MobileNo')
-                                                                    }
-                                                                    onBlur={() => trigger('amsT_MobileNo')}
-                                                                    inputProps={{
-                                                                        id: 'amsT_MobileNo',
-                                                                        name: 'amsT_MobileNo',
-                                                                        maxLength: 15,
-                                                                        required: false,
-                                                                        style: {
-                                                                            width: '87%',
-                                                                            height: '36px',
-                                                                            marginLeft: '40px',
-                                                                            boxSizing: 'border-box',
-                                                                            borderRadius: '4px',
-                                                                            padding: '16.5px 14px',
-                                                                            fontSize: '16px'
+                                                                <InputText
+                                                                    id='amsT_MobileNo'
+                                                                    name='amsT_MobileNo'
+                                                                    type='text'
+                                                                    inputMode='numeric'
+                                                                    placeholder='Enter 10-digit mobile number'
+                                                                    value={(() => {
+                                                                        const d = String(field.value ?? '').replace(/\D/g, '');
+                                                                        return d.length > 10 ? d.slice(-10) : d;
+                                                                    })()}
+                                                                    onChange={(e) => {
+                                                                        const rawDigits = e.target.value.replace(/\D/g, '');
+                                                                        const trimmed = rawDigits.slice(0, 10);
+                                                                        field.onChange(trimmed);
+                                                                        setValue(
+                                                                            'mobileNos',
+                                                                            trimmed ? [{ amsT_MobileNo: trimmed, amstsmS_CountryCode: '91' }] : [],
+                                                                            { shouldDirty: true }
+                                                                        );
+                                                                        if (rawDigits.length > 10) {
+                                                                            setError('amsT_MobileNo', {
+                                                                                type: 'manual',
+                                                                                message: 'Mobile number cannot exceed 10 digits'
+                                                                            });
+                                                                        } else {
+                                                                            clearErrors('amsT_MobileNo');
+                                                                            trigger('amsT_MobileNo');
                                                                         }
                                                                     }}
-                                                                    containerClass='w-full'
-                                                                    inputClass='w-full px-4 py-2 rounded border text-sm focus:outline-none focus:ring-2 focus:ring-blue-500'
-                                                                    enableSearch
-                                                                    disableCountryCode={false}
-                                                                    enableLongNumbers={false}
-                                                                    isValid={true}
-                                                                    preserveOrder={['country', 'nationalNumber']}
+                                                                    onBlur={() => trigger('amsT_MobileNo')}
                                                                 />
-                                                                {phoneExpectedInfo.amsT_MobileNo?.expected && (
-                                                                    <span className='mt-1 text-muted-foreground text-xs'>
-                                                                        {`Mobile number must be exactly ${phoneExpectedInfo.amsT_MobileNo.expected} digits for ${
-                                                                            phoneExpectedInfo.amsT_MobileNo.name ?? 'selected country'
-                                                                        }`}
-                                                                    </span>
-                                                                )}
                                                             </div>
                                                         )}
                                                     />

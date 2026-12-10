@@ -146,6 +146,15 @@ export const studentAdmissionFormSchema = {
                     return nationalPart.length === 10;
                 },
                 { message: 'Mobile number must be exactly 10 digits' }
+            )
+            .refine(
+                (val) => {
+                    const digitsOnly = (val || '').replace(/\D/g, '');
+                    const spaceIdx = (val || '').indexOf(' ');
+                    const nationalPart = spaceIdx !== -1 ? val.slice(spaceIdx + 1).replace(/\D/g, '') : digitsOnly;
+                    return !/^0+$/.test(nationalPart);
+                },
+                { message: 'Mobile number cannot be all zeros' }
             ),
 
         amsT_BirthPlace: createStringOnlyOptionalSchema('Student Birth Place', 1, 100),
