@@ -23,6 +23,7 @@ interface CustomMultiSelectBoxProps {
     isRequired?: boolean;
     disabled?: boolean;
     isLoading?: boolean;
+    onDisabledClick?: () => void;
 }
 
 export const FeesCustomMultiSelectBox: React.FC<CustomMultiSelectBoxProps> = ({
@@ -35,15 +36,18 @@ export const FeesCustomMultiSelectBox: React.FC<CustomMultiSelectBoxProps> = ({
     error,
     isRequired = false,
     disabled = false,
-    isLoading = false
+    isLoading = false,
+    onDisabledClick
 }) => {
     const [search, setSearch] = useState('');
 
     const filteredOptions = options.filter((opt) => opt.label.toLowerCase().includes(search.toLowerCase()));
 
-    const allSelected = filteredOptions.length > 0 && filteredOptions.every((opt) => value.includes(opt.value));
+    const enabledOptions = filteredOptions.filter((opt) => !opt.disabled);
 
-    const allCheckboxesDisabled = filteredOptions.length > 0 && filteredOptions.every((opt) => opt.disabled);
+    const allSelected = enabledOptions.length > 0 && enabledOptions.every((opt) => value.includes(opt.value));
+
+    const allCheckboxesDisabled = filteredOptions.length > 0 && enabledOptions.length === 0;
 
     const handleSelectOption = (optionValue: string) => {
         if (disabled) return;
@@ -54,9 +58,14 @@ export const FeesCustomMultiSelectBox: React.FC<CustomMultiSelectBoxProps> = ({
     };
 
     const handleSelectAll = () => {
-        if (disabled || allCheckboxesDisabled) return;
+        if (disabled) return;
 
-        const allOptionValues = filteredOptions.map((opt) => opt.value);
+        if (allCheckboxesDisabled) {
+            onDisabledClick?.();
+            return;
+        }
+
+        const allOptionValues = enabledOptions.map((opt) => opt.value);
 
         if (allSelected) {
             // Deselect all filtered options
@@ -103,11 +112,11 @@ export const FeesCustomMultiSelectBox: React.FC<CustomMultiSelectBoxProps> = ({
                                 <Checkbox
                                     checked={allSelected}
                                     onCheckedChange={handleSelectAll}
-                                    disabled={disabled || allCheckboxesDisabled}
+                                    disabled={disabled || (allCheckboxesDisabled && !onDisabledClick)}
                                 />
                                 <span
-                                    className={`${disabled || allCheckboxesDisabled ? '' : 'cursor-pointer hover:underline'}`}
-                                    onClick={() => !disabled && !allCheckboxesDisabled && handleSelectAll()}>
+                                    className={`${disabled || (allCheckboxesDisabled && !onDisabledClick) ? '' : 'cursor-pointer hover:underline'}`}
+                                    onClick={() => !disabled && (!allCheckboxesDisabled || onDisabledClick) && handleSelectAll()}>
                                     Select All
                                 </span>
                             </div>
@@ -116,14 +125,21 @@ export const FeesCustomMultiSelectBox: React.FC<CustomMultiSelectBoxProps> = ({
 
                     {filteredOptions.map((opt) => (
                         <div key={opt.value} className='mb-1 flex items-center gap-2 rounded-md p-1 text-sm'>
-                            <div className='flex items-center gap-2'>
+                            <div
+                                className={`flex items-center gap-2 ${!disabled && opt.disabled && onDisabledClick ? 'cursor-pointer' : ''}`}
+                                onClick={() => {
+                                    if (!disabled && opt.disabled && onDisabledClick) {
+                                        onDisabledClick();
+                                    }
+                                }}>
                                 <Checkbox
                                     checked={value.includes(opt.value)}
                                     onCheckedChange={() => handleSelectOption(opt.value)}
                                     disabled={disabled || opt.disabled}
+                                    className={!disabled && opt.disabled && onDisabledClick ? 'pointer-events-none' : undefined}
                                 />
                                 <span
-                                    className={`${disabled || opt.disabled ? '' : 'cursor-pointer hover:underline'}`}
+                                    className={`${disabled || (opt.disabled && !onDisabledClick) ? '' : 'cursor-pointer hover:underline'}`}
                                     onClick={() => !disabled && !opt.disabled && handleSelectOption(opt.value)}>
                                     {opt.label}
                                 </span>
