@@ -12,7 +12,7 @@ import type {
 export async function getAmountEntrystthomas(asmay_id?: number, searchParams?: ApiSearchparams) {
     const urlParams = getSearchParamsUrl(
         searchParams ?? {},
-        'fmA_Amount,fmG_GroupName,asmay_Year,fmcC_ClassCategoryName,fmH_FeeName,ftI_Name'
+        'fmG_GroupName,fmH_FeeName,ftI_Name,fmA_Amount'
     );
     const url = `/FeeAmountEntryStthomas/amt-entry-details?asmay_id=${asmay_id || 0}&${urlParams}`;
     return await api.get<IFeeAmountEntryList[]>('fees', url);

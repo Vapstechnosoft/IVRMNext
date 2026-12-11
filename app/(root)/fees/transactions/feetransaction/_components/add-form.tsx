@@ -14,6 +14,7 @@ import { CalendarIcon, Check, RotateCcw, Save } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
+import Swal from 'sweetalert2';
 
 import { Checkbox } from '@/components/ui/checkbox';
 import { InputText } from '@/components/ui/extension/input-text';
@@ -494,7 +495,12 @@ export default function StudentFeeTransaction({ onSuccess, asmayId, asmayYear }:
     };
 
     const handleTermChange = (newSelectedValues: string[]) => {
-        const isSelectAll = newSelectedValues.length === terms.length || newSelectedValues.length === 0;
+        const enabledTerms = terms.filter((t) => !t.disablepaisterms);
+        const isSelectAll =
+            (enabledTerms.length > 0 &&
+                newSelectedValues.length === enabledTerms.length &&
+                enabledTerms.every((t) => newSelectedValues.includes(t.fmT_Id.toString()))) ||
+            newSelectedValues.length === 0;
 
         if (isSelectAll) {
             applySelection(newSelectedValues);
@@ -1370,6 +1376,12 @@ export default function StudentFeeTransaction({ onSuccess, asmayId, asmayYear }:
                                     disabled={amountCheck || filterType === 'Chal_no'}
                                     value={selectedTerm}
                                     onChange={handleTermChange}
+                                    onDisabledClick={() => {
+                                        Swal.fire({
+                                            icon: 'warning',
+                                            text: 'Student has paid amount for that group'
+                                        });
+                                    }}
                                     height='150px'
                                 />
                             </div>

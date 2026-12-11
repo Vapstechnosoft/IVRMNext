@@ -7,9 +7,13 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useFeeDefaulterReport } from '@/hooks/fees/useReports';
 import { useFeeAmountEntryforStThomas } from '@/hooks/fees/useTrasactions';
+import { tableSearchVariables } from '@/lib/data-table.config';
+import type { ApiSearchparams } from '@/types';
 import type { IFeeAmountEntryList } from '@/types/fees/transactions/transactions';
 import { Plus, X } from 'lucide-react';
-import { use, useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { parseAsString, useQueryState } from 'nuqs';
+import { use, useEffect, useMemo, useState } from 'react';
 import AddAmountEntryFormStThomas from './_components/add-form';
 import { feeAmountEntryColumns } from './_components/columns';
 import ToggleMasterAmountEntryFormStThomas from './_components/toggle-form';
@@ -17,10 +21,36 @@ import ToggleMasterAmountEntryFormStThomas from './_components/toggle-form';
 type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
 
 export default function FeeAmountEntryPageForStThomas(props: { searchParams: SearchParams }) {
-    const searchParams = use(props.searchParams);
+    const resolvedSearchParams = use(props.searchParams);
+    const clientSearchParams = useSearchParams();
+    const [searchQuery] = useQueryState(tableSearchVariables.search, parseAsString.withOptions({ shallow: false }).withDefault(''));
+    const trimmedSearchQuery = searchQuery.trim();
+    const [knownTotal, setKnownTotal] = useState<number>(0);
+
+    const effectiveSearchParams = useMemo<ApiSearchparams>(() => {
+        const merged: Record<string, string | string[] | undefined> = { ...resolvedSearchParams };
+        clientSearchParams.forEach((value, key) => {
+            merged[key] = value;
+        });
+        if (trimmedSearchQuery) {
+            merged[tableSearchVariables.search] = trimmedSearchQuery;
+            merged[tableSearchVariables.page] = '1';
+            merged[tableSearchVariables.page_size] = String(Math.max(knownTotal, 1000));
+        } else {
+            delete merged[tableSearchVariables.search];
+        }
+        return merged as ApiSearchparams;
+    }, [resolvedSearchParams, clientSearchParams, trimmedSearchQuery, knownTotal]);
+
     const { data: academicYearData, isLoading: loadingYears } = useFeeDefaulterReport();
     const [selectedAsmayId, setSelectedAsmayId] = useState<number | null>(null);
-    const { data: response, isLoading, error } = useFeeAmountEntryforStThomas(selectedAsmayId ?? 0, searchParams);
+    const { data: response, isLoading, error, refetch } = useFeeAmountEntryforStThomas(selectedAsmayId ?? 0, effectiveSearchParams);
+
+    useEffect(() => {
+        if (!trimmedSearchQuery && typeof (response as any)?.total === 'number' && (response as any).total > 0) {
+            setKnownTotal((response as any).total);
+        }
+    }, [response, trimmedSearchQuery]);
 
     useEffect(() => {
         if (!loadingYears && academicYearData?.data && academicYearData.data.length > 0) {
@@ -28,6 +58,10 @@ export default function FeeAmountEntryPageForStThomas(props: { searchParams: Sea
             setSelectedAsmayId((prev) => prev ?? firstId);
         }
     }, [loadingYears, academicYearData]);
+
+    useEffect(() => {
+        refetch();
+    }, [selectedAsmayId, trimmedSearchQuery, refetch]);
 
     return (
         <FormProvider<IFeeAmountEntryList>>
@@ -39,6 +73,7 @@ export default function FeeAmountEntryPageForStThomas(props: { searchParams: Sea
                 setSelectedAsmayId={setSelectedAsmayId}
                 academicYearData={academicYearData}
                 loadingYears={loadingYears}
+                searchQuery={trimmedSearchQuery}
             />
         </FormProvider>
     );
@@ -51,7 +86,8 @@ function MasterFeeAmountEntryPageContent({
     selectedAsmayId,
     setSelectedAsmayId,
     loadingYears,
-    academicYearData
+    academicYearData,
+    searchQuery
 }: {
     response: any;
     isLoading: boolean;
@@ -60,9 +96,25 @@ function MasterFeeAmountEntryPageContent({
     setSelectedAsmayId: (id: number | null) => void;
     loadingYears: boolean;
     academicYearData: any;
+    searchQuery: string;
 }) {
     const { openAddForm } = useFormContext<IFeeAmountEntryList>();
     const tableProps = useDataTableProps(response);
+
+    const filteredTableProps = useMemo(() => {
+        if (!searchQuery) return tableProps;
+        const query = searchQuery.toLowerCase();
+        const filteredData = (tableProps.data || []).filter((row: IFeeAmountEntryList) =>
+            [row.fmG_GroupName, row.fmH_FeeName, row.ftI_Name, row.fmA_Amount].some(
+                (val) => val != null && String(val).toLowerCase().includes(query)
+            )
+        );
+        return {
+            ...tableProps,
+            data: filteredData,
+            totalItems: filteredData.length
+        };
+    }, [tableProps, searchQuery]);
 
     return (
         <div className='min-h-screen'>
@@ -106,10 +158,13 @@ function MasterFeeAmountEntryPageContent({
                     size='lg'
                     className='shadow-lg transition-shadow duration-300 hover:shadow-xl'>
                     <GenericDataTable<IFeeAmountEntryList>
-                        {...tableProps}
+                        {...filteredTableProps}
                         columns={feeAmountEntryColumns}
                         isLoading={isLoading}
                         error={error}
+                        searchQuery={searchQuery}
+                        manualFiltering={searchQuery ? true : undefined}
+                        manualPagination={searchQuery ? false : undefined}
                         columnPinning={{ right: ['actions'] }}
                         loadingMessage='Loading Fee Amount Entries...'
                         noDataTitle='No Fee Amount Entries Found'
