@@ -164,15 +164,15 @@ export const gradeDetailsSchema = z
         if (isValidNumber(from) && isValidNumber(to)) {
             const numFrom = Number(from);
             const numTo = Number(to);
-            if (numFrom >= numTo) {
+            if (numFrom === numTo) {
                 ctx.addIssue({
                     code: z.ZodIssueCode.custom,
-                    message: "'From' value cannot be greater than 'To' value",
+                    message: "'From' and 'To' values cannot be equal",
                     path: ['emgD_From']
                 });
                 ctx.addIssue({
                     code: z.ZodIssueCode.custom,
-                    message: "'To' value cannot be less than 'From' value",
+                    message: "'From' and 'To' values cannot be equal",
                     path: ['emgD_To']
                 });
             }

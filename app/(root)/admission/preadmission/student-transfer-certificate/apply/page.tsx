@@ -125,16 +125,30 @@ export default function StudentTCApplyPage() {
     const [isTemporaryTC, setIsTemporaryTC] = useState<boolean>(false);
     const [searchOrder, setSearchOrder] = useState<string>('admno_name');
 
+    const toLocalDateInputValue = (value?: string | Date | null): string => {
+        if (!value) return '';
+        if (typeof value === 'string') {
+            const trimmed = value.trim();
+            if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+        }
+        const date = value instanceof Date ? value : new Date(value);
+        if (Number.isNaN(date.getTime())) return '';
+        const y = date.getFullYear();
+        const m = String(date.getMonth() + 1).padStart(2, '0');
+        const d = String(date.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+    };
+
     // Form Data for TC Application
     const [formData, setFormData] = useState<ITCFormData>({
         tc_no: '',
         reason: '',
         last_class: '',
         sts_no: '',
-        app_date: new Date().toISOString().split('T')[0],
-        tc_date: new Date().toISOString().split('T')[0],
-        last_date_attendance: new Date().toISOString().split('T')[0], // New field
-        left_date: new Date().toISOString().split('T')[0], // New field
+        app_date: toLocalDateInputValue(new Date()),
+        tc_date: toLocalDateInputValue(new Date()),
+        last_date_attendance: toLocalDateInputValue(new Date()), // New field
+        left_date: toLocalDateInputValue(new Date()), // New field
         admission_date: '',
         caste: '',
         mediumOfInstruction: '',
@@ -153,7 +167,7 @@ export default function StudentTCApplyPage() {
         remarks: '',
         scholarship: '',
         electives_stud: '',
-        promotion_date: new Date().toISOString().split('T')[0],
+        promotion_date: toLocalDateInputValue(new Date()),
 
         // Initialize Personal Details
         dob: '',
@@ -464,21 +478,21 @@ export default function StudentTCApplyPage() {
 
                             // Dates
                             app_date: joinedInfo?.astC_TCApplicationDate
-                                ? new Date(joinedInfo.astC_TCApplicationDate).toISOString().split('T')[0]
-                                : new Date().toISOString().split('T')[0],
+                                ? toLocalDateInputValue(joinedInfo.astC_TCApplicationDate)
+                                : toLocalDateInputValue(new Date()),
                             tc_date: joinedInfo?.astC_TCIssueDate
-                                ? new Date(joinedInfo.astC_TCIssueDate).toISOString().split('T')[0]
-                                : new Date().toISOString().split('T')[0],
+                                ? toLocalDateInputValue(joinedInfo.astC_TCIssueDate)
+                                : toLocalDateInputValue(new Date()),
                             last_date_attendance: actualData.todateatt
-                                ? new Date(actualData.todateatt).toISOString().split('T')[0]
-                                : new Date().toISOString().split('T')[0],
+                                ? toLocalDateInputValue(actualData.todateatt)
+                                : toLocalDateInputValue(new Date()),
                             left_date: joinedInfo?.astC_TCDate
-                                ? new Date(joinedInfo.astC_TCDate).toISOString().split('T')[0]
-                                : new Date().toISOString().split('T')[0],
+                                ? toLocalDateInputValue(joinedInfo.astC_TCDate)
+                                : toLocalDateInputValue(new Date()),
                             promotion_date: joinedInfo?.astC_PromotionDate
-                                ? new Date(joinedInfo.astC_PromotionDate).toISOString().split('T')[0]
-                                : new Date().toISOString().split('T')[0],
-                            admission_date: studentInfo.amst_date ? new Date(studentInfo.amst_date).toISOString().split('T')[0] : '',
+                                ? toLocalDateInputValue(joinedInfo.astC_PromotionDate)
+                                : toLocalDateInputValue(new Date()),
+                            admission_date: toLocalDateInputValue(studentInfo.amst_date),
                             working_days:
                                 joinedInfo?.astC_WorkingDays || actualData.studentList1?.[0]?.Classes || actualData.totalworkingdays || 0,
                             present_days:
@@ -505,7 +519,7 @@ export default function StudentTCApplyPage() {
                             Medically_Exam_Flag: joinedInfo?.astC_MedicallyExam || 'no',
                             qual_class: joinedInfo?.astC_Qual_Class || '',
                             // Personal Details (Mapping from studentInfo)
-                            dob: studentInfo.amst_dob ? new Date(studentInfo.amst_dob).toISOString().split('T')[0] : '',
+                            dob: toLocalDateInputValue(studentInfo.amst_dob),
                             dob_words: studentInfo.amst_dob_words || '',
                             bank_ifsc: studentInfo.amst_stubankifsc_code || '',
                             birth_place: studentInfo.amst_birthplace || '',

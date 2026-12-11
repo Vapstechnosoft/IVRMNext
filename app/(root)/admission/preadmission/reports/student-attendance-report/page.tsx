@@ -248,6 +248,26 @@ export default function StudyCertificateReportPage(props: {
             }
 
             setIsPrinting(true);
+
+            if (selectedRows && selectedRows.length > 0) {
+                toast.loading('Preparing selected records for print...', { id: 'print-all' });
+                const selectedData = {
+                    ...(parsedStudentsAttendance as any),
+                    total: selectedRows.length,
+                    data: {
+                        ...(parsedStudentsAttendance as any)?.data,
+                        studentAttendanceList: selectedRows
+                    }
+                };
+                setAllReportData(selectedData);
+                toast.success('Ready to print', { id: 'print-all' });
+                setTimeout(() => {
+                    handlePrint();
+                    setIsPrinting(false);
+                }, 300);
+                return;
+            }
+
             toast.loading('Preparing all records for print...', { id: 'print-all' });
 
             const totalRecords = (studentsAttendance as any)?.total || 0;
@@ -381,6 +401,8 @@ export default function StudyCertificateReportPage(props: {
         try {
             const res = await refetch();
             const reportData = res.data as any;
+            setSelectedRows([]);
+            tableRef.current?.resetSelection();
             
             const getListData = (resp: any): any[] => {
                 if (!resp) return [];
@@ -422,41 +444,6 @@ export default function StudyCertificateReportPage(props: {
             toast.loading('Preparing Excel export...', { id: 'excel-download' });
 
             const studentsReportData: any = parsedStudentsAttendance;
-            const totalRecordsCount = studentsReportData?.total || studentsReportData?.data?.total || 0;
-
-            const allDataResponse = await getStudentAttendanceReport(
-                academicYearId,
-                classId,
-                sectionId,
-                selectionMode === 2 ? studentId : 0,
-                month,
-                monthDateWise,
-                fromDate,
-                toDate,
-                dailyDate,
-                selectionMode,
-                studentStatus,
-                { page: 1, page_size: totalRecordsCount || 1000 }
-            );
-
-            // Robust data extraction
-            const getListData = (resp: any): any[] => {
-                if (!resp) return [];
-                // Case 1: Standard ApiResponse wrapper
-                const payload = resp.data;
-                if (payload) {
-                    if (Array.isArray(payload.studentAttendanceList)) return payload.studentAttendanceList;
-                    if (Array.isArray(payload)) return payload;
-                    // Case 1b: Double nested data (some APIs do this)
-                    if (payload.data && Array.isArray(payload.data.studentAttendanceList)) return payload.data.studentAttendanceList;
-                    if (Array.isArray(payload.data)) return payload.data;
-                }
-                // Case 2: Naked response (no ApiResponse wrapper)
-                if (Array.isArray(resp.studentAttendanceList)) return resp.studentAttendanceList;
-                if (Array.isArray(resp)) return resp;
-                return [];
-            };
-
             const getMonthList = (resp: any): any[] => {
                 if (!resp) return [];
                 const payload = resp.data;
@@ -466,15 +453,59 @@ export default function StudyCertificateReportPage(props: {
                 return [];
             };
 
-            let rawData = getListData(allDataResponse);
-            const excelMonthList = getMonthList(allDataResponse);
+            let rawData: any[] = [];
+            let excelMonthList: any[] = [];
+
+            if (selectedRows && selectedRows.length > 0) {
+                rawData = selectedRows;
+                excelMonthList = getMonthList(studentsReportData);
+            } else {
+                const totalRecordsCount = studentsReportData?.total || studentsReportData?.data?.total || 0;
+
+                const allDataResponse = await getStudentAttendanceReport(
+                    academicYearId,
+                    classId,
+                    sectionId,
+                    selectionMode === 2 ? studentId : 0,
+                    month,
+                    monthDateWise,
+                    fromDate,
+                    toDate,
+                    dailyDate,
+                    selectionMode,
+                    studentStatus,
+                    { page: 1, page_size: totalRecordsCount || 1000 }
+                );
+
+                // Robust data extraction
+                const getListData = (resp: any): any[] => {
+                    if (!resp) return [];
+                    // Case 1: Standard ApiResponse wrapper
+                    const payload = resp.data;
+                    if (payload) {
+                        if (Array.isArray(payload.studentAttendanceList)) return payload.studentAttendanceList;
+                        if (Array.isArray(payload)) return payload;
+                        // Case 1b: Double nested data (some APIs do this)
+                        if (payload.data && Array.isArray(payload.data.studentAttendanceList)) return payload.data.studentAttendanceList;
+                        if (Array.isArray(payload.data)) return payload.data;
+                    }
+                    // Case 2: Naked response (no ApiResponse wrapper)
+                    if (Array.isArray(resp.studentAttendanceList)) return resp.studentAttendanceList;
+                    if (Array.isArray(resp)) return resp;
+                    return [];
+                };
+
+                rawData = getListData(allDataResponse);
+                excelMonthList = getMonthList(allDataResponse);
+
+                // Fallback to currently displayed data if fetch failed or returned nothing
+                if (rawData.length === 0 && studentsReportData) {
+                    rawData = getListData(studentsReportData);
+                }
+            }
+
             const excelDays =
                 excelMonthList.length > 0 ? excelMonthList.map((m: any) => m.day) : Array.from({ length: 31 }, (_, i) => i + 1);
-
-            // Fallback to currently displayed data if fetch failed or returned nothing
-            if (rawData.length === 0 && studentsReportData) {
-                rawData = getListData(studentsReportData);
-            }
 
             const allData = parseAttendanceList(rawData);
 
@@ -704,11 +735,12 @@ export default function StudyCertificateReportPage(props: {
                             <Save className='mr-2 h-4 w-4' />
                             Report
                         </Button>
-                        <Button onClick={downloadExcel} className='w-fit'>
+                        <Button type='button' onClick={downloadExcel} className='w-fit'>
                             <FileSpreadsheet className='mr-2 h-4 w-4' />
                             Export to Excel
                         </Button>
                         <Button
+                            type='button'
                             onClick={handlePrintAll}
                             variant='outline'
                             className='w-fit'

@@ -22,8 +22,8 @@ export interface ICumulativeReport {
         estmpS_PassFailFlg?: string | null;
         estmpS_MaxMarks?: number | null;
     }>;
-    estmP_TotalMaxMarks?: number | null;
-    estmP_TotalObtMarks?: number | null;
+    estmP_TotalMaxMarks?: number | string | null;
+    estmP_TotalObtMarks?: number | string | null;
     estmP_Percentage?: number | null;
     estmP_TotalGrade?: string | null;
     estmP_Result?: string | null;

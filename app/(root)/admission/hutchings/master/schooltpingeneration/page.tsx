@@ -35,6 +35,7 @@ export default function SchoolTpinGeneration() {
 
     const [isGeneratedModalOpen, setIsGeneratedModalOpen] = useState(false);
     const [isNotGeneratedModalOpen, setIsNotGeneratedModalOpen] = useState(false);
+    const [selectKey, setSelectKey] = useState(0);
 
     const printRef = useRef<HTMLDivElement>(null);
 
@@ -104,11 +105,16 @@ export default function SchoolTpinGeneration() {
     };
 
     const handleClear = () => {
-        form.reset();
+        form.reset({ ASMAY_Id: '' });
+        setSelectKey((prev) => prev + 1);
         setReportData([]);
         setNotGeneratedList([]);
         setGeneratedList([]);
         setSelectedYearName('');
+        setIsGeneratedModalOpen(false);
+        setIsNotGeneratedModalOpen(false);
+        searchMutation.reset();
+        generateMutation.reset();
     };
 
     const handleGenerateTpin = () => {
@@ -246,6 +252,7 @@ export default function SchoolTpinGeneration() {
                                             </FormLabel>
                                             <div className='space-y-1'>
                                                 <Select
+                                                    key={selectKey}
                                                     onValueChange={(val) => {
                                                         field.onChange(val);
                                                         setReportData([]); // clear grid on change
@@ -314,10 +321,12 @@ export default function SchoolTpinGeneration() {
                     <div className='mt-4'>
                         <GenericDataTable
                             data={notGeneratedList}
+                            totalItems={notGeneratedList.length}
                             columns={studentColumns}
                             isLoading={false}
                             isPaginationRequired={true}
                             isSearchRequired={true}
+                            manualPagination={false}
                         />
                     </div>
                     <DialogFooter className='mt-4 flex gap-2'>
@@ -343,10 +352,12 @@ export default function SchoolTpinGeneration() {
                     <div className='mt-4'>
                         <GenericDataTable
                             data={generatedList}
+                            totalItems={generatedList.length}
                             columns={generatedStudentColumns}
                             isLoading={false}
                             isPaginationRequired={true}
                             isSearchRequired={true}
+                            manualPagination={false}
                         />
                     </div>
                     <DialogFooter className='mt-4 flex gap-2'>
