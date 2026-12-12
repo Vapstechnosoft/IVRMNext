@@ -158,7 +158,7 @@ function EmployeeDetailsReportContent() {
                 formatType: watchedFormatType,
                 dobjl: watchedDateCriteria,
                 allOrIndividual: watchedAllOrIndividual,
-                typeOrEmployee: 'Type', // Hardcode to 'Type' because backend returns BOTH employeeTypedropdown and employeeDetails lists for this value
+                typeOrEmployee: watchedTypeOrEmployee, // Hardcode to 'Type' because backend returns BOTH employeeTypedropdown and employeeDetails lists for this value
                 hrmeT_Id: 0,
                 hrmE_Id: 0,
                 left: watchedLeft,
@@ -442,6 +442,32 @@ function EmployeeDetailsReportContent() {
         return reportData?.employeeDetails || [];
     }, [reportData]);
 
+    const institution =
+        [
+            reportData?.institutionDetails,
+            reportData?.institutiondetails,
+            onloadData?.data?.institutionDetails,
+            onloadData?.data?.institutiondetails
+        ]
+            .map((details) => (Array.isArray(details) ? details[0] : details))
+            .find(Boolean) ||
+        reportData?.employeeDetails?.[0] ||
+        {};
+    const institutionName = institution.mI_Name || institution.MI_Name || institution.institutionName || institution.institutionname;
+    const institutionAddress = [
+        institution.mI_Address1 || institution.MI_Address1,
+        institution.mI_Address2 || institution.MI_Address2,
+        institution.mI_Address3 || institution.MI_Address3
+    ]
+        .filter(Boolean)
+        .join(', ');
+    const institutionLocation = [
+        institution.ivrmmcT_Name || institution.IVRMMCT_Name,
+        institution.mI_Pincode || institution.MI_Pincode
+    ]
+        .filter(Boolean)
+        .join(' - ');
+
     return (
         <div className='container min-h-screen space-y-4 p-2'>
             {/* <div className="flex items-center justify-between">
@@ -648,7 +674,7 @@ function EmployeeDetailsReportContent() {
                                                                         <SelectItem
                                                                             key={item.hrmeT_Id}
                                                                             value={item.hrmeT_Id?.toString() ?? ''}>
-                                                                            {item.hrmeT_EmployeeType}
+                                                                            {item.hrmeT_EmployeeType || ''}
                                                                         </SelectItem>
                                                                     ))
                                                                 )}
@@ -681,7 +707,7 @@ function EmployeeDetailsReportContent() {
                                                                         <SelectItem
                                                                             key={item.hrmE_Id}
                                                                             value={item.hrmE_Id?.toString() ?? ''}>
-                                                                            {item.employeeFullName}
+                                                                            {item?.hrmE_EmployeeFirstName || ''} {item?.hrmE_EmployeeMiddleName || ''} {item?.hrmE_EmployeeLastName || ''} {item?.hrmE_EmployeeCode || ''}
                                                                         </SelectItem>
                                                                     ))
                                                                 )}
@@ -797,6 +823,13 @@ function EmployeeDetailsReportContent() {
                         </Button>
                     }>
                     <div ref={tableRef} className='h-[500px] overflow-y-auto'>
+                        {(institutionName || institutionAddress || institutionLocation) && (
+                            <div className='mb-4 space-y-1 text-center'>
+                                {institutionName && <h3 className='font-bold text-xl uppercase'>{institutionName}</h3>}
+                                {institutionAddress && <p className='text-muted-foreground'>{institutionAddress}</p>}
+                                {institutionLocation && <p className='text-muted-foreground'>{institutionLocation}</p>}
+                            </div>
+                        )}
                         <GenericDataTable
                             data={processedGridData}
                             columns={columns}
