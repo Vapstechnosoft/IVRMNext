@@ -8,7 +8,7 @@ import { getStudentPrintData } from '@/server/admission/preadmission/transaction
 import { getDocumentpdf } from '@/server/admission/preadmission/transactions/document-view';
 import type { IPreadmissionDocumentView } from '@/types/admission/preadmission/transactions';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Download, Printer } from 'lucide-react';
+import { Download, Eye, Printer } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useReactToPrint } from 'react-to-print';
 
@@ -93,6 +93,31 @@ function parseDocumentResponse(res: any): { type: 'pdf' | 'html' | 'url' | 'prin
     }
 
     return null;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function getFirstResponseItem(value: unknown): unknown {
+    if (Array.isArray(value)) return value[0];
+    if (isRecord(value) && Array.isArray(value.$values)) return value.$values[0];
+    return value;
+}
+
+function normalizeStudentPrintResponse(response: unknown): { data: Record<string, unknown>; student: Record<string, unknown> } {
+    let data = isRecord(response) && 'data' in response ? response.data : response;
+
+    for (let depth = 0; depth < 2 && isRecord(data) && 'data' in data && !('studentReg_DTObj' in data); depth += 1) {
+        data = data.data;
+    }
+
+    const firstItem = getFirstResponseItem(data);
+    const normalizedData = isRecord(firstItem) ? firstItem : {};
+    const studentItem = getFirstResponseItem(normalizedData.studentReg_DTObj);
+    const student = isRecord(studentItem) ? studentItem : normalizedData;
+
+    return { data: normalizedData, student };
 }
 
 function getPropValue(obj: any, keys: string[]): string {
@@ -226,7 +251,21 @@ function resolvePrintData(printObj: any, fullRes: any) {
     return merged;
 }
 
-export const ApplicationFormCell = ({ pasrId, rowData }: { pasrId: number; rowData: IPreadmissionDocumentView }) => {
+export const ApplicationFormCell = ({
+    pasrId,
+    rowData,
+    buttonClassName = 'p-0 text-blue-600 hover:underline',
+    buttonLabel = 'View Application',
+    buttonVariant = 'link',
+    showEyeIcon = false
+}: {
+    pasrId: number;
+    rowData: IPreadmissionDocumentView;
+    buttonClassName?: string;
+    buttonLabel?: string;
+    buttonVariant?: 'default' | 'link';
+    showEyeIcon?: boolean;
+}) => {
     const [showPdfModal, setShowPdfModal] = useState(false);
     const [docType, setDocType] = useState<'pdf' | 'html' | 'url' | 'printData' | null>(null);
     const [docSource, setDocSource] = useState<string | null>(null);
@@ -258,18 +297,16 @@ export const ApplicationFormCell = ({ pasrId, rowData }: { pasrId: number; rowDa
 
             // If not a direct PDF/HTML file or if it's dynamic application data, ALWAYS fetch full registration print data
             const printRes = await getStudentPrintData(pasrId, rowData.asmcl_id || 0, rowData.asmaY_Id || 0, 0);
-            const dtObj =
-                printRes?.studentReg_DTObj && Array.isArray(printRes.studentReg_DTObj) && printRes.studentReg_DTObj.length > 0
-                    ? printRes.studentReg_DTObj[0]
-                    : printRes?.studentReg_DTObj || printRes?.data || printRes || {};
+            const { data: printDataResponse, student: studentPrintData } = normalizeStudentPrintResponse(printRes);
 
             const merged = {
                 ...rowData,
                 ...(typeof extracted?.content === 'object' ? extracted.content : {}),
-                ...(typeof dtObj === 'object' ? dtObj : {})
+                ...printDataResponse,
+                ...studentPrintData
             };
 
-            const resolved = resolvePrintData(merged, printRes);
+            const resolved = resolvePrintData(merged, printDataResponse);
 
             setDocType('printData');
             setPrintData(resolved);
@@ -286,12 +323,9 @@ export const ApplicationFormCell = ({ pasrId, rowData }: { pasrId: number; rowDa
 
     return (
         <>
-            <Button variant='link' className='p-0 text-blue-600 hover:underline' onClick={handleViewClick}>
-                <div className='flex items-center gap-1'>
-                    <span className='flex items-center gap-1'>
-                        <i className='fa fa-eye' /> View Application
-                    </span>
-                </div>
+            <Button variant={buttonVariant} className={buttonClassName} onClick={handleViewClick}>
+                {showEyeIcon && <Eye className='h-4 w-4' />}
+                {buttonLabel}
             </Button>
 
             {showPdfModal && (

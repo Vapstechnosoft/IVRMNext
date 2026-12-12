@@ -6,6 +6,7 @@ import React, { Fragment } from 'react';
 interface TotalStrengthPrintProps {
     groupedData: Record<string, any[]>;
     totalGrand: number;
+    genderMode: 'boys' | 'girls';
     totalBoysGrand?: number;
     totalGirlsGrand?: number;
     academicYearName?: string;
@@ -17,24 +18,23 @@ interface TotalStrengthPrintProps {
 
 export const TotalStrengthPrint = React.forwardRef<HTMLDivElement, TotalStrengthPrintProps>(
     (
-        { groupedData, totalGrand, totalBoysGrand, totalGirlsGrand, academicYearName, schoolName, schoolAddress, schoolPhone, logoUrl },
+        { groupedData, totalGrand, genderMode, totalBoysGrand, totalGirlsGrand, academicYearName, schoolName, schoolAddress, schoolPhone, logoUrl },
         ref
     ) => {
         const currentDate = format(new Date(), 'dd/MM/yyyy');
+        const genderLabel = genderMode === 'girls' ? 'Girls' : 'Boys';
 
-        const calculateClassBoysTotal = (key: string) => {
+        const calculateClassGenderTotal = (key: string) => {
             const items = groupedData[key] || [];
-            return items.reduce((sum, item) => sum + (item.boys || 0), 0);
-        };
-
-        const calculateClassGirlsTotal = (key: string) => {
-            const items = groupedData[key] || [];
-            return items.reduce((sum, item) => sum + (item.girls || 0), 0);
+            return items.reduce((sum, item) => sum + (genderMode === 'girls' ? item.girls || 0 : item.boys || 0), 0);
         };
 
         const calculateClassTotal = (key: string) => {
             const items = groupedData[key] || [];
-            return items.reduce((sum, item) => sum + (item.totalstudents || 0), 0);
+            return items.reduce(
+                (sum, item) => sum + (genderMode === 'girls' ? item.girls || 0 : item.totalstudents || 0),
+                0
+            );
         };
 
         return (
@@ -139,7 +139,7 @@ export const TotalStrengthPrint = React.forwardRef<HTMLDivElement, TotalStrength
                                             <th className='w-12'>Sl.No</th>
                                             <th className='text-left'>Class</th>
                                             <th className='text-left'>Section</th>
-                                            <th>Boys</th>
+                                            <th>{genderLabel}</th>
                                             <th className='w-24 text-right'>Total</th>
                                         </tr>
                                     </thead>
@@ -153,15 +153,17 @@ export const TotalStrengthPrint = React.forwardRef<HTMLDivElement, TotalStrength
                                                             <td>{sectionIndex === 0 ? index + 1 : ''}</td>
                                                             <td className='text-left'>{sectionIndex === 0 ? item.classname : ''}</td>
                                                             <td className='text-left'>{item.sectionname}</td>
-                                                            <td>{item.boys}</td>
-                                                            <td className='text-right'>{item.totalstudents}</td>
+                                                            <td>{genderMode === 'girls' ? item.girls : item.boys}</td>
+                                                            <td className='text-right'>
+                                                                {genderMode === 'girls' ? item.girls : item.totalstudents}
+                                                            </td>
                                                         </tr>
                                                     ))}
                                                     <tr className='bg-gray-50 font-bold'>
                                                         <td colSpan={3} className='text-right'>
                                                             Total for {sections[0]?.classname || groupKey}
                                                         </td>
-                                                        <td>{calculateClassBoysTotal(groupKey)}</td>
+                                                        <td>{calculateClassGenderTotal(groupKey)}</td>
                                                         <td className='text-right'>{calculateClassTotal(groupKey)}</td>
                                                     </tr>
                                                 </Fragment>
@@ -170,7 +172,7 @@ export const TotalStrengthPrint = React.forwardRef<HTMLDivElement, TotalStrength
                                             <td colSpan={3} className='text-right'>
                                                 Grand Total
                                             </td>
-                                            <td>{totalBoysGrand ?? ''}</td>
+                                            <td>{genderMode === 'girls' ? (totalGirlsGrand ?? '') : (totalBoysGrand ?? '')}</td>
                                             <td className='text-right'>{totalGrand}</td>
                                         </tr>
                                     </tbody>
