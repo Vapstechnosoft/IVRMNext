@@ -148,7 +148,7 @@ function CumulativeSalaryReportContent() {
     const { data: designationsData, isLoading: isLoadingDesignations } = useReportDesignations(groupTypeIds, deptIds);
 
     const { mutate: generateReport, isPending: reportLoading } = useCumulativeSalaryReport();
-
+    console.log('Report Data:', reportData);
     const onSubmit = (data: FilterFormValues) => {
         console.log('onSubmit', data);
         if (!data.year || !data.month || data.designation.length === 0) {
