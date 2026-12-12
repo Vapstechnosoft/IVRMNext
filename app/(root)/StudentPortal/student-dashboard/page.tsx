@@ -42,7 +42,7 @@ import { NoticeBoardTable } from './_components/notice-board-table';
 
 import { useStudentPortalAcademic } from '@/hooks/fees/useReports';
 import { useStudentInformation, useStudentPortalInformation } from '@/hooks/staff-portal/useFeeOnlinePayment';
-import { useClasswork, useNoticeBoard } from '@/hooks/student-portal/useStudentDashboard';
+import { useClasswork, useNoticeBoard, useStudentAttendance } from '@/hooks/student-portal/useStudentDashboard';
 
 // Sample Data for Tables
 const mockNotices: NoticeBoardData[] = [
@@ -135,13 +135,15 @@ export default function StudentDashboardPage() {
 
     const { data: noticeBoardData, isLoading: isNoticeBoardLoading } = useNoticeBoard(amstId, asmayId, miId);
     const { data: classworkData, isLoading: isClassworkLoading } = useClasswork(amstId, asmayId, miId);
+    const { data: attendanceRows = [], isLoading: isAttendanceLoading } = useStudentAttendance(amstId, asmayId, miId);
 
-    console.log('studentInfoDetails', studentInfoDetails);
-
+    const hasAttendance = attendanceRows.length > 0;
+    const totalClasses = attendanceRows.reduce((sum, item) => sum + Number(item.class_held || 0), 0);
+    const totalPresent = attendanceRows.reduce((sum, item) => sum + Number(item.total_present || 0), 0);
     const attendance = {
-        totalClasses: 120,
-        present: 108,
-        percentage: 90
+        totalClasses,
+        present: totalPresent,
+        percentage: totalClasses > 0 ? Number(((totalPresent / totalClasses) * 100).toFixed(2)) : 0
     };
 
     return (
@@ -219,20 +221,31 @@ export default function StudentDashboardPage() {
                     // onViewClick={() => router.push('/StudentPortal/student-dashboard/EnrolledStudents/Transaction/AttendanceDetails')}>
                     onViewClick={() => router.push('/StudentPortal/masters/attendance-details')}
                 >
-                    <div className='mt-2 space-y-1 text-slate-700 text-sm dark:text-slate-300'>
-                        <div className='flex justify-between'>
-                            <span>Classes Held:</span>
-                            <span className='font-semibold'>{attendance.totalClasses}</span>
+                    {isAttendanceLoading ? (
+                        <div className='mt-2 space-y-2'>
+                            <div className='h-4 animate-pulse rounded bg-gray-200' />
+                            <div className='h-3 w-3/4 animate-pulse rounded bg-gray-200' />
                         </div>
-                        <div className='flex justify-between'>
-                            <span>Present:</span>
-                            <span className='font-semibold'>{attendance.present}</span>
+                    ) : hasAttendance ? (
+                        <div className='mt-2 space-y-1 text-slate-700 text-sm dark:text-slate-300'>
+                            <div className='flex justify-between'>
+                                <span>Classes Held:</span>
+                                <span className='font-semibold'>{attendance.totalClasses}</span>
+                            </div>
+                            <div className='flex justify-between'>
+                                <span>Present:</span>
+                                <span className='font-semibold'>{attendance.present}</span>
+                            </div>
+                            <div className='flex justify-between font-bold text-green-600'>
+                                <span>Percentage:</span>
+                                <span>{attendance.percentage}%</span>
+                            </div>
                         </div>
-                        <div className='flex justify-between font-bold text-green-600'>
-                            <span>Percentage:</span>
-                            <span>{attendance.percentage}%</span>
+                    ) : (
+                        <div className='mt-4 flex justify-center'>
+                            <p className='text-muted-foreground text-sm italic'>No attendance details available</p>
                         </div>
-                    </div>
+                    )}
                 </DashboardWidget>
 
                 {/* Events */}
@@ -515,7 +528,7 @@ export default function StudentDashboardPage() {
 
                 {/* Charts */}
                 <div className='lg:col-span-2'>
-                    <DashboardCharts isFeeMapped={isFeeMapped} feeSummary={feeInfo?.feeSummary} />
+                    <DashboardCharts isFeeMapped={isFeeMapped} feeSummary={feeInfo?.feeSummary} attendanceData={attendanceRows} />
                 </div>
             </div>
         </div>
