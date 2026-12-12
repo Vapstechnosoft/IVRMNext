@@ -20,6 +20,7 @@ export default function AttendanceDetailsPage() {
     }>({ bar: [], area: [], classHeld: [] });
     const [showDetails, setShowDetails] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
+    const selectedYearId = form.watch('asmaY_Id');
 
     const fetchAttendanceData = async (yearId?: string) => {
         setIsLoading(true);
@@ -126,7 +127,9 @@ export default function AttendanceDetailsPage() {
                 )}
 
                 {!showDetails && !isLoading && Array.isArray(initialData?.data) && initialData?.data?.length > 0 && (
-                    <div className='p-4 text-center text-muted-foreground'>Select a year to view attendance details</div>
+                    <div className='p-4 text-center text-muted-foreground'>
+                        {selectedYearId ? 'No attendance records found for the selected academic year' : 'Select a year to view attendance details'}
+                    </div>
                 )}
 
                 {!showDetails && !isLoading && (!initialData?.data || initialData.data.length === 0) && (
