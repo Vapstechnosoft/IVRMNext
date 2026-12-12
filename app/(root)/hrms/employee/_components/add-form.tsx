@@ -760,6 +760,10 @@ export default function AddEmployeeForm({ onSuccess, className = '' }: AddEmploy
         setCurrentStep((prev) => Math.max(prev - 1, 1));
     };
 
+    const goToStep = (step: number) => {
+        setCurrentStep(step);
+    };
+
     // Function to go to next step
     const nextStep = async () => {
         const currentTabKey = getCurrentTabKey();
@@ -1946,13 +1950,14 @@ export default function AddEmployeeForm({ onSuccess, className = '' }: AddEmploy
                             <div className='flex min-w-max items-center justify-between px-4'>
                                 {steps.map((step, index) => {
                                     const IconComponent = getIconByName(step.icon);
-                                    const isDisabled = step.tabKey === 'payroll' && !savedEmployeeId;
+                                    const isDisabled = step.id !== 1 && !savedEmployeeId;
                                     return (
                                         <div key={step.id} className='flex flex-1 items-center'>
                                             <div className='flex flex-col items-center'>
                                                 <Button
                                                     type='button'
                                                     disabled={isSubmittingAny || isDisabled}
+                                                    onClick={() => goToStep(step.id)}
                                                     className={cn(
                                                         'flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full border-2 font-semibold transition-all duration-300 hover:scale-110 disabled:cursor-not-allowed disabled:opacity-50',
                                                         currentStep === step.id
@@ -1969,13 +1974,19 @@ export default function AddEmployeeForm({ onSuccess, className = '' }: AddEmploy
                                                         </span>
                                                     )}
                                                 </Button>
-                                                <p
-                                                    className={cn(
-                                                        'mt-1 text-nowrap text-center font-medium text-xs transition-colors',
-                                                        currentStep === step.id ? 'text-blue-600' : 'text-gray-500'
-                                                    )}>
-                                                    {step.name}
-                                                </p>
+                                                <button
+                                                    type='button'
+                                                    disabled={isSubmittingAny || isDisabled}
+                                                    onClick={() => goToStep(step.id)}
+                                                    className='mt-1 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50'>
+                                                    <p
+                                                        className={cn(
+                                                            'text-nowrap text-center font-medium text-xs transition-colors',
+                                                            currentStep === step.id ? 'text-blue-600' : 'text-gray-500'
+                                                        )}>
+                                                        {step.name}
+                                                    </p>
+                                                </button>
                                             </div>
                                             {index < steps.length - 1 && (
                                                 <div
@@ -1996,13 +2007,14 @@ export default function AddEmployeeForm({ onSuccess, className = '' }: AddEmploy
                             <div className='sticky top-4 space-y-2'>
                                 {steps.map((step, index) => {
                                     const IconComponent = getIconByName(step.icon);
-                                    const isDisabled = step.tabKey === 'payroll' && !savedEmployeeId;
+                                    const isDisabled = step.id !== 1 && !savedEmployeeId;
                                     return (
                                         <div key={step.id} className='flex items-start'>
                                             <div className='flex flex-col items-center'>
                                                 <button
                                                     type='button'
                                                     disabled={isSubmittingAny || isDisabled}
+                                                    onClick={() => goToStep(step.id)}
                                                     className={cn(
                                                         'flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full border-2 font-semibold transition-all duration-300 hover:scale-110 disabled:cursor-not-allowed disabled:opacity-50',
                                                         currentStep === step.id
@@ -2028,7 +2040,11 @@ export default function AddEmployeeForm({ onSuccess, className = '' }: AddEmploy
                                                     />
                                                 )}
                                             </div>
-                                            <div className='ml-4 flex-1'>
+                                            <button
+                                                type='button'
+                                                disabled={isSubmittingAny || isDisabled}
+                                                onClick={() => goToStep(step.id)}
+                                                className='ml-4 flex-1 text-left focus:outline-none disabled:cursor-not-allowed disabled:opacity-50'>
                                                 <p
                                                     className={cn(
                                                         'font-medium text-sm transition-colors',
@@ -2037,7 +2053,7 @@ export default function AddEmployeeForm({ onSuccess, className = '' }: AddEmploy
                                                     {step.name}
                                                 </p>
                                                 <p className='text-gray-400 text-xs'>{step.description}</p>
-                                            </div>
+                                            </button>
                                         </div>
                                     );
                                 })}

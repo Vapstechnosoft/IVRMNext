@@ -1,7 +1,6 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { GenericDataTable } from '@/components/ui/data-table/generic-data-table';
 import { FormError, Label } from '@/components/ui/extension/field';
 import { CollapsibleSection } from '@/components/ui/form/collapsible-section';
 import { MultiSelect } from '@/components/ui/multi-select';
@@ -168,43 +167,16 @@ export default function HeadWiseReportPage() {
         exportToExcel('HeadWiseReport', JSON.stringify(exportColumns), JSON.stringify(exportData));
     };
 
-    const columns = [
-        {
-            id: 'slNo',
-            header: 'Sl.No',
-            cell: ({ row }: any) => row.index + 1
-        },
-        {
-            accessorKey: 'employeeCode',
-            header: 'Employee Code'
-        },
-        {
-            accessorKey: 'employeeName',
-            header: 'Employee Name'
-        },
-        {
-            accessorKey: 'designationName',
-            header: 'Designation'
-        },
-        {
-            accessorKey: 'totalEarning',
-            header: 'Total Earning',
-            cell: ({ row }: any) =>
-                `₹${(row.original.totalEarning || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-        },
-        {
-            accessorKey: 'totalDeduction',
-            header: 'Total Deduction',
-            cell: ({ row }: any) =>
-                `₹${(row.original.totalDeduction || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-        },
-        {
-            accessorKey: 'netSalary',
-            header: 'Net Salary',
-            cell: ({ row }: any) =>
-                `₹${(row.original.netSalary || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-        }
-    ];
+    const formatCurrency = (value: unknown) =>
+        (Number(value) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const totals = reportData.reduce(
+        (sum, item) => ({
+            totalEarning: sum.totalEarning + (Number(item.totalEarning) || 0),
+            totalDeduction: sum.totalDeduction + (Number(item.totalDeduction) || 0),
+            netSalary: sum.netSalary + (Number(item.netSalary) || 0)
+        }),
+        { totalEarning: 0, totalDeduction: 0, netSalary: 0 }
+    );
 
     return (
         <div className='container min-h-screen space-y-4 p-2'>
@@ -382,14 +354,51 @@ export default function HeadWiseReportPage() {
                             </p>
                         </div>
 
-                        <GenericDataTable
-                            data={reportData}
-                            columns={columns}
-                            totalItems={reportData.length}
-                            isPaginationRequired={false}
-                            isSearchRequired={false}
-                            isLoading={isSearching}
-                        />
+                        <div className='overflow-x-auto'>
+                            <table className='w-full border-collapse border border-gray-400 text-xs'>
+                                <thead>
+                                    <tr>
+                                        <th className='border border-gray-400 px-2 py-1 text-center font-semibold'>SL.No</th>
+                                        <th className='border border-gray-400 px-2 py-1 text-center font-semibold'>Employee Name</th>
+                                        <th className='border border-gray-400 px-2 py-1 text-center font-semibold'>Designation</th>
+                                        <th className='border border-gray-400 px-2 py-1 text-center font-semibold'>Total Earning</th>
+                                        <th className='border border-gray-400 px-2 py-1 text-center font-semibold'>Total Deduction</th>
+                                        <th className='border border-gray-400 px-2 py-1 text-center font-semibold'>Net Salary</th>
+                                        <th className='border border-gray-400 px-2 py-1 text-center font-semibold'>Signature</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {reportData.map((item, index) => (
+                                        <tr key={item.employeeCode || `${item.employeeName}-${index}`}>
+                                            <td className='border border-gray-400 px-2 py-1 text-right'>{index + 1}</td>
+                                            <td className='border border-gray-400 px-2 py-1 text-center'>{item.employeeName || '-'}</td>
+                                            <td className='border border-gray-400 px-2 py-1 text-center'>{item.designationName || '-'}</td>
+                                            <td className='border border-gray-400 px-2 py-1 text-right'>
+                                                {formatCurrency(item.totalEarning)}
+                                            </td>
+                                            <td className='border border-gray-400 px-2 py-1 text-right'>
+                                                {formatCurrency(item.totalDeduction)}
+                                            </td>
+                                            <td className='border border-gray-400 px-2 py-1 text-right'>{formatCurrency(item.netSalary)}</td>
+                                            <td className='border border-gray-400 px-2 py-1' />
+                                        </tr>
+                                    ))}
+                                </tbody>
+                                <tfoot>
+                                    <tr className='font-semibold'>
+                                        <td colSpan={3} className='border border-gray-400 px-2 py-1 text-center'>
+                                            Total
+                                        </td>
+                                        <td className='border border-gray-400 px-2 py-1 text-right'>{formatCurrency(totals.totalEarning)}</td>
+                                        <td className='border border-gray-400 px-2 py-1 text-right'>
+                                            {formatCurrency(totals.totalDeduction)}
+                                        </td>
+                                        <td className='border border-gray-400 px-2 py-1 text-right'>{formatCurrency(totals.netSalary)}</td>
+                                        <td className='border border-gray-400 px-2 py-1' />
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
                     </div>
                 </CollapsibleSection>
             )}
