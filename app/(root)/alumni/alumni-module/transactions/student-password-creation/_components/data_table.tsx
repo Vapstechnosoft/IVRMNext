@@ -19,7 +19,7 @@ import {
     useReactTable
 } from '@tanstack/react-table';
 import { ChevronLeftIcon, ChevronRightIcon, RotateCcw } from 'lucide-react';
-import { parseAsInteger, parseAsString, parseAsStringLiteral, useQueryState, useQueryStates } from 'nuqs';
+import { parseAsString, parseAsStringLiteral, useQueryState } from 'nuqs';
 import { useEffect, useRef, useState } from 'react';
 import { forwardRef, useImperativeHandle } from 'react';
 import { toast } from 'sonner';
@@ -88,17 +88,10 @@ function DataTableInner<TData, TValue>(
     }: DataTableProps<TData, TValue>,
     ref: React.Ref<DataTableRef>
 ) {
-    // Pagination state (batched + shallow so client-side pagination/search doesn't race or reload server route)
-    const resolvedDefaultPageSize =
-        defaultPageSize ?? (pageSizeOptions && pageSizeOptions.length > 0 ? pageSizeOptions[0] : 10);
-    const [{ page: currentPage, page_size: pageSize }, setPaginationQuery] = useQueryStates(
-        {
-            page: parseAsInteger.withDefault(1),
-            page_size: parseAsInteger.withDefault(resolvedDefaultPageSize)
-        },
-        { shallow: true }
-    );
-    const setCurrentPage = (nextPage: number) => setPaginationQuery({ page: nextPage });
+    // Keep this client-side table's pagination isolated from other tables' URL state.
+    const resolvedDefaultPageSize = defaultPageSize ?? (pageSizeOptions && pageSizeOptions.length > 0 ? pageSizeOptions[0] : 10);
+    const [currentPage, setCurrentPage] = useState(1);
+    const [pageSize, setPageSize] = useState(resolvedDefaultPageSize);
 
     // Sorting and filtering
     const [sortBy, setSortBy] = useQueryState(
@@ -155,10 +148,8 @@ function DataTableInner<TData, TValue>(
             return;
         }
 
-        setPaginationQuery({
-            page: pagination.pageIndex + 1,
-            page_size: pagination.pageSize
-        });
+        setCurrentPage(pagination.pageIndex + 1);
+        setPageSize(pagination.pageSize);
 
         if (onPageChange) {
             onPageChange(pagination.pageIndex + 1);
@@ -242,7 +233,7 @@ function DataTableInner<TData, TValue>(
 
     useEffect(() => {
         if (!manualPagination && currentPage > totalPages) {
-            setPaginationQuery({ page: 1 });
+            setCurrentPage(1);
         }
     }, [manualPagination, currentPage, totalPages]);
 
