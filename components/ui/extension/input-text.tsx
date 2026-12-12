@@ -12,10 +12,11 @@ export interface InputTextProps extends React.InputHTMLAttributes<HTMLInputEleme
     error?: string;
     optional?: boolean;
     requiredTooltip?: string;
+    inputClassName?: string;
 }
 
 const InputText = React.forwardRef<HTMLInputElement, InputTextProps>(
-    ({ label, description, error, required, className, type, optional, requiredTooltip, ...props }, ref) => {
+    ({ label, description, error, required, className, inputClassName, type, optional, requiredTooltip, ...props }, ref) => {
         return (
             <div className={cn('group flex flex-col gap-1.5', className)}>
                 {label && (
@@ -30,7 +31,7 @@ const InputText = React.forwardRef<HTMLInputElement, InputTextProps>(
                     </Label>
                 )}
 
-                <Input ref={ref} {...props} />
+                <Input ref={ref} type={type} className={inputClassName} {...props} />
 
                 {description && !error && <FormDescription>{description}</FormDescription>}
 

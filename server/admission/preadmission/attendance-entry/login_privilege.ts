@@ -32,8 +32,8 @@ export const getDataByTypeSelected = async (data: any): Promise<any> => {
     return api.post('admission', url, {});
 };
 
-export const getStaffWiseGrid = async (entryType: number, hrmeId: number): Promise<any> => {
-    const queryParams = `ASALU_EntryTypeFlag=${entryType}&HRME_Id=${hrmeId}`;
+export const getStaffWiseGrid = async (entryType: number, hrmeId: number, asmayId = 0): Promise<any> => {
+    const queryParams = `ASALU_EntryTypeFlag=${entryType}&HRME_Id=${hrmeId}&ASMAY_Id=${asmayId}`;
     const url = `/${CONTROLLER}/GetStaffWiseGrid?${queryParams}`;
     return api.post<any>('admission', url, {});
 };

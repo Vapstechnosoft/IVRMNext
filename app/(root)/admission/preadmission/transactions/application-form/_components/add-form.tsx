@@ -1501,46 +1501,32 @@ export default function AddStudentApplicationForm({ onSuccess, className = '' }:
                                                                 Mobile No.
                                                                 <span className='ml-1 text-red-500'>*</span>
                                                             </Label>
-                                                            <PhoneInput
-                                                                country='in'
-                                                                value={
-                                                                    phoneValues.pasR_MobileNo ??
-                                                                    (field.value != null ? String(field.value) : null)
-                                                                }
-                                                                onChange={(phone: any, countryData: any) =>
-                                                                    handlePhoneChange(phone, countryData, 'pasR_MobileNo')
-                                                                }
-                                                                onBlur={() => handlePhoneBlur('pasR_MobileNo')}
-                                                                inputProps={{
-                                                                    id: 'pasR_MobileNo',
-                                                                    name: 'pasR_MobileNo',
-                                                                    maxLength: 25,
-                                                                    required: false,
-                                                                    style: {
-                                                                        width: '87%',
-                                                                        height: '36px',
-                                                                        marginLeft: '40px',
-                                                                        boxSizing: 'border-box',
-                                                                        borderRadius: '4px',
-                                                                        padding: '16.5px 14px',
-                                                                        fontSize: '16px'
+                                                            <InputText
+                                                                id='pasR_MobileNo'
+                                                                name='pasR_MobileNo'
+                                                                type='text'
+                                                                inputMode='numeric'
+                                                                placeholder='Enter 10-digit mobile number'
+                                                                value={(() => {
+                                                                    const d = String(field.value ?? '').replace(/\D/g, '');
+                                                                    return d.length > 10 ? d.slice(-10) : d;
+                                                                })()}
+                                                                onChange={(e) => {
+                                                                    const rawDigits = e.target.value.replace(/\D/g, '');
+                                                                    const trimmed = rawDigits.slice(0, 10);
+                                                                    field.onChange(trimmed);
+                                                                    if (rawDigits.length > 10) {
+                                                                        setError('pasR_MobileNo', {
+                                                                            type: 'manual',
+                                                                            message: 'Mobile number cannot exceed 10 digits'
+                                                                        });
+                                                                    } else {
+                                                                        clearErrors('pasR_MobileNo');
+                                                                        trigger('pasR_MobileNo');
                                                                     }
                                                                 }}
-                                                                containerClass='w-full'
-                                                                inputClass='w-full px-4 py-2 rounded border text-sm focus:outline-none focus:ring-2 focus:ring-blue-500'
-                                                                enableSearch
-                                                                disableCountryCode={false}
-                                                                enableLongNumbers={false}
-                                                                isValid={true}
-                                                                preserveOrder={['country', 'nationalNumber']}
+                                                                onBlur={() => trigger('pasR_MobileNo')}
                                                             />
-                                                            {phoneExpectedInfo.pasR_MobileNo?.expected && (
-                                                                <span className='mt-1 text-muted-foreground text-xs'>
-                                                                    {`Mobile number must be exactly ${phoneExpectedInfo.pasR_MobileNo.expected} digits for ${
-                                                                        phoneExpectedInfo.pasR_MobileNo.name ?? 'selected country'
-                                                                    }`}
-                                                                </span>
-                                                            )}
                                                         </div>
                                                     )}
                                                 />

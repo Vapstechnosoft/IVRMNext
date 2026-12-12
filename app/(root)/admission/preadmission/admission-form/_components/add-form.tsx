@@ -43,13 +43,16 @@ import { Controller, useFieldArray, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import Swal from 'sweetalert2';
 import type { z } from 'zod';
-import { validateMobileNumber } from './application-form-helper';
+import { buildAcademicYearOrderMap, extractAcademicYears, pickField, resolveAcademicYear, sortAcademicYearsDesc } from './application-form-helper';
 
 type FormFields = z.infer<typeof studentAdmissionFormSchema.add>;
 
 interface AddStudentApplicationFormProps {
     onSuccess?: (response?: any) => void;
     className?: string;
+    selectedAsmayId?: number | null;
+    selectedAcademicYear?: string;
+    academicYearList?: any[];
 }
 
 const steps = [
@@ -91,7 +94,11 @@ const steps = [
     }
 ];
 
-export default function AddStudentAdmissionForm({ onSuccess, className = '' }: AddStudentApplicationFormProps) {
+export default function AddStudentAdmissionForm({
+    onSuccess,
+    className = '',
+    academicYearList = []
+}: AddStudentApplicationFormProps) {
     const [currentStep, setCurrentStep] = useState(1);
     const [openPopover, setOpenPopover] = useState<string | null>(null);
     const [showStep3Errors, setShowStep3Errors] = useState(false);
@@ -284,6 +291,7 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
     // Watch class and academic year for the class-based student category API
     const classIdForCategory = watch('asmcL_Id');
     const asmaYId = watch('asmaY_Id' as any);
+    const asmaYYear = watch('asmaY_Year' as any);
     const { data: categoryByClass } = useStudentCategoryByClass(Number(classIdForCategory) || 0, Number(asmaYId) || 0, 'adm');
 
     useEffect(() => {
@@ -296,15 +304,23 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
         }
     }, [categoryByClass]);
 
+    const resolvedAcademicYear = useMemo(
+        () =>
+            resolveAcademicYear({
+                academicYearList,
+                admissionDetails
+            }),
+        [academicYearList, admissionDetails]
+    );
+
     useEffect(() => {
-        const activeYear =
-            (admissionDetails as any)?.allAcademicYear?.[0] ||
-            (admissionDetails as any)?.academicYearOnLoad?.find((y: any) => y.asmaY_ActiveFlag === 1);
-        if (activeYear) {
-            setValue('asmaY_Year' as any, activeYear.asmaY_Year);
-            setValue('asmaY_Id' as any, activeYear.asmaY_Id);
+        if (resolvedAcademicYear.id > 0 && Number(getValues('asmaY_Id' as any) ?? 0) !== resolvedAcademicYear.id) {
+            setValue('asmaY_Id' as any, resolvedAcademicYear.id, { shouldValidate: true });
         }
-    }, [admissionDetails, setValue]);
+        if (resolvedAcademicYear.year && getValues('asmaY_Year' as any) !== resolvedAcademicYear.year) {
+            setValue('asmaY_Year' as any, resolvedAcademicYear.year);
+        }
+    }, [resolvedAcademicYear, asmaYId, asmaYYear, getValues, setValue]);
 
     const religion = useMemo(
         () => ({
@@ -349,7 +365,12 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
     );
     const source = useMemo(() => ({ data: (admissionDetails as any)?.allSources || [] }), [admissionDetails]);
     const reference = useMemo(() => ({ data: (admissionDetails as any)?.allReference || [] }), [admissionDetails]);
-    const academicYears = useMemo(() => ({ data: (admissionDetails as any)?.allAcademicYear || [] }), [admissionDetails]);
+    const academicYears = useMemo(() => {
+        const orderMap = buildAcademicYearOrderMap(academicYearList);
+        const detailYears = sortAcademicYearsDesc(extractAcademicYears(admissionDetails), orderMap);
+        const fallbackYears = sortAcademicYearsDesc(academicYearList || [], orderMap);
+        return { data: detailYears.length > 0 ? detailYears : fallbackYears };
+    }, [admissionDetails, academicYearList]);
 
     const genderOptions = (admissionDetails as any)?.allGender?.map((g: any) => ({
         id: g.ivrmmG_GenderName,
@@ -684,11 +705,7 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
             // Check mobile and email - allowing either root field or first array item
             const mobile = v.amsT_MobileNo || v.mobileNos?.[0]?.amsT_MobileNo;
             const email = v.amsT_emailId || v.adm_M_Student_EmailIdDTO?.[0]?.amsT_emailId;
-            const mobileInfo = phoneExpectedInfo.amsT_MobileNo;
-            const mobileValid =
-                checkFilled(mobile) &&
-                validateMobileNumber(String(mobile), mobileInfo?.dial, mobileInfo?.expected, mobileInfo?.name).isValid;
-            const contactValid = mobileValid && checkFilled(email);
+            const contactValid = checkFilled(mobile) && checkFilled(email);
 
             const photoValid = !!studentPhoto?.amsT_Photoname;
 
@@ -1180,23 +1197,24 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
         } catch (e) {
             console.error('nextStep logging failed', e);
         }
-        // Step 1: enforce the exact mobile-number length before any schema
+        // Step 1: enforce the mobile-number length before any schema
         // validation or API call. react-hook-form's schema validation can clear
         // a manual setError(), so this check must be performed directly here.
         if (currentStep === 1) {
             const mobileValue = String(getValues('amsT_MobileNo') ?? phoneValues.amsT_MobileNo ?? '');
             const mobileInfo = phoneExpectedInfo.amsT_MobileNo;
             const dialCode = String(mobileInfo?.dial ?? '91').replace(/\D/g, '');
-            const expectedLength = mobileInfo?.expected ?? 10;
+            const minimumLength = 6;
+            const maximumLength = 15;
 
             let mobileDigits = mobileValue.replace(/\D/g, '');
             if (dialCode && mobileDigits.startsWith(dialCode)) {
                 mobileDigits = mobileDigits.slice(dialCode.length);
             }
 
-            if (mobileDigits.length !== expectedLength) {
+            if (mobileDigits.length < minimumLength || mobileDigits.length > maximumLength) {
                 const countryName = mobileInfo?.name ?? 'India';
-                const message = `Mobile number must be exactly ${expectedLength} digits for ${countryName}`;
+                const message = `Mobile number must be between ${minimumLength} and ${maximumLength} digits for ${countryName}`;
 
                 setError('amsT_MobileNo', {
                     type: 'manual',
@@ -2193,45 +2211,35 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
             }
         }
         const expected = getExpectedPhoneLength(countryData);
-        const countryName = countryData?.name ?? countryData?.country;
-        const countryDial = String(countryData?.dialCode ?? '');
         setPhoneExpectedInfo((prev) => ({
             ...prev,
             [fieldName]: {
                 expected,
-                name: countryName,
-                dial: countryDial
+                name: countryData?.name ?? countryData?.country,
+                dial: String(countryData?.dialCode ?? '')
             }
         }));
-        const phoneCheck = validateMobileNumber(formattedPhone, countryDial, expected, countryName);
-        if (!phoneCheck.isValid) {
-            setError(fieldName as any, {
-                type: 'manual',
-                message: phoneCheck.message || 'Please enter a valid 10-digit mobile number'
-            });
-            return;
+        if (expected !== undefined) {
+            if (numberPart.length === 0) {
+                setError(fieldName as any, {
+                    type: 'manual',
+                    message: 'Mobile Number is required'
+                });
+            } else if (numberPart.length < expected) {
+                setError(fieldName as any, {
+                    type: 'manual',
+                    message: `Mobile number must be exactly ${expected} digits for ${countryData?.name ?? countryData?.country ?? 'selected country'}`
+                });
+            } else if (numberPart.length > expected) {
+                setError(fieldName as any, {
+                    type: 'manual',
+                    message: `Mobile number must be exactly ${expected} digits for ${countryData?.name ?? countryData?.country ?? 'selected country'}`
+                });
+            } else {
+                clearErrors(fieldName as any);
+            }
         }
-        clearErrors(fieldName as any);
         trigger(fieldName as any);
-    };
-
-    const handlePhoneBlur = async (fieldName: string) => {
-        const rawVal = String(watch(fieldName as any) ?? '');
-        const info = phoneExpectedInfo[fieldName];
-        if (!rawVal) {
-            await trigger(fieldName as any);
-            return;
-        }
-        const phoneCheck = validateMobileNumber(rawVal, info?.dial, info?.expected, info?.name);
-        if (!phoneCheck.isValid) {
-            setError(fieldName as any, {
-                type: 'manual',
-                message: phoneCheck.message || 'Please enter a valid 10-digit mobile number'
-            });
-            return;
-        }
-        clearErrors(fieldName as any);
-        await trigger(fieldName as any);
     };
 
     // initialize at least one mobile entry so UI remains the same
@@ -3293,13 +3301,12 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
                                                         required
                                                         id='academic_year'
                                                         placeholder='Academic Year'
-                                                        value={
-                                                            (admissionDetails as any)?.allAcademicYear?.[0]?.asmaY_Year ||
-                                                            (admissionDetails as any)?.academicYearOnLoad?.[0]?.asmaY_Year ||
-                                                            ''
-                                                        }
+                                                        value={asmaYYear || resolvedAcademicYear.year || ''}
+                                                        error={(errors as any)?.asmaY_Id?.message}
                                                         className='font-semibold'
+                                                        inputClassName='cursor-not-allowed bg-muted text-muted-foreground opacity-80'
                                                         disabled
+                                                        readOnly
                                                     />
                                                     <InputText
                                                         label='Registration No'
@@ -3348,13 +3355,17 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
                                                                         />
                                                                     </SelectTrigger>
                                                                     <SelectContent>
-                                                                        {admissionClass?.data?.map((classItem: any) => (
-                                                                            <SelectItem
-                                                                                key={classItem.asmcL_Id}
-                                                                                value={classItem.asmcL_Id.toString()}>
-                                                                                {classItem.asmcL_ClassName}
-                                                                            </SelectItem>
-                                                                        ))}
+                                                                        {admissionClass?.data?.map((classItem: any) => {
+                                                                            const classIdVal = pickField(classItem, 'asmcL_Id', 'asmcl_Id', 'ASMCL_Id', 'id');
+                                                                            if (classIdVal == null) return null;
+                                                                            return (
+                                                                                <SelectItem
+                                                                                    key={classIdVal}
+                                                                                    value={String(classIdVal)}>
+                                                                                    {pickField(classItem, 'asmcL_ClassName', 'asmcl_ClassName', 'ASMCL_ClassName', 'name') ?? ''}
+                                                                                </SelectItem>
+                                                                            );
+                                                                        })}
                                                                     </SelectContent>
                                                                 </Select>
                                                             )}
@@ -3489,13 +3500,25 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
                                                                         <SelectValue placeholder='Select caste category' />
                                                                     </SelectTrigger>
                                                                     <SelectContent>
-                                                                        {(casteCategoryData as any)?.data?.map((item: any) => (
-                                                                            <SelectItem
-                                                                                key={item.imcC_Id || item.imCC_Id}
-                                                                                value={(item.imcC_Id || item.imCC_Id).toString()}>
-                                                                                {item.imcC_CategoryName || item.imCC_CategoryName}
-                                                                            </SelectItem>
-                                                                        ))}
+                                                                        {(casteCategoryData as any)?.data?.map((item: any) => {
+                                                                            const catId = pickField(item, 'imcC_Id', 'imCC_Id', 'imcc_Id', 'IMCC_Id', 'id');
+                                                                            if (catId == null) return null;
+                                                                            const catName =
+                                                                                pickField(
+                                                                                    item,
+                                                                                    'imcC_CategoryName',
+                                                                                    'imCC_CategoryName',
+                                                                                    'imcc_CategoryName',
+                                                                                    'IMCC_CategoryName',
+                                                                                    'categoryName',
+                                                                                    'name'
+                                                                                ) ?? '';
+                                                                            return (
+                                                                                <SelectItem key={catId} value={String(catId)}>
+                                                                                    {catName}
+                                                                                </SelectItem>
+                                                                            );
+                                                                        })}
                                                                     </SelectContent>
                                                                 </Select>
                                                             )}
@@ -3522,13 +3545,17 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
                                                                                 Loading...
                                                                             </SelectItem>
                                                                         ) : (
-                                                                            (caste as any)?.data?.map((item: any) => (
-                                                                                <SelectItem
-                                                                                    key={item.imC_Id}
-                                                                                    value={item.imC_Id.toString()}>
-                                                                                    {item.imC_CasteName}
-                                                                                </SelectItem>
-                                                                            ))
+                                                                            (caste as any)?.data?.map((item: any) => {
+                                                                                const casteIdVal = pickField(item, 'imC_Id', 'imc_Id', 'IMC_Id', 'id');
+                                                                                if (casteIdVal == null) return null;
+                                                                                return (
+                                                                                    <SelectItem
+                                                                                        key={casteIdVal}
+                                                                                        value={String(casteIdVal)}>
+                                                                                        {pickField(item, 'imC_CasteName', 'imc_CasteName', 'IMC_CasteName', 'name') ?? ''}
+                                                                                    </SelectItem>
+                                                                                );
+                                                                            })
                                                                         )}
                                                                     </SelectContent>
                                                                 </Select>
@@ -3878,13 +3905,15 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
                                                                         <SelectValue placeholder='Select religion' />
                                                                     </SelectTrigger>
                                                                     <SelectContent>
-                                                                        {religion?.data?.map((item: any) => (
-                                                                            <SelectItem
-                                                                                key={item.ivrmmR_Id}
-                                                                                value={item.ivrmmR_Id.toString()}>
-                                                                                {item.ivrmmR_ReligionName || item.ivrmmR_Name}
-                                                                            </SelectItem>
-                                                                        ))}
+                                                                        {religion?.data?.map((item: any) => {
+                                                                            const relId = pickField(item, 'ivrmmR_Id', 'ivrmmr_Id', 'IVRMMR_Id', 'id');
+                                                                            if (relId == null) return null;
+                                                                            return (
+                                                                                <SelectItem key={relId} value={String(relId)}>
+                                                                                    {pickField(item, 'ivrmmR_ReligionName', 'ivrmmR_Name', 'IVRMMR_Name', 'name') ?? ''}
+                                                                                </SelectItem>
+                                                                            );
+                                                                        })}
                                                                     </SelectContent>
                                                                 </Select>
                                                             )}
@@ -3906,13 +3935,15 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
                                                                         <SelectValue placeholder='Select country' />
                                                                     </SelectTrigger>
                                                                     <SelectContent>
-                                                                        {country?.data?.map((item: any) => (
-                                                                            <SelectItem
-                                                                                key={item.ivrmmC_Id}
-                                                                                value={item.ivrmmC_Id.toString()}>
-                                                                                {item.ivrmmC_CountryName}
-                                                                            </SelectItem>
-                                                                        ))}
+                                                                        {country?.data?.map((item: any) => {
+                                                                            const countryId = pickField(item, 'ivrmmC_Id', 'ivrmmc_Id', 'IVRMMC_Id', 'id');
+                                                                            if (countryId == null) return null;
+                                                                            return (
+                                                                                <SelectItem key={countryId} value={String(countryId)}>
+                                                                                    {pickField(item, 'ivrmmC_CountryName', 'IVRMMC_CountryName', 'name') ?? ''}
+                                                                                </SelectItem>
+                                                                            );
+                                                                        })}
                                                                     </SelectContent>
                                                                 </Select>
                                                             )}
@@ -3936,11 +3967,15 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
                                                                     <SelectValue placeholder='Select state' />
                                                                 </SelectTrigger>
                                                                 <SelectContent>
-                                                                    {studentState?.data?.map((item: any) => (
-                                                                        <SelectItem key={item.ivrmmS_Id} value={item.ivrmmS_Id.toString()}>
-                                                                            {item.ivrmmS_Name}
-                                                                        </SelectItem>
-                                                                    ))}
+                                                                    {studentState?.data?.map((item: any) => {
+                                                                        const stateId = pickField(item, 'ivrmmS_Id', 'ivrmms_Id', 'IVRMMS_Id', 'id');
+                                                                        if (stateId == null) return null;
+                                                                        return (
+                                                                            <SelectItem key={stateId} value={String(stateId)}>
+                                                                                {pickField(item, 'ivrmmS_Name', 'IVRMMS_Name', 'name') ?? ''}
+                                                                            </SelectItem>
+                                                                        );
+                                                                    })}
                                                                 </SelectContent>
                                                             </Select>
                                                         )}
@@ -4021,11 +4056,23 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
                                                                         (admissionDetails as any)?.adm_m_stud_cat ||
                                                                         (categoryByClass as any)?.data?.studentCategory ||
                                                                         []
-                                                                    )?.map((item: any) => (
-                                                                        <SelectItem key={item.asmcC_Id} value={item.asmcC_Id.toString()}>
-                                                                            {item.className || item.amC_Name || item.asmcC_CategoryName}
-                                                                        </SelectItem>
-                                                                    ))}
+                                                                    )?.map((item: any) => {
+                                                                        const studCatId = pickField(
+                                                                            item,
+                                                                            'asmcC_Id',
+                                                                            'asmcc_Id',
+                                                                            'ASMCC_Id',
+                                                                            'amC_Id',
+                                                                            'amc_Id',
+                                                                            'id'
+                                                                        );
+                                                                        if (studCatId == null) return null;
+                                                                        return (
+                                                                            <SelectItem key={studCatId} value={String(studCatId)}>
+                                                                                {pickField(item, 'className', 'amC_Name', 'asmcC_CategoryName', 'name') ?? ''}
+                                                                            </SelectItem>
+                                                                        );
+                                                                    })}
                                                                     {(
                                                                         (admissionDetails as any)?.adm_m_stud_cat ||
                                                                         (categoryByClass as any)?.data?.studentCategory ||
@@ -4079,46 +4126,38 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
                                                                 <Label htmlFor='amsT_MobileNo'>
                                                                     Mobile No. <span className='text-red-500'>*</span>
                                                                 </Label>
-                                                                <PhoneInput
-                                                                    country='in'
-                                                                    value={
-                                                                        phoneValues.amsT_MobileNo ??
-                                                                        (field.value != null ? String(field.value) : null)
-                                                                    }
-                                                                    onChange={(phone: any, countryData: any) =>
-                                                                        handlePhoneChange(phone, countryData, 'amsT_MobileNo')
-                                                                    }
-                                                                    onBlur={() => handlePhoneBlur('amsT_MobileNo')}
-                                                                    inputProps={{
-                                                                        id: 'amsT_MobileNo',
-                                                                        name: 'amsT_MobileNo',
-                                                                        maxLength: 15,
-                                                                        required: false,
-                                                                        style: {
-                                                                            width: '87%',
-                                                                            height: '36px',
-                                                                            marginLeft: '40px',
-                                                                            boxSizing: 'border-box',
-                                                                            borderRadius: '4px',
-                                                                            padding: '16.5px 14px',
-                                                                            fontSize: '16px'
+                                                                <InputText
+                                                                    id='amsT_MobileNo'
+                                                                    name='amsT_MobileNo'
+                                                                    type='text'
+                                                                    inputMode='numeric'
+                                                                    maxLength={15}
+                                                                    placeholder='Enter up to 15-digit mobile number'
+                                                                    value={(() => {
+                                                                        const d = String(field.value ?? '').replace(/\D/g, '');
+                                                                        return d.length > 15 ? d.slice(-15) : d;
+                                                                    })()}
+                                                                    onChange={(e) => {
+                                                                        const rawDigits = e.target.value.replace(/\D/g, '');
+                                                                        const trimmed = rawDigits.slice(0, 15);
+                                                                        field.onChange(trimmed);
+                                                                        setValue(
+                                                                            'mobileNos',
+                                                                            trimmed ? [{ amsT_MobileNo: trimmed, amstsmS_CountryCode: '91' }] : [],
+                                                                            { shouldDirty: true }
+                                                                        );
+                                                                        if (rawDigits.length > 15) {
+                                                                            setError('amsT_MobileNo', {
+                                                                                type: 'manual',
+                                                                                message: 'Mobile number cannot exceed 15 digits'
+                                                                            });
+                                                                        } else {
+                                                                            clearErrors('amsT_MobileNo');
+                                                                            trigger('amsT_MobileNo');
                                                                         }
                                                                     }}
-                                                                    containerClass='w-full'
-                                                                    inputClass='w-full px-4 py-2 rounded border text-sm focus:outline-none focus:ring-2 focus:ring-blue-500'
-                                                                    enableSearch
-                                                                    disableCountryCode={false}
-                                                                    enableLongNumbers={false}
-                                                                    isValid={true}
-                                                                    preserveOrder={['country', 'nationalNumber']}
+                                                                    onBlur={() => trigger('amsT_MobileNo')}
                                                                 />
-                                                                {phoneExpectedInfo.amsT_MobileNo?.expected && (
-                                                                    <span className='mt-1 text-muted-foreground text-xs'>
-                                                                        {`Mobile number must be exactly ${phoneExpectedInfo.amsT_MobileNo.expected} digits for ${
-                                                                            phoneExpectedInfo.amsT_MobileNo.name ?? 'selected country'
-                                                                        }`}
-                                                                    </span>
-                                                                )}
                                                             </div>
                                                         )}
                                                     />
@@ -4279,11 +4318,15 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
                                                                     <SelectValue placeholder='Select type' />
                                                                 </SelectTrigger>
                                                                 <SelectContent>
-                                                                    {concession?.data?.map((item: any) => (
-                                                                        <SelectItem key={item.fmcC_Id} value={item.fmcC_Id.toString()}>
-                                                                            {item.fmcC_ConcessionName}
-                                                                        </SelectItem>
-                                                                    )) || (
+                                                                    {concession?.data?.map((item: any) => {
+                                                                        const concId = pickField(item, 'fmcC_Id', 'fmcc_Id', 'FMCC_Id', 'id');
+                                                                        if (concId == null) return null;
+                                                                        return (
+                                                                            <SelectItem key={concId} value={String(concId)}>
+                                                                                {pickField(item, 'fmcC_ConcessionName', 'fmcc_ConcessionName', 'FMCC_ConcessionName', 'name') ?? ''}
+                                                                            </SelectItem>
+                                                                        );
+                                                                    }) || (
                                                                         <SelectItem value='none' disabled>
                                                                             No items available
                                                                         </SelectItem>
@@ -4719,7 +4762,7 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
                                                                         onChange={(phone: any, countryData: any) =>
                                                                             handlePhoneChange(phone, countryData, 'fatherMobileNumbers')
                                                                         }
-                                                                        onBlur={() => handlePhoneBlur('fatherMobileNumbers')}
+                                                                        onBlur={() => trigger('fatherMobileNumbers')}
                                                                         inputProps={{
                                                                             id: 'fatherMobileNumbers',
                                                                             name: 'fatherMobileNumbers',
@@ -5268,7 +5311,7 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
                                                                                         'fatherOfficePhone'
                                                                                     )
                                                                                 }
-                                                                                onBlur={() => handlePhoneBlur('fatherOfficePhone')}
+                                                                                onBlur={() => trigger('fatherOfficePhone')}
                                                                                 inputProps={{
                                                                                     id: 'fatherOfficePhone',
                                                                                     name: 'fatherOfficePhone',
@@ -5631,7 +5674,7 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
                                                                         onChange={(phone: any, countryData: any) =>
                                                                             handlePhoneChange(phone, countryData, 'motherMobileNumbers')
                                                                         }
-                                                                        onBlur={() => handlePhoneBlur('motherMobileNumbers')}
+                                                                        onBlur={() => trigger('motherMobileNumbers')}
                                                                         inputProps={{
                                                                             id: 'motherMobileNumbers',
                                                                             name: 'motherMobileNumbers',
@@ -6189,7 +6232,7 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
                                                                                         'motherOfficePhone'
                                                                                     )
                                                                                 }
-                                                                                onBlur={() => handlePhoneBlur('motherOfficePhone')}
+                                                                                onBlur={() => trigger('motherOfficePhone')}
                                                                                 inputProps={{
                                                                                     id: 'motherOfficePhone',
                                                                                     name: 'motherOfficePhone',
@@ -6811,7 +6854,7 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
                                                                                             `guardian.${idx}.guardianPhone`
                                                                                         )
                                                                                     }
-                                                                                    onBlur={() => handlePhoneBlur(`guardian.${idx}.guardianPhone`)}
+                                                                                    onBlur={() => trigger(`guardian.${idx}.guardianPhone`)}
                                                                                     inputProps={{
                                                                                         id: `guardianPhone_${idx}`,
                                                                                         name: `guardian.${idx}.guardianPhone`,

@@ -5,27 +5,44 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { DataTableColumnHeader } from '@/components/ui/data-table-column-header';
 import { ActionButtons } from '@/components/ui/form/action-buttons';
 import { useSecondaryFormContext } from '@/components/ui/form/secondary-form-provider';
+import { getTableRowSerialNumber } from '@/components/ui/ms-data-table/MS_data-table';
 import type { IMasterStudentClassMappingList } from '@/types/fees/masters/masters';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useCallback } from 'react';
+import { formatStudentFullName } from './columns';
 
 export const masterFeeStudentClassMapping: ColumnDef<IMasterStudentClassMappingList>[] = [
     {
         id: 'selectAndSlNo',
-        header: ({ table }) => (
-            <div className='flex items-center gap-3 pl-6'>
-                <Checkbox
-                    checked={table.getIsAllPageRowsSelected() || (table.getIsSomePageRowsSelected() && 'indeterminate')}
-                    onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
-                />
-                <span>Sl. No</span>
-            </div>
-        ),
-        cell: ({ row, table }) => {
-            const pageIndex = table.getState().pagination.pageIndex || 0;
-            const pageSize = table.getState().pagination.pageSize || 10;
+        header: ({ table }) => {
+            const meta = table.options.meta as
+                | {
+                      isAllDataSelected?: boolean;
+                      isSelectingAll?: boolean;
+                      toggleAllData?: (checked: boolean) => void;
+                  }
+                | undefined;
+            const isChecked = meta?.toggleAllData ? Boolean(meta.isAllDataSelected) : table.getIsAllPageRowsSelected();
 
-            const slNo = pageIndex * pageSize + row.index + 1;
+            return (
+                <div className='flex items-center gap-3 pl-6'>
+                    <Checkbox
+                        checked={isChecked}
+                        disabled={meta?.isSelectingAll}
+                        onCheckedChange={(value) => {
+                            if (meta?.toggleAllData) {
+                                meta.toggleAllData(!!value);
+                            } else {
+                                table.toggleAllPageRowsSelected(!!value);
+                            }
+                        }}
+                    />
+                    <span>Sl. No</span>
+                </div>
+            );
+        },
+        cell: ({ row, table }) => {
+            const slNo = getTableRowSerialNumber(row, table);
 
             return (
                 <div className='flex items-center gap-3 pl-6'>
@@ -59,11 +76,7 @@ export const masterFeeStudentClassMapping: ColumnDef<IMasterStudentClassMappingL
         accessorKey: 'firstName',
         header: ({ column }) => <DataTableColumnHeader column={column} title='Name' />,
         cell: ({ row }) => {
-            const first = row.original.firstName || '';
-            const middle = row.original.middleName || '';
-            const last = row.original.lastName || '';
-
-            return <div>{`${first} ${middle} ${last}`.trim()}</div>;
+            return <div>{formatStudentFullName(row.original.firstName, row.original.middleName, row.original.lastName)}</div>;
         },
         enableSorting: false,
         enableHiding: false

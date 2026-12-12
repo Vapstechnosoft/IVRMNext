@@ -22,7 +22,7 @@ import {
     useMasterSectionHeld,
     useStudentCategoryByClass
 } from '@/hooks/admission/preadmission/useMasters';
-import { useActivePreadmissionDetails, useDistrictDropdown } from '@/hooks/admission/preadmission/useTransactions';
+import { useDistrictDropdown } from '@/hooks/admission/preadmission/useTransactions';
 import { validatePersonPhoto } from '@/lib/ai-photo-validator';
 import { getIconByName } from '@/lib/lucide-icon-registry';
 import { calculateAge, cn, dateToWords } from '@/lib/utils';
@@ -48,7 +48,15 @@ import { toast } from 'sonner';
 import Swal from 'sweetalert2';
 import type { z } from 'zod';
 import { SubjectGroupTable } from './subject-group-table';
-import { normalizePhoneForBind, validateMobileNumber } from './application-form-helper';
+
+import {
+    buildAcademicYearOrderMap,
+    extractAcademicYears,
+    firstNonEmptyArray,
+    formatPhoneForBind,
+    resolveAcademicYear,
+    sortAcademicYearsDesc
+} from './application-form-helper';
 
 type FormFields = z.infer<typeof studentAdmissionFormSchema.add>;
 
@@ -59,6 +67,9 @@ interface AddStudentApplicationFormProps {
     rowData?: any;
     // Optional close callback passed by the parent
     onClose?: () => void;
+    selectedAsmayId?: number | null;
+    selectedAcademicYear?: string;
+    academicYearList?: any[];
 }
 
 type Country = {
@@ -105,7 +116,12 @@ const steps = [
     }
 ];
 
-export default function UpdateStudentAdmissionForm({ onSuccess, className = '', rowData }: AddStudentApplicationFormProps) {
+export default function UpdateStudentAdmissionForm({
+    onSuccess,
+    className = '',
+    rowData,
+    academicYearList = []
+}: AddStudentApplicationFormProps) {
     // Reusable upload box size for photo and signature previews/placeholders
     const UPLOAD_BOX = 'h-20 w-32'; // same for photo & signature
     const [currentStep, setCurrentStep] = useState(1);
@@ -162,6 +178,7 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
     // Watch class and academic year for the class-based student category API
     const classIdForCategory = watch('asmcL_Id');
     const asmaYId = watch('asmaY_Id' as any);
+    const asmaYYear = watch('asmaY_Year' as any);
     const {
         data: categoryByClass,
         isLoading: categoryByClassLoading,
@@ -258,16 +275,14 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
         const fromDetails = (admissionDetails as any)?.admissionConfiguration?.allConcession || [];
         return { data: fromHook.length > 0 ? fromHook : fromDetails };
     }, [admissionDetails, concessionDropdown]);
-    const academicYears = useMemo(
-        () => ({
-            data:
-                (admissionDetails as any)?.academicYearOnLoad ||
-                (admissionDetails as any)?.allAcademicYear ||
-                (admissionDetails as any)?.allAcademicYearList ||
-                []
-        }),
-        [admissionDetails]
-    );
+    const academicYears = useMemo(() => {
+        const orderMap = buildAcademicYearOrderMap(academicYearList);
+        const detailYears = sortAcademicYearsDesc(extractAcademicYears(admissionDetails), orderMap);
+        const fallbackYears = sortAcademicYearsDesc(academicYearList || [], orderMap);
+        return {
+            data: detailYears.length > 0 ? detailYears : fallbackYears
+        };
+    }, [admissionDetails, academicYearList]);
 
     // Use documentList from admission details directly
     const masterDocuments = admissionDetails?.documentList || [];
@@ -491,6 +506,7 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
     const [sameAsResidential, setSameAsResidential] = useState(false);
     const [phoneExpectedInfo, setPhoneExpectedInfo] = useState<Record<string, { expected?: number; name?: string; dial?: string }>>({});
     const [phoneValues, setPhoneValues] = useState<Record<string, string>>({});
+    const shouldDisablePhoneCountryGuess = (value: unknown) => !String(value ?? '').trim().startsWith('+');
 
     useEffect(() => {
         console.debug('[UpdateAdmission] phoneValues changed:', phoneValues);
@@ -644,6 +660,41 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
 
                 payload = {
                     ...combined,
+                    asmaY_Id:
+                        combined.asmaY_Id ??
+                        combined.ASMAY_Id ??
+                        combined.asmay_Id ??
+                        combined.asmay_id ??
+                        tabSrc.asmaY_Id ??
+                        tabSrc.ASMAY_Id ??
+                        tabSrc.asmay_Id ??
+                        tabSrc.asmay_id ??
+                        sourceData.asmaY_Id ??
+                        sourceData.ASMAY_Id ??
+                        sourceData.asmay_Id ??
+                        sourceData.asmay_id ??
+                        rowData?.asmaY_Id ??
+                        rowData?.ASMAY_Id ??
+                        rowData?.asmay_Id ??
+                        rowData?.asmay_id,
+                    asmaY_Year:
+                        combined.asmaY_Year ??
+                        combined.ASMAY_Year ??
+                        combined.asmay_Year ??
+                        combined.asmay_year ??
+                        combined.academic_year ??
+                        tabSrc.asmaY_Year ??
+                        tabSrc.ASMAY_Year ??
+                        tabSrc.asmay_year ??
+                        tabSrc.academic_year ??
+                        sourceData.asmaY_Year ??
+                        sourceData.ASMAY_Year ??
+                        sourceData.asmay_year ??
+                        sourceData.academic_year ??
+                        rowData?.asmaY_Year ??
+                        rowData?.ASMAY_Year ??
+                        rowData?.asmay_year ??
+                        rowData?.academic_year,
                     // normalize arrays and legacy shapes
                     adm_M_Student_EmailIdDTO:
                         tabSrc.firstTab?.emailIds ||
@@ -655,6 +706,7 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
                     // Mapping common key variations from backend to schema keys
                     amsT_MobileNo:
                         combined.amsT_MobileNo ??
+                        combined.MobileNumber ??
                         combined.mobileNo ??
                         combined.mobile_No ??
                         combined.amsT_Mobile_No ??
@@ -833,32 +885,45 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
                         pamR_ReferenceName: r.pamR_ReferenceName || r.name || ''
                     })),
                     selectedDocuments: (() => {
-                        const rawDocs =
-                            tabSrc?.documentList ||
-                            tabSrc?.DocumentList ||
-                            tabSrc?.student_Documents ||
-                            tabSrc?.Student_Documents ||
-                            tabSrc?.student_documents ||
-                            tabSrc?.selectedDocuments ||
-                            srcData?.documentList ||
-                            srcData?.DocumentList ||
-                            srcData?.student_Documents ||
-                            srcData?.Student_Documents ||
-                            srcData?.student_documents ||
-                            srcData?.selectedDocuments ||
-                            sourceData?.documentList ||
-                            sourceData?.DocumentList ||
-                            sourceData?.student_Documents ||
-                            sourceData?.Student_Documents ||
-                            sourceData?.student_documents ||
-                            sourceData?.selectedDocuments ||
-                            rowData?.selectedDocuments ||
-                            rowData?.documentList ||
-                            rowData?.DocumentList ||
-                            [];
-                        return (Array.isArray(rawDocs) ? rawDocs : [])
-                            .filter(Boolean)
-                            .map((d: any) => ({
+                        const rawDocs = firstNonEmptyArray(
+                            tabSrc?.lastTab?.student_Documents,
+                            tabSrc?.lastTab?.Student_Documents,
+                            tabSrc?.lastTab?.student_documents,
+                            tabSrc?.lastTab?.studentDocuments,
+                            tabSrc?.lastTab?.selectedDocuments,
+                            tabSrc?.student_Documents,
+                            tabSrc?.Student_Documents,
+                            tabSrc?.student_documents,
+                            tabSrc?.studentDocuments,
+                            tabSrc?.selectedDocuments,
+                            srcData?.student_Documents,
+                            srcData?.Student_Documents,
+                            srcData?.student_documents,
+                            srcData?.studentDocuments,
+                            srcData?.selectedDocuments,
+                            srcData?.documentList,
+                            srcData?.DocumentList,
+                            sourceData?.student_Documents,
+                            sourceData?.Student_Documents,
+                            sourceData?.student_documents,
+                            sourceData?.studentDocuments,
+                            sourceData?.selectedDocuments,
+                            sourceData?.documentList,
+                            sourceData?.DocumentList,
+                            rowData?.selectedDocuments,
+                            rowData?.student_documents,
+                            tabSrc?.lastTab?.documentList,
+                            tabSrc?.lastTab?.DocumentList,
+                            tabSrc?.documentList,
+                            tabSrc?.DocumentList,
+                            srcData?.documentList,
+                            srcData?.DocumentList,
+                            sourceData?.documentList,
+                            sourceData?.DocumentList,
+                            rowData?.documentList,
+                            rowData?.DocumentList
+                        );
+                        return rawDocs.filter(Boolean).map((d: any) => ({
                                 pasrD_Id: d?.pasrD_Id ?? d?.amstD_Id ?? d?.AMSTD_Id ?? 0,
                                 pasR_Id: d?.pasR_Id ?? d?.amsT_Id ?? d?.AMST_Id ?? 0,
                                 amsmD_Id: Number(d?.amsmD_Id ?? d?.AMSMD_Id ?? d?.id ?? 0),
@@ -899,7 +964,13 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
                     payload.ivrmmR_ReligionId ??
                     0;
                 payload.amsT_MobileNo =
-                    payload.amsT_MobileNo ?? payload.mobileNo ?? payload.mobile_No ?? payload.amsT_Mobile_No ?? payload.mobileNumber ?? '';
+                    payload.amsT_MobileNo ??
+                    payload.MobileNumber ??
+                    payload.mobileNo ??
+                    payload.mobile_No ??
+                    payload.amsT_Mobile_No ??
+                    payload.mobileNumber ??
+                    '';
                 payload.amsT_emailId = payload.amsT_emailId ?? payload.emailId ?? payload.email_Id ?? payload.amsT_Email_Id ?? '';
                 payload.amsT_AadharNo =
                     payload.amsT_AadharNo ?? payload.aadharNo ?? payload.aadhar_No ?? payload.amsT_Aadhar_No ?? '';
@@ -987,60 +1058,86 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
                     payload.amsT_PerDistrict ?? payload.amsT_PerDistrictId ?? payload.perDistrict ?? payload.perDistrictId ?? 0;
             }
 
+            payload.asmaY_Id =
+                payload.asmaY_Id ??
+                payload.ASMAY_Id ??
+                payload.asmay_Id ??
+                payload.asmay_id ??
+                rowData?.asmaY_Id ??
+                rowData?.ASMAY_Id ??
+                rowData?.asmay_Id ??
+                rowData?.asmay_id;
+            payload.asmaY_Year =
+                payload.asmaY_Year ??
+                payload.ASMAY_Year ??
+                payload.asmay_Year ??
+                payload.asmay_year ??
+                payload.academic_year ??
+                rowData?.asmaY_Year ??
+                rowData?.ASMAY_Year ??
+                rowData?.asmay_year ??
+                rowData?.academic_year;
+
             // Normalize mobile array to shape: { amsT_MobileNo: string }
+            const existingMobileEntries = firstNonEmptyArray(payload.mobileNos, payload.adm_M_Student_MobileNoDTO);
             const mobileSource =
-                Array.isArray(payload.mobileNos) && payload.mobileNos.length > 0
-                    ? payload.mobileNos
-                    : Array.isArray(payload.adm_M_Student_MobileNoDTO) && payload.adm_M_Student_MobileNoDTO.length > 0
-                      ? payload.adm_M_Student_MobileNoDTO
-                      : payload.amsT_MobileNo || payload.mobileNo || payload.mobile_No || payload.amsT_Mobile_No || payload.mobileNumber
-                        ? [
-                              {
-                                  amsT_MobileNo:
-                                      payload.amsT_MobileNo ||
-                                      payload.mobileNo ||
-                                      payload.mobile_No ||
-                                      payload.amsT_Mobile_No ||
-                                      payload.mobileNumber
-                              }
-                          ]
-                        : [];
-            const rawFallbackCode = String(payload.mobileCountryCode ?? payload.amstsmS_CountryCode ?? '91').replace(/\D/g, '');
-            const fallbackMobileCountryCode = rawFallbackCode && rawFallbackCode !== '0' ? rawFallbackCode : '91';
+                existingMobileEntries.length > 0
+                    ? existingMobileEntries
+                    : payload.amsT_MobileNo || payload.mobileNo || payload.mobile_No || payload.amsT_Mobile_No || payload.mobileNumber
+                      ? [
+                            {
+                                amsT_MobileNo:
+                                    payload.amsT_MobileNo ||
+                                    payload.mobileNo ||
+                                    payload.mobile_No ||
+                                    payload.amsT_Mobile_No ||
+                                    payload.mobileNumber,
+                                ...(payload.MobileCountryCode ||
+                                payload.mobileCountryCode ||
+                                payload.amstsmS_CountryCode ||
+                                payload.AMSTSMS_CountryCode
+                                    ? {
+                                          amstsmS_CountryCode:
+                                              payload.MobileCountryCode ||
+                                              payload.mobileCountryCode ||
+                                              payload.amstsmS_CountryCode ||
+                                              payload.AMSTSMS_CountryCode
+                                      }
+                                    : {})
+                            }
+                        ]
+                      : [];
+            const payloadCountryCode =
+                payload.MobileCountryCode || payload.mobileCountryCode || payload.amstsmS_CountryCode || payload.AMSTSMS_CountryCode;
             payload.mobileNos = (Array.isArray(mobileSource) ? mobileSource : [mobileSource]).map((m: any) => {
-                const mobile = typeof m === 'object' && m !== null ? m : {};
-                const mobileNumber =
-                    typeof m === 'string' || typeof m === 'number'
-                        ? String(m)
-                        : (mobile.amsT_MobileNo ??
-                          (Array.isArray(mobile.amstsmS_MobileNo) ? mobile.amstsmS_MobileNo[0] : mobile.amstsmS_MobileNo) ??
-                          mobile.mobileNo ??
-                          mobile.mobileNumber ??
-                          '');
-                const rawItemCode = String(
-                    mobile.amstsmS_CountryCode ||
-                        mobile.countryCode ||
-                        mobile.mobileCountryCode ||
-                        fallbackMobileCountryCode ||
-                        '91'
-                ).replace(/\D/g, '');
-                const countryCode = rawItemCode && rawItemCode !== '0' ? rawItemCode : fallbackMobileCountryCode;
-
-                return {
-                    amsT_MobileNo: mobileNumber,
-                    amstsmS_CountryCode: countryCode
-                };
+                if (typeof m === 'string') {
+                    return {
+                        amsT_MobileNo: m,
+                        ...(payloadCountryCode ? { amstsmS_CountryCode: payloadCountryCode } : {})
+                    };
+                }
+                if (typeof m === 'object' && m !== null) {
+                    const countryCode =
+                        m.amstsmS_CountryCode ||
+                        m.AMSTSMS_CountryCode ||
+                        m.MobileCountryCode ||
+                        m.countryCode ||
+                        m.mobileCountryCode ||
+                        payloadCountryCode;
+                    return {
+                        amsT_MobileNo:
+                            m.amsT_MobileNo ??
+                            m.AMSTSMS_MobileNo ??
+                            m.MobileNumber ??
+                            (Array.isArray(m.amstsmS_MobileNo) ? m.amstsmS_MobileNo[0] : m.amstsmS_MobileNo) ??
+                            m.mobileNo ??
+                            m.mobileNumber ??
+                            '',
+                        ...(countryCode != null ? { amstsmS_CountryCode: countryCode } : {})
+                    };
+                }
+                return { amsT_MobileNo: String(m ?? '') };
             });
-
-            const primaryMobile = payload.mobileNos[0];
-            if (primaryMobile?.amsT_MobileNo) {
-                const { formatted } = normalizePhoneForBind(
-                    primaryMobile.amsT_MobileNo,
-                    primaryMobile.amstsmS_CountryCode
-                );
-                primaryMobile.amsT_MobileNo = formatted;
-                payload.amsT_MobileNo = formatted;
-            }
 
             // Normalize email sources into an array of objects: { amsT_emailId: string }
             const emailSource =
@@ -1098,22 +1195,36 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
             payload.selectedSourceDetails = payload.selectedSourceDetails || payload.selectedSource || payload.student_sources || [];
             payload.selectedRefrenceDetails =
                 payload.selectedRefrenceDetails || payload.selectedReference || payload.student_refrences || [];
-            const fallbackRawDocs =
-                payload.selectedDocuments ||
-                payload.documentList ||
-                payload.DocumentList ||
-                payload.student_Documents ||
-                payload.Student_Documents ||
-                payload.student_documents ||
-                srcData?.documentList ||
-                srcData?.DocumentList ||
-                srcData?.student_Documents ||
-                srcData?.Student_Documents ||
-                sourceData?.documentList ||
-                sourceData?.selectedDocuments ||
-                rowData?.selectedDocuments ||
-                [];
-            payload.selectedDocuments = (Array.isArray(fallbackRawDocs) ? fallbackRawDocs : [])
+            const fallbackRawDocs = firstNonEmptyArray(
+                payload.student_Documents,
+                payload.Student_Documents,
+                payload.student_documents,
+                payload.studentDocuments,
+                payload.selectedDocuments,
+                srcData?.student_Documents,
+                srcData?.Student_Documents,
+                srcData?.student_documents,
+                srcData?.studentDocuments,
+                srcData?.selectedDocuments,
+                srcData?.documentList,
+                srcData?.DocumentList,
+                sourceData?.student_Documents,
+                sourceData?.Student_Documents,
+                sourceData?.student_documents,
+                sourceData?.studentDocuments,
+                sourceData?.selectedDocuments,
+                rowData?.selectedDocuments,
+                rowData?.student_documents,
+                payload.documentList,
+                payload.DocumentList,
+                srcData?.documentList,
+                srcData?.DocumentList,
+                sourceData?.documentList,
+                sourceData?.DocumentList,
+                rowData?.documentList,
+                rowData?.DocumentList
+            );
+            payload.selectedDocuments = fallbackRawDocs
                 .filter(Boolean)
                 .map((d: any) => ({
                     pasrD_Id: d?.pasrD_Id ?? d?.amstD_Id ?? d?.AMSTD_Id ?? 0,
@@ -1236,39 +1347,7 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
                 } catch (_e) {
                     //ignore
                 }
-                // Normalize all phone numbers before reset so PhoneInput never infers
-                // a country code from the leading digits of a local number (e.g. 95xxxxxxxx -> +95).
-                const initialPhoneValues: Record<string, string> = {};
-                if (payload.amsT_MobileNo) initialPhoneValues.amsT_MobileNo = payload.amsT_MobileNo;
-                if (payload.fatherMobileNumbers) {
-                    const { formatted: fMob } = normalizePhoneForBind(payload.fatherMobileNumbers);
-                    payload.fatherMobileNumbers = fMob;
-                    if (fMob) initialPhoneValues.fatherMobileNumbers = fMob;
-                }
-                if (payload.motherMobileNumbers) {
-                    const { formatted: mMob } = normalizePhoneForBind(payload.motherMobileNumbers);
-                    payload.motherMobileNumbers = mMob;
-                    if (mMob) initialPhoneValues.motherMobileNumbers = mMob;
-                }
-                if (payload.fatherOfficePhone) {
-                    const { formatted: fOff } = normalizePhoneForBind(payload.fatherOfficePhone);
-                    payload.fatherOfficePhone = fOff;
-                    if (fOff) initialPhoneValues.fatherOfficePhone = fOff;
-                }
-                if (payload.motherOfficePhone) {
-                    const { formatted: mOff } = normalizePhoneForBind(payload.motherOfficePhone);
-                    payload.motherOfficePhone = mOff;
-                    if (mOff) initialPhoneValues.motherOfficePhone = mOff;
-                }
-                if (Array.isArray(payload.guardian)) {
-                    payload.guardian = payload.guardian.map((g: any, idx: number) => {
-                        if (!g?.guardianPhone) return g;
-                        const { formatted: gPhone } = normalizePhoneForBind(g.guardianPhone);
-                        if (gPhone) initialPhoneValues[`guardian_${idx}_phone`] = gPhone;
-                        return { ...g, guardianPhone: gPhone };
-                    });
-                }
-                setPhoneValues(initialPhoneValues);
+                // Update local phone values state for PhoneInput components to display correctly
                 reset(payload as any);
 
                 // Apply pincodes immediately after reset to ensure they're set in the form state
@@ -1644,12 +1723,12 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
 
                 // Replace with only filled guardians (allow empty array)
                 replaceGuardian(filledGuardians as any[]);
-                // sync guardian phone values so PhoneInput shows the number
+                // sync guardian phone values so PhoneInput shows the number with preserved country code
                 const nextPhoneVals: Record<string, string> = {};
                 filledGuardians.forEach((g: any, i: number) => {
                     if (g.guardianPhone) {
-                        const { formatted } = normalizePhoneForBind(g.guardianPhone);
-                        nextPhoneVals[`guardian_${i}_phone`] = formatted;
+                        const formattedPhone = formatPhoneForBind(g.guardianPhone, g.guardianCountryCode);
+                        if (formattedPhone) nextPhoneVals[`guardian_${i}_phone`] = formattedPhone;
                     }
                 });
                 if (Object.keys(nextPhoneVals).length > 0) setPhoneValues((p: any) => ({ ...p, ...nextPhoneVals }));
@@ -1897,18 +1976,41 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
 
                 // 8. MOBILE NUMBER
                 let mobileToUse =
-                    data.amsT_MobileNo || first.amsT_MobileNo || data.mobileNo || data.mobile_No || data.mobileNumber || first.mobileNumber;
+                    data.amsT_MobileNo ||
+                    first.amsT_MobileNo ||
+                    data.MobileNumber ||
+                    first.MobileNumber ||
+                    data.mobileNo ||
+                    data.mobile_No ||
+                    data.mobileNumber ||
+                    first.mobileNumber;
                 let countryCodeToUse =
-                    data.mobileCountryCode || data.amstsmS_CountryCode || first.mobileCountryCode || first.amstsmS_CountryCode || '91';
+                    data.mobileCountryCode ||
+                    data.MobileCountryCode ||
+                    data.amstsmS_CountryCode ||
+                    data.AMSTSMS_CountryCode ||
+                    first.mobileCountryCode ||
+                    first.MobileCountryCode ||
+                    first.amstsmS_CountryCode ||
+                    first.AMSTSMS_CountryCode ||
+                    payload.MobileCountryCode;
 
-                if (data.mobileNos && Array.isArray(data.mobileNos) && data.mobileNos.length > 0) {
-                    const m = data.mobileNos[0];
-                    const possibleMob = m.amstsmS_MobileNo || m.mobileNumber || m.amsT_MobileNo;
+                const mobileEntries = firstNonEmptyArray(data.mobileNos, first.mobileNos, payload.mobileNos);
+                if (mobileEntries.length > 0) {
+                    const m = mobileEntries[0];
+                    const possibleMob =
+                        m.amstsmS_MobileNo || m.AMSTSMS_MobileNo || m.mobileNumber || m.MobileNumber || m.amsT_MobileNo;
                     const extractedMob = Array.isArray(possibleMob) ? possibleMob[0] : possibleMob;
 
                     if (extractedMob) {
                         mobileToUse = extractedMob;
-                        countryCodeToUse = m.amstsmS_CountryCode || m.countryCode || m.mobileCountryCode || countryCodeToUse;
+                        countryCodeToUse =
+                            m.amstsmS_CountryCode ||
+                            m.AMSTSMS_CountryCode ||
+                            m.MobileCountryCode ||
+                            m.mobileCountryCode ||
+                            m.countryCode ||
+                            countryCodeToUse;
                     }
                 }
 
@@ -1919,12 +2021,11 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
                 });
 
                 if (mobileToUse) {
-                    const cleanMobCode = String(countryCodeToUse ?? '').replace(/\D/g, '');
-                    const effectiveCode = cleanMobCode && cleanMobCode !== '0' ? cleanMobCode : '91';
-                    const { formatted } = normalizePhoneForBind(mobileToUse, effectiveCode);
-                    console.debug('[UpdateAdmission] Formatting mobile:', { mobileToUse, effectiveCode, formatted });
-                    setValue('amsT_MobileNo', formatted, { shouldValidate: true, shouldDirty: true });
-                    setPhoneValues((p: any) => ({ ...p, amsT_MobileNo: formatted }));
+                    const formatted = formatPhoneForBind(mobileToUse, countryCodeToUse);
+                    if (formatted) {
+                        setValue('amsT_MobileNo', formatted, { shouldValidate: true, shouldDirty: true });
+                        setPhoneValues((p: any) => ({ ...p, amsT_MobileNo: formatted }));
+                    }
                 }
 
                 // 9. BLOOD GROUP
@@ -1970,24 +2071,38 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
                 // Parent mobile/email specifics
                 try {
                     if (payload.fatherMobileNumbers) {
-                        const { formatted: fMob } = normalizePhoneForBind(payload.fatherMobileNumbers);
-                        setPhoneValues((p: any) => ({ ...p, fatherMobileNumbers: fMob }));
-                        setValue('fatherMobileNumbers' as any, fMob);
+                        const fMob = formatPhoneForBind(
+                            payload.fatherMobileNumbers,
+                            payload.fatherMobileCountryCode ?? payload.fatherCountryCode
+                        );
+                        if (fMob) {
+                            setPhoneValues((p: any) => ({ ...p, fatherMobileNumbers: fMob }));
+                            setValue('fatherMobileNumbers' as any, fMob);
+                        }
                     }
                     if (payload.motherMobileNumbers) {
-                        const { formatted: mMob } = normalizePhoneForBind(payload.motherMobileNumbers);
-                        setPhoneValues((p: any) => ({ ...p, motherMobileNumbers: mMob }));
-                        setValue('motherMobileNumbers' as any, mMob);
+                        const mMob = formatPhoneForBind(
+                            payload.motherMobileNumbers,
+                            payload.motherMobileCountryCode ?? payload.motherCountryCode
+                        );
+                        if (mMob) {
+                            setPhoneValues((p: any) => ({ ...p, motherMobileNumbers: mMob }));
+                            setValue('motherMobileNumbers' as any, mMob);
+                        }
                     }
                     if (payload.fatherOfficePhone) {
-                        const { formatted: fOff } = normalizePhoneForBind(payload.fatherOfficePhone);
-                        setPhoneValues((p: any) => ({ ...p, fatherOfficePhone: fOff }));
-                        setValue('fatherOfficePhone' as any, fOff);
+                        const fOff = formatPhoneForBind(payload.fatherOfficePhone);
+                        if (fOff) {
+                            setPhoneValues((p: any) => ({ ...p, fatherOfficePhone: fOff }));
+                            setValue('fatherOfficePhone' as any, fOff);
+                        }
                     }
                     if (payload.motherOfficePhone) {
-                        const { formatted: mOff } = normalizePhoneForBind(payload.motherOfficePhone);
-                        setPhoneValues((p: any) => ({ ...p, motherOfficePhone: mOff }));
-                        setValue('motherOfficePhone' as any, mOff);
+                        const mOff = formatPhoneForBind(payload.motherOfficePhone);
+                        if (mOff) {
+                            setPhoneValues((p: any) => ({ ...p, motherOfficePhone: mOff }));
+                            setValue('motherOfficePhone' as any, mOff);
+                        }
                     }
                 } catch (_e) {
                     /* ignore */
@@ -2068,18 +2183,24 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
     const [_documentErrors, setDocumentErrors] = useState<Record<number, string>>({});
     const [_handledStep3, setHandledStep3] = useState(false);
 
-    const { data: activePreadmission } = useActivePreadmissionDetails(); // For Step 1 Year persistence logic
+    const resolvedAcademicYear = useMemo(
+        () =>
+            resolveAcademicYear({
+                selectedAsmayId: Number(asmaYId) > 0 ? Number(asmaYId) : undefined,
+                academicYearList,
+                admissionDetails
+            }),
+        [asmaYId, academicYearList, admissionDetails]
+    );
 
-    // Ensure the academic year from Getdetails is present in react-hook-form state
+    // Ensure the academic year is present in react-hook-form state without overwriting an existing student year
     useEffect(() => {
-        const activeYear =
-            (admissionDetails as any)?.allAcademicYear?.[0] ||
-            (admissionDetails as any)?.academicYearOnLoad?.find((y: any) => y.asmaY_ActiveFlag === 1);
-        if (activeYear) {
-            setValue('asmaY_Year' as any, activeYear.asmaY_Year);
-            setValue('asmaY_Id' as any, activeYear.asmaY_Id);
+        const currentId = Number(getValues('asmaY_Id' as any) ?? 0);
+        const currentYear = getValues('asmaY_Year' as any);
+        if (currentId > 0 && resolvedAcademicYear.year && String(currentYear ?? '') !== resolvedAcademicYear.year) {
+            setValue('asmaY_Year' as any, resolvedAcademicYear.year, { shouldDirty: false });
         }
-    }, [admissionDetails, setValue]);
+    }, [resolvedAcademicYear, asmaYId, asmaYYear, getValues, setValue]);
 
     // Watch residential pincode and sync to permanent when sameAsResidential is true
     const conPincode = watch('amsT_ConPincode');
@@ -2448,7 +2569,7 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
                         Array.isArray(formData.mobileNos ?? getValues('mobileNos')) ? (formData.mobileNos ?? getValues('mobileNos')) : []
                     ) as any[];
                     const m = src[0]; // Take primary mobile
-                    return String(m?.amstsmS_CountryCode ?? m?.countryCode ?? '91').replace(/\D/g, '');
+                    return String(m?.amstsmS_CountryCode ?? m?.countryCode ?? '').replace(/\D/g, '');
                 })(),
                 mobileNumber: (() => {
                     const src = (
@@ -3604,7 +3725,7 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
             previousSchools: [],
             siblings: [],
             guardian: [],
-            mobileNos: [{ amsT_MobileNo: '', amstsmS_CountryCode: '91' }],
+            mobileNos: [{ amsT_MobileNo: '' }],
             adm_M_Student_EmailIdDTO: [{ amsT_emailId: '' }],
             selectedSourceDetails: [],
             selectedRefrenceDetails: [],
@@ -3812,45 +3933,38 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
             }
         }
         const expected = getExpectedPhoneLength(countryData);
-        const countryName = countryData?.name ?? countryData?.country;
-        const countryDial = String(countryData?.dialCode ?? '');
         setPhoneExpectedInfo((prev) => ({
             ...prev,
             [fieldName]: {
                 expected,
-                name: countryName,
-                dial: countryDial
+                name: countryData?.name ?? countryData?.country,
+                dial: String(countryData?.dialCode ?? '')
             }
         }));
-        const phoneCheck = validateMobileNumber(formattedPhone, countryDial, expected, countryName);
-        if (!phoneCheck.isValid) {
-            setError(fieldName as any, {
-                type: 'manual',
-                message: phoneCheck.message || 'Please enter a valid 10-digit mobile number'
-            });
-            return;
+        if (expected !== undefined && numberPart.length > 0) {
+            const totalLength = Number(countryData?.dialCode || '91').toString().length + numberPart.length;
+            if (numberPart.length < expected) {
+                setError(fieldName as any, {
+                    type: 'manual',
+                    message: `Mobile number must be at least ${expected} digits for ${countryData?.name ?? countryData?.country ?? 'selected country'}`
+                });
+            } else if (numberPart.length > expected) {
+                setError(fieldName as any, {
+                    type: 'manual',
+                    message: `Mobile number must be exactly ${expected} digits for ${countryData?.name ?? countryData?.country ?? 'selected country'}`
+                });
+            } else {
+                clearErrors(fieldName as any);
+                // Special check for India to ensure it's exactly 12 digits including country code
+                if (countryData?.dialCode === '91' && totalLength !== 12) {
+                    setError(fieldName as any, {
+                        type: 'manual',
+                        message: 'Mobile number must be exactly 12 digits for India'
+                    });
+                }
+            }
         }
-        clearErrors(fieldName as any);
         trigger(fieldName as any);
-    };
-
-    const handlePhoneBlur = async (fieldName: string) => {
-        const rawVal = String(watch(fieldName as any) ?? '');
-        const info = phoneExpectedInfo[fieldName];
-        if (!rawVal) {
-            await trigger(fieldName as any);
-            return;
-        }
-        const phoneCheck = validateMobileNumber(rawVal, info?.dial, info?.expected, info?.name);
-        if (!phoneCheck.isValid) {
-            setError(fieldName as any, {
-                type: 'manual',
-                message: phoneCheck.message || 'Please enter a valid 10-digit mobile number'
-            });
-            return;
-        }
-        clearErrors(fieldName as any);
-        await trigger(fieldName as any);
     };
 
     // NO OP: Redundant initialization effect removed to prevent overwriting correctly loaded data on mount.
@@ -4578,6 +4692,12 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
         if (submittingFinal) return;
         setSubmittingFinal(true);
         try {
+            if (uploadedDocuments.some((doc: any) => doc?.isUploading)) {
+                toast.error('Please wait for document upload to complete before submitting');
+                setSubmittingFinal(false);
+                return;
+            }
+
             // Ensure mandatory documents are uploaded
             const missingMandatoryDocs = masterDocuments.filter((doc: any) => {
                 const mId = Number(doc.amsmD_Id ?? doc.AMSMD_Id);
@@ -4853,13 +4973,11 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
                                                         required
                                                         id='academic_year'
                                                         placeholder='Academic Year'
-                                                        value={
-                                                            (admissionDetails as any)?.allAcademicYear?.[0]?.asmaY_Year ||
-                                                            (admissionDetails as any)?.academicYearOnLoad?.[0]?.asmaY_Year ||
-                                                            ''
-                                                        }
+                                                        value={asmaYYear || (Number(asmaYId) > 0 ? resolvedAcademicYear.year : '')}
                                                         className='font-semibold'
+                                                        inputClassName='cursor-not-allowed bg-muted text-muted-foreground opacity-80'
                                                         disabled
+                                                        readOnly
                                                     />
                                                     <InputText
                                                         label='Registration No'
@@ -5762,22 +5880,36 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
                                                                     <Label htmlFor='amsT_MobileNo'>
                                                                         Mobile No. <span className='text-red-500'>*</span>
                                                                     </Label>
-                                                                    <PhoneInput
-                                                                        country='in'
-                                                                        value={
-                                                                            phoneValues.amsT_MobileNo ??
-                                                                            (field.value != null ? String(field.value) : null)
-                                                                        }
-                                                                        onChange={(phone: any, countryData: any) =>
-                                                                            handlePhoneChange(phone, countryData, 'amsT_MobileNo')
-                                                                        }
-                                                                        onBlur={() => handlePhoneBlur('amsT_MobileNo')}
-                                                                        containerClass='w-full'
-                                                                        inputClass='w-full px-4 py-2 rounded border text-sm'
-                                                                        inputProps={{
-                                                                            id: 'amsT_MobileNo',
-                                                                            style: { width: '100%', height: '38px', paddingLeft: '48px' }
+                                                                    <InputText
+                                                                        id='amsT_MobileNo'
+                                                                        name='amsT_MobileNo'
+                                                                        type='text'
+                                                                        inputMode='numeric'
+                                                                        placeholder='Enter 10-digit mobile number'
+                                                                        value={(() => {
+                                                                            const d = String(field.value ?? '').replace(/\D/g, '');
+                                                                            return d.length > 10 ? d.slice(-10) : d;
+                                                                        })()}
+                                                                        onChange={(e) => {
+                                                                            const rawDigits = e.target.value.replace(/\D/g, '');
+                                                                            const trimmed = rawDigits.slice(0, 10);
+                                                                            field.onChange(trimmed);
+                                                                            setValue(
+                                                                                'mobileNos',
+                                                                                trimmed ? [{ amsT_MobileNo: trimmed, amstsmS_CountryCode: '91' }] : [],
+                                                                                { shouldDirty: true }
+                                                                            );
+                                                                            if (rawDigits.length > 10) {
+                                                                                setError('amsT_MobileNo', {
+                                                                                    type: 'manual',
+                                                                                    message: 'Mobile number cannot exceed 10 digits'
+                                                                                });
+                                                                            } else {
+                                                                                clearErrors('amsT_MobileNo');
+                                                                                trigger('amsT_MobileNo');
+                                                                            }
                                                                         }}
+                                                                        onBlur={() => trigger('amsT_MobileNo')}
                                                                     />
                                                                 </div>
                                                             )}
@@ -6481,6 +6613,9 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
                                                                         <Label htmlFor='fatherMobileNumbers'>Mobile No.</Label>
                                                                         <PhoneInput
                                                                             country='in'
+                                                                            disableCountryGuess={shouldDisablePhoneCountryGuess(
+                                                                                phoneValues.fatherMobileNumbers ?? field.value
+                                                                            )}
                                                                             value={
                                                                                 phoneValues.fatherMobileNumbers ??
                                                                                 (field.value != null ? String(field.value) : null)
@@ -6488,7 +6623,7 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
                                                                             onChange={(phone: any, countryData: any) =>
                                                                                 handlePhoneChange(phone, countryData, 'fatherMobileNumbers')
                                                                             }
-                                                                            onBlur={() => handlePhoneBlur('fatherMobileNumbers')}
+                                                                            onBlur={() => trigger('fatherMobileNumbers')}
                                                                             inputProps={{
                                                                                 id: 'fatherMobileNumbers',
                                                                                 name: 'fatherMobileNumbers',
@@ -6949,6 +7084,9 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
                                                                                 </Label>
                                                                                 <PhoneInput
                                                                                     country='in'
+                                                                                    disableCountryGuess={shouldDisablePhoneCountryGuess(
+                                                                                        phoneValues.fatherOfficePhone ?? field.value
+                                                                                    )}
                                                                                     value={
                                                                                         phoneValues.fatherOfficePhone ??
                                                                                         (field.value != null ? String(field.value) : null)
@@ -6960,7 +7098,7 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
                                                                                             'fatherOfficePhone'
                                                                                         )
                                                                                     }
-                                                                                    onBlur={() => handlePhoneBlur('fatherOfficePhone')}
+                                                                                    onBlur={() => trigger('fatherOfficePhone')}
                                                                                     inputProps={{
                                                                                         id: 'fatherOfficePhone',
                                                                                         name: 'fatherOfficePhone',
@@ -7299,6 +7437,9 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
                                                                         <Label htmlFor='motherMobileNumbers'>Mobile No.</Label>
                                                                         <PhoneInput
                                                                             country='in'
+                                                                            disableCountryGuess={shouldDisablePhoneCountryGuess(
+                                                                                phoneValues.motherMobileNumbers ?? field.value
+                                                                            )}
                                                                             value={
                                                                                 phoneValues.motherMobileNumbers ??
                                                                                 (field.value != null ? String(field.value) : null)
@@ -7306,7 +7447,7 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
                                                                             onChange={(phone: any, countryData: any) =>
                                                                                 handlePhoneChange(phone, countryData, 'motherMobileNumbers')
                                                                             }
-                                                                            onBlur={() => handlePhoneBlur('motherMobileNumbers')}
+                                                                            onBlur={() => trigger('motherMobileNumbers')}
                                                                             inputProps={{
                                                                                 id: 'motherMobileNumbers',
                                                                                 name: 'motherMobileNumbers',
@@ -7735,7 +7876,6 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
                                                                             </Select>
                                                                         )}
                                                                     />
-
                                                                     {errors.motherPermanentAddress?.state && (
                                                                         <FormError>{errors.motherPermanentAddress.state.message}</FormError>
                                                                     )}

@@ -8,6 +8,7 @@ import { getStudentFeeGroupMappingEditData, updtaeStudentFeeGroupMapping } from 
 import { Save } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { formatStudentFullName } from './columns';
 
 export default function UpdateMasterStudentFeeGroupMappingsForm({
     onSuccess,
@@ -225,7 +226,7 @@ export default function UpdateMasterStudentFeeGroupMappingsForm({
                 <div>
                     <Label className='text-muted-foreground'>Student Name</Label>
                     <div className='mt-1 font-medium'>
-                        {`${selectedRow?.amsT_FirstName || ''} ${selectedRow?.amsT_MiddleName || ''} ${selectedRow?.amsT_LastName || ''}`.trim() ||
+                        {formatStudentFullName(selectedRow?.amsT_FirstName, selectedRow?.amsT_MiddleName, selectedRow?.amsT_LastName) ||
                             'N/A'}
                     </div>
                 </div>

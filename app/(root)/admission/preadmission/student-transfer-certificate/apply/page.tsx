@@ -125,16 +125,30 @@ export default function StudentTCApplyPage() {
     const [isTemporaryTC, setIsTemporaryTC] = useState<boolean>(false);
     const [searchOrder, setSearchOrder] = useState<string>('admno_name');
 
+    const toLocalDateInputValue = (value?: string | Date | null): string => {
+        if (!value) return '';
+        if (typeof value === 'string') {
+            const trimmed = value.trim();
+            if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+        }
+        const date = value instanceof Date ? value : new Date(value);
+        if (Number.isNaN(date.getTime())) return '';
+        const y = date.getFullYear();
+        const m = String(date.getMonth() + 1).padStart(2, '0');
+        const d = String(date.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+    };
+
     // Form Data for TC Application
     const [formData, setFormData] = useState<ITCFormData>({
         tc_no: '',
         reason: '',
         last_class: '',
         sts_no: '',
-        app_date: new Date().toISOString().split('T')[0],
-        tc_date: new Date().toISOString().split('T')[0],
-        last_date_attendance: new Date().toISOString().split('T')[0], // New field
-        left_date: new Date().toISOString().split('T')[0], // New field
+        app_date: toLocalDateInputValue(new Date()),
+        tc_date: toLocalDateInputValue(new Date()),
+        last_date_attendance: toLocalDateInputValue(new Date()), // New field
+        left_date: toLocalDateInputValue(new Date()), // New field
         admission_date: '',
         caste: '',
         mediumOfInstruction: '',
@@ -153,7 +167,7 @@ export default function StudentTCApplyPage() {
         remarks: '',
         scholarship: '',
         electives_stud: '',
-        promotion_date: new Date().toISOString().split('T')[0],
+        promotion_date: toLocalDateInputValue(new Date()),
 
         // Initialize Personal Details
         dob: '',
@@ -199,11 +213,10 @@ export default function StudentTCApplyPage() {
 
     useEffect(() => {
         const delayDebounceFn = setTimeout(() => {
-            if (searchText.length >= 1 && asmayId) {
-                let flag = 'N'; // Default Name
-                if (/^\d+$/.test(searchText)) {
-                    flag = 'A'; // Adm No if digits
-                }
+            const trimmedSearch = searchText.trim();
+            if (trimmedSearch.length >= 1 && asmayId) {
+                // Detect admission numbers including slashes/hyphens/prefixes (e.g. "0482/2025-26")
+                const flag = /\d/.test(trimmedSearch) ? 'A' : 'N';
 
                 const solMap: Record<string, string> = {
                     active: 'S',
@@ -216,7 +229,7 @@ export default function StudentTCApplyPage() {
                 searchFilterMutation.mutate({
                     asmayId: Number(asmayId),
                     amstSol: sol,
-                    searchfilter: searchText,
+                    searchfilter: trimmedSearch,
                     flag: flag
                 });
             }
@@ -330,20 +343,32 @@ export default function StudentTCApplyPage() {
         // Reset Blocked Status on new selection
         setIsBlocked(false);
 
+        if (!student?.id || !asmayId) {
+            toast.error('Invalid student or academic year selection.');
+            return;
+        }
+
         // Use detailsMutation (getStudentTCDetails POST)
         detailsMutation.mutate(payload, {
             onSuccess: (response: any) => {
+                if (response?.success === false && !response?.data) {
+                    toast.error(response?.message || 'No details found for the selected student.');
+                    return;
+                }
+
                 // --- 1. Dues & Configuration Check ---
                 // Configuration flags should come from response, not initialDataMutation
                 // Default to checking dues (flag = 1) if not present
-                const actualData = response.data || response;
+                const actualData = response?.data || response;
+                const resolvedStudentList = actualData?.studentList || actualData?.studentlist || actualData?.StudentList || [];
+                const resolvedStudentListById = actualData?.studentListById || actualData?.studentlistById || [];
+                const resolvedJoinedDetails = actualData?.getjoineddetails || actualData?.getJoinedDetails || [];
 
-                if (
-                    actualData?.studentList?.length > 0 ||
-                    actualData?.studentListById?.length > 0 ||
-                    actualData?.getjoineddetails?.length > 0
-                ) {
-                    setSelectedStudentDetails(actualData);
+                if (resolvedStudentList.length > 0 || resolvedStudentListById.length > 0 || resolvedJoinedDetails.length > 0) {
+                    setSelectedStudentDetails({
+                        ...actualData,
+                        studentList: resolvedStudentList.length > 0 ? resolvedStudentList : resolvedStudentListById
+                    });
 
                     // --- 1. Dues Check ---
                     const feeDueAmount = actualData.fee_Due_Amnt || 0;
@@ -351,7 +376,10 @@ export default function StudentTCApplyPage() {
                     const pdaDueAmount = actualData.pdA_Due || 0;
 
                     // Flags - support both transnumconfigsettings, admTransNumSetting and admissioncongigurationList
-                    const config = actualData.admTransNumSetting?.[0] || actualData.admissioncongigurationList?.[0] || actualData.transnumconfigsettings?.[0];
+                    const config =
+                        actualData.admTransNumSetting?.[0] ||
+                        actualData.admissioncongigurationList?.[0] ||
+                        actualData.transnumconfigsettings?.[0];
 
                     // IF admC_TCAllowBalanceFlg is 0, it means balance is NOT allowed (paymentTcFlag = 1)
                     // IF it is 1, balance IS allowed (paymentTcFlag = 0)
@@ -421,8 +449,8 @@ export default function StudentTCApplyPage() {
                     }
 
                     // --- 3. Populate Form Data ---
-                    const studentInfo = actualData.studentList?.[0];
-                    const joinedInfo = actualData.getjoineddetails?.[0];
+                    const studentInfo = resolvedStudentList[0] || resolvedStudentListById[0];
+                    const joinedInfo = resolvedJoinedDetails[0];
                     const electiveSub = ensureArray(actualData.get_elective_subjects_common)
                         .map((sub: any) => sub.subjectname || sub.ismS_SubjectName)
                         .filter(Boolean)
@@ -450,23 +478,28 @@ export default function StudentTCApplyPage() {
 
                             // Dates
                             app_date: joinedInfo?.astC_TCApplicationDate
-                                ? new Date(joinedInfo.astC_TCApplicationDate).toISOString().split('T')[0]
-                                : new Date().toISOString().split('T')[0],
+                                ? toLocalDateInputValue(joinedInfo.astC_TCApplicationDate)
+                                : toLocalDateInputValue(new Date()),
                             tc_date: joinedInfo?.astC_TCIssueDate
-                                ? new Date(joinedInfo.astC_TCIssueDate).toISOString().split('T')[0]
-                                : new Date().toISOString().split('T')[0],
+                                ? toLocalDateInputValue(joinedInfo.astC_TCIssueDate)
+                                : toLocalDateInputValue(new Date()),
                             last_date_attendance: actualData.todateatt
-                                ? new Date(actualData.todateatt).toISOString().split('T')[0]
-                                : new Date().toISOString().split('T')[0],
+                                ? toLocalDateInputValue(actualData.todateatt)
+                                : toLocalDateInputValue(new Date()),
                             left_date: joinedInfo?.astC_TCDate
-                                ? new Date(joinedInfo.astC_TCDate).toISOString().split('T')[0]
-                                : new Date().toISOString().split('T')[0],
+                                ? toLocalDateInputValue(joinedInfo.astC_TCDate)
+                                : toLocalDateInputValue(new Date()),
                             promotion_date: joinedInfo?.astC_PromotionDate
-                                ? new Date(joinedInfo.astC_PromotionDate).toISOString().split('T')[0]
-                                : new Date().toISOString().split('T')[0],
-                            admission_date: studentInfo.amst_date ? new Date(studentInfo.amst_date).toISOString().split('T')[0] : '',
-                            working_days: joinedInfo?.astC_WorkingDays || actualData.studentList1?.[0]?.Classes || actualData.totalworkingdays || 0,
-                            present_days: joinedInfo?.astC_AttendedDays || actualData.studentList1?.[0]?.Attendance || actualData.totalpresentdays || 0,
+                                ? toLocalDateInputValue(joinedInfo.astC_PromotionDate)
+                                : toLocalDateInputValue(new Date()),
+                            admission_date: toLocalDateInputValue(studentInfo.amst_date),
+                            working_days:
+                                joinedInfo?.astC_WorkingDays || actualData.studentList1?.[0]?.Classes || actualData.totalworkingdays || 0,
+                            present_days:
+                                joinedInfo?.astC_AttendedDays ||
+                                actualData.studentList1?.[0]?.Attendance ||
+                                actualData.totalpresentdays ||
+                                0,
 
                             // Other Details
                             scholarship: joinedInfo?.astC_Scholarship || '',
@@ -486,7 +519,7 @@ export default function StudentTCApplyPage() {
                             Medically_Exam_Flag: joinedInfo?.astC_MedicallyExam || 'no',
                             qual_class: joinedInfo?.astC_Qual_Class || '',
                             // Personal Details (Mapping from studentInfo)
-                            dob: studentInfo.amst_dob ? new Date(studentInfo.amst_dob).toISOString().split('T')[0] : '',
+                            dob: toLocalDateInputValue(studentInfo.amst_dob),
                             dob_words: studentInfo.amst_dob_words || '',
                             bank_ifsc: studentInfo.amst_stubankifsc_code || '',
                             birth_place: studentInfo.amst_birthplace || '',
@@ -551,8 +584,13 @@ export default function StudentTCApplyPage() {
 
     // Sync TC Config from studentListRaw (getstudenttcdata) or studentNameData
     useEffect(() => {
-        const config = responseData?.admTransNumSetting?.[0] || responseData?.admissioncongigurationList?.[0] || responseData?.transnumconfigsettings?.[0]
-            || studentNameData?.admTransNumSetting?.[0] || studentNameData?.admissioncongigurationList?.[0] || studentNameData?.transnumconfigsettings?.[0];
+        const config =
+            responseData?.admTransNumSetting?.[0] ||
+            responseData?.admissioncongigurationList?.[0] ||
+            responseData?.transnumconfigsettings?.[0] ||
+            studentNameData?.admTransNumSetting?.[0] ||
+            studentNameData?.admissioncongigurationList?.[0] ||
+            studentNameData?.transnumconfigsettings?.[0];
         if (config) {
             setTcConfig(config);
         }
@@ -656,8 +694,8 @@ export default function StudentTCApplyPage() {
                 formData.Medically_Exam_Flag === 'yes'
                     ? 'Fit'
                     : formData.Medically_Exam_Flag === 'no'
-                        ? 'Unfit'
-                        : formData.Medically_Exam_Flag,
+                      ? 'Unfit'
+                      : formData.Medically_Exam_Flag,
             astC_NCCDetails: formData.ncc_cadet === 'yes' ? 'Yes' : 'No',
             astC_ExtraActivities: formData.extracurricular,
             astC_Conduct: formData.conduct,
@@ -801,7 +839,9 @@ export default function StudentTCApplyPage() {
                                             className='w-full justify-between border-indigo-200'
                                             disabled={!asmayId}>
                                             {selectedStudent
-                                                ? `${selectedStudent.studentName} (${selectedStudent.admNo})`
+                                                ? selectedStudent.admNo
+                                                    ? `${selectedStudent.studentName} (${selectedStudent.admNo})`
+                                                    : selectedStudent.studentName
                                                 : 'Select or search Student in the list...'}
                                             <ChevronsUpDown className='ml-2 h-4 w-4 shrink-0 opacity-50' />
                                         </Button>
@@ -815,29 +855,37 @@ export default function StudentTCApplyPage() {
                                             />
                                             <CommandList>
                                                 <CommandEmpty>
-                                                    {searchText.length === 0 ? 'Please type to search student...' : 'No student found.'}
+                                                    {searchText.length === 0
+                                                        ? 'Please type to search student...'
+                                                        : searchFilterMutation.isPending
+                                                          ? 'Searching...'
+                                                          : 'No student found.'}
                                                 </CommandEmpty>
                                                 <CommandGroup>
                                                     {studentList?.map((student: any, index: number) => {
-                                                        const displayName = student.amsT_FirstName || student.studentName;
-                                                        const displayAdmNo = student.amsT_AdmNo || '';
-                                                        const fullLabel = student.amsT_FirstName
-                                                            ? student.amsT_FirstName
-                                                            : `${student.studentName} ${displayAdmNo}`;
+                                                        const resolvedId =
+                                                            student.amsT_Id ?? student.amst_Id ?? student.AMST_Id ?? student.id;
+                                                        const displayName =
+                                                            student.amsT_FirstName || student.AMST_FirstName || student.studentName || '';
+                                                        const displayAdmNo = student.amsT_AdmNo || student.AMST_AdmNo || '';
+                                                        const fullLabel =
+                                                            student.amsT_FirstName || student.AMST_FirstName
+                                                                ? student.amsT_FirstName || student.AMST_FirstName
+                                                                : `${displayName} ${displayAdmNo}`.trim();
 
                                                         return (
                                                             <CommandItem
-                                                                key={`${student.amsT_Id}-${index}`}
+                                                                key={`${resolvedId}-${index}`}
                                                                 value={fullLabel}
                                                                 onSelect={() => {
                                                                     const mappedStudent: IStudentSearch = {
-                                                                        id: student.amsT_Id,
+                                                                        id: resolvedId,
                                                                         admNo: displayAdmNo,
                                                                         studentName: displayName,
-                                                                        class: student.asmcL_ClassName || '',
-                                                                        section: student.asmS_SectionName || '',
-                                                                        classId: student.asmcL_Id,
-                                                                        sectionId: student.asmS_Id
+                                                                        class: student.asmcL_ClassName || student.ASMCL_ClassName || '',
+                                                                        section: student.asmS_SectionName || student.ASMS_SectionName || '',
+                                                                        classId: student.asmcL_Id ?? student.ASMCL_Id,
+                                                                        sectionId: student.asmS_Id ?? student.ASMS_Id
                                                                     };
                                                                     handleSelect(mappedStudent);
                                                                     setOpenStudentSelect(false);
@@ -989,7 +1037,11 @@ export default function StudentTCApplyPage() {
 
                 {selectedStudent && (
                     <CollapsibleSection
-                        title={`TC Application: ${selectedStudent.studentName} (${selectedStudent.admNo})`}
+                        title={
+                            selectedStudent.admNo
+                                ? `TC Application: ${selectedStudent.studentName} (${selectedStudent.admNo})`
+                                : `TC Application: ${selectedStudent.studentName}`
+                        }
                         defaultOpen={true}
                         variant='default'
                         size='lg'

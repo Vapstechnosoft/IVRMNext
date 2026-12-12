@@ -87,8 +87,9 @@ export async function getStudentClassMapping(
     radioFilter: string,
     searchParams?: ApiSearchparams
 ) {
-    const urlParams = getSearchParamsUrl(searchParams ?? {});
-    const url = `/StudentFeeGroupMappingFacade/getStudentClassMapping?AcademicYearId=${academicYear}&ClassId=${classId}&SectionId=${sectionId}&AdmissionCategoryId=${admCategoryId}&RadioFilter=${radioFilter}&${urlParams}`;
+    const urlParams = searchParams ? getSearchParamsUrl(searchParams) : '';
+    const baseUrl = `/StudentFeeGroupMappingFacade/getStudentClassMapping?AcademicYearId=${academicYear}&ClassId=${classId}&SectionId=${sectionId}&AdmissionCategoryId=${admCategoryId}&RadioFilter=${radioFilter}`;
+    const url = urlParams ? `${baseUrl}&${urlParams}` : baseUrl;
     return await api.get<IMasterStudentClassMappingList[]>('fees', url);
 }
 

@@ -4,18 +4,52 @@
 import { DataTableColumnHeader } from '@/components/ui/data-table-column-header';
 import { ActionButtons } from '@/components/ui/form/action-buttons';
 import { useFormContext } from '@/components/ui/form/form-provider';
+import { getTableRowSerialNumber } from '@/components/ui/ms-data-table/MS_data-table';
 import type { IMasterStudentFeeGroupMappingList } from '@/types/fees/masters/masters';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useCallback } from 'react';
+
+/** Combine first, middle, and last name without duplicating middle or last if already included in first. */
+export function formatStudentFullName(firstRaw?: string | null, middleRaw?: string | null, lastRaw?: string | null): string {
+    const normalize = (val?: string | null) => (val ?? '').trim().replace(/\s+/g, ' ');
+    const first = normalize(firstRaw);
+    const middle = normalize(middleRaw);
+    const last = normalize(lastRaw);
+
+    if (!first) {
+        return [middle, last].filter(Boolean).join(' ');
+    }
+
+    const firstLower = first.toLowerCase();
+    const tail = [middle, last].filter(Boolean).join(' ');
+    if (tail && firstLower.endsWith(` ${tail.toLowerCase()}`)) {
+        return first;
+    }
+
+    const parts = [first];
+    if (middle) {
+        const midLower = middle.toLowerCase();
+        const alreadyHasMiddle = firstLower.endsWith(` ${midLower}`) || firstLower.includes(` ${midLower} `);
+        if (!alreadyHasMiddle) {
+            parts.push(middle);
+        }
+    }
+    if (last) {
+        const lastLower = last.toLowerCase();
+        if (!parts.join(' ').toLowerCase().endsWith(` ${lastLower}`)) {
+            parts.push(last);
+        }
+    }
+
+    return parts.join(' ');
+}
 
 export const masterStudentFeeGroupMapping: ColumnDef<IMasterStudentFeeGroupMappingList>[] = [
     {
         id: 'fmgM_Id',
         header: ({ column }) => <DataTableColumnHeader column={column} title='Sl. No' className='pl-6' />,
         cell: ({ row, table }) => {
-            const pageIndex = table.getState().pagination.pageIndex || 0;
-            const pageSize = table.getState().pagination.pageSize || 10;
-            return <div className='pl-6'>{pageIndex * pageSize + row.index + 1}</div>;
+            return <div className='pl-6'>{getTableRowSerialNumber(row, table)}</div>;
         },
         enableSorting: false,
         enableHiding: false
@@ -30,11 +64,9 @@ export const masterStudentFeeGroupMapping: ColumnDef<IMasterStudentFeeGroupMappi
         accessorKey: 'amsT_FirstName',
         header: ({ column }) => <DataTableColumnHeader column={column} title='Student Name' />,
         cell: ({ row }) => {
-            const first = row.original.amsT_FirstName || '';
-            const middle = row.original.amsT_MiddleName || '';
-            const last = row.original.amsT_LastName || '';
-
-            return <div>{`${first} ${middle} ${last}`.trim()}</div>;
+            return (
+                <div>{formatStudentFullName(row.original.amsT_FirstName, row.original.amsT_MiddleName, row.original.amsT_LastName)}</div>
+            );
         }
     },
 

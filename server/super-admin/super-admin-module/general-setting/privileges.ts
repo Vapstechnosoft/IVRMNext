@@ -187,8 +187,11 @@ export async function getRolePrivilegesList(searchParams: any) {
                 const q = String(searchParams.search_query).toLowerCase().trim();
                 const filtered = mappedList.filter(
                     (item: any) =>
+                        // biome-ignore lint/complexity/useOptionalChain: <explanation>
                         (item.ivrmrT_Role && item.ivrmrT_Role.toLowerCase().includes(q)) ||
+                        // biome-ignore lint/complexity/useOptionalChain: <explanation>
                         (item.ivrmM_ModuleName && item.ivrmM_ModuleName.toLowerCase().includes(q)) ||
+                        // biome-ignore lint/complexity/useOptionalChain: <explanation>
                         (item.ivrmmP_PageName && item.ivrmmP_PageName.toLowerCase().includes(q))
                 );
                 if (filtered.length !== mappedList.length) {
@@ -199,7 +202,7 @@ export async function getRolePrivilegesList(searchParams: any) {
             return {
                 success: true,
                 data: mappedList,
-                total: searchParams.search_query ? mappedList.length : (response.total || resData.total || mappedList.length),
+                total: response.total ?? resData.total ?? mappedList.length,
                 page: response.page || resData.page || 1,
                 page_size: response.page_size || resData.page_size || 10
             };

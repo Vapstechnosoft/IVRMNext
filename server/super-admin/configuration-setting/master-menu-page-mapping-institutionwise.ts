@@ -12,7 +12,7 @@ import type {
 const API_KEY = 'sadmin';
 
 // Facades
-const FACADE = 'MasterMenuPageMappingInstitutionwiseFacade';
+const FACADE = '/MasterMenuPageMappingInstitutionwiseFacade';
 
 export async function getInstitutionDropdown() {
     try {

@@ -133,7 +133,7 @@ const CharacterCertificate = React.forwardRef<HTMLDivElement, CertificateProps>(
                     const fatherName = student.fathername || '';
                     const academicYear = student.acadamicyear || '';
                     const admNo = student.admno || '';
-                    const logoBase64 = student.MI_Logo || '';
+                    const logoBase64 = student.MI_Logo || student.mi_logo || '';
 
                     if (isStAnnas) {
                         return (
