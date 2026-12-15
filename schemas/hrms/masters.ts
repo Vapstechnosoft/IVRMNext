@@ -62,10 +62,14 @@ export const bankMasterSchema = z.object({
             message: 'Enter valid IFSC Code (e.g., SBIN0000123)'
         }),
     hrmbD_BankAddress: z
-        .string()
+        .string({ message: 'Bank Address is required' })
+        .min(3, { message: 'Bank Address must be at least 3 characters' })
         .max(250, { message: 'Bank Address must not exceed 250 characters' })
         .regex(/^[A-Za-z0-9\s,/\-.]+$/, {
             message: 'Invalid characters in Bank Address. Only alphanumeric, commas, /, -, and periods (.) allowed'
+        })
+        .refine((value) => value.trim() === value, {
+            message: 'Bank Address cannot have leading or trailing spaces'
         })
         .refine(
             (value) => {
@@ -76,9 +80,8 @@ export const bankMasterSchema = z.object({
             {
                 message: 'Bank Address must contain at least one alphabet character if provided'
             }
-        )
-        .optional()
-        .or(z.literal('')),
+        ),
+        
     hrmbD_ActiveFlag: z.boolean().default(true)
 });
 
@@ -132,21 +135,27 @@ export const designationMasterSchema = z.object({
     ),
     hrmdeS_SanctionedSeats: z
         .union([z.string(), z.number()])
-        .transform((val) => (typeof val === 'string' ? Number.parseInt(val, 10) : val))
-        .refine((val) => !Number.isNaN(val) && val >= 0, {
-            message: 'Sanctioned Seats must be a positive number or zero'
+        .optional()
+        .transform((val) => (val === undefined ? Number.NaN : typeof val === 'string' ? Number.parseInt(val, 10) : val))
+        .refine((val) => !Number.isNaN(val), {
+            message: 'Sanctioned Seats is required'
         })
-        .optional(),
+        .refine((val) => val >= 0, {
+            message: 'Sanctioned Seats must be a positive number or zero'
+        }),
     hrmdeS_BasicAmount: z
         .union([z.string(), z.number()])
-        .transform((val) => (typeof val === 'string' ? Number.parseFloat(val) : val))
-        .refine((val) => !Number.isNaN(val) && val >= 0, {
+        .optional()
+        .transform((val) => (val === undefined ? Number.NaN : typeof val === 'string' ? Number.parseFloat(val) : val))
+        .refine((val) => !Number.isNaN(val), {
+            message: 'Basic Amount is required'
+        })
+        .refine((val) => val >= 0, {
             message: 'Basic Amount must be a positive number or zero'
         })
         .refine((val) => val <= 9999999999, {
             message: 'Basic Amount must not exceed 10 digits'
-        })
-        .optional(),
+        }),
     hrmdeS_DisplaySanctionedSeatsFlag: z.boolean().optional(),
     hrmdeS_Order: z.number().optional()
 });
