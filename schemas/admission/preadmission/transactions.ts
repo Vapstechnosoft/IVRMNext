@@ -47,9 +47,15 @@ export const studentApplicationFormSchema = {
             .refine((val) => !val.startsWith('0'), {
                 message: 'Mobile number cannot start with 0'
             })
-            .refine((val) => val.replace(/\D/g, '').length === 10, {
-                message: 'Mobile number must be exactly 10 digits'
-            }),
+            .refine(
+                (val) => {
+                    const len = val.replace(/\D/g, '').length;
+                    return len >= 6 && len <= 15;
+                },
+                {
+                    message: 'Mobile number must be between 6 and 15 digits'
+                }
+            ),
 
         pasR_BirthPlace: createStringOnlyOptionalSchema('Student Birth Place', 1, 100),
         religion_Id: z.number().int({ message: 'Religion is required' }),
@@ -253,9 +259,15 @@ export const studentApplicationFormUpdateSchema = {
             .refine((val) => !val.startsWith('0'), {
                 message: 'Mobile number cannot start with 0'
             })
-            .refine((val) => val.replace(/\D/g, '').length === 10, {
-                message: 'Mobile number must be exactly 10 digits'
-            }),
+            .refine(
+                (val) => {
+                    const len = val.replace(/\D/g, '').length;
+                    return len >= 6 && len <= 15;
+                },
+                {
+                    message: 'Mobile number must be between 6 and 15 digits'
+                }
+            ),
         pasR_BirthPlace: createStringOnlyOptionalSchema('Student Birth Place', 1, 100),
         religion_Id: z.number().int({ message: 'Religion is required' }),
         caste_Id: z.number().int({ message: 'Caste is required' }),

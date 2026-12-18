@@ -1,5 +1,6 @@
 'use client';
 
+import { Checkbox } from '@/components/ui/checkbox';
 import { DataTableColumnHeader } from '@/components/ui/data-table-column-header';
 import type { ColumnDef } from '@tanstack/react-table';
 import { format } from 'date-fns';
@@ -72,6 +73,23 @@ const FIELD_CONFIG: Record<string, { label: string; isDate?: boolean }> = {
     AMST_PlaceOfBirthCountry: { label: 'Country' }
 };
 
+const selectColumn: ColumnDef<any> = {
+    id: 'select',
+    header: ({ table }) => (
+        <Checkbox
+            checked={table.getIsAllPageRowsSelected() || (table.getIsSomePageRowsSelected() && 'indeterminate')}
+            onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
+            aria-label='Select all'
+        />
+    ),
+    cell: ({ row }) => (
+        <Checkbox checked={row.getIsSelected()} onCheckedChange={(value) => row.toggleSelected(!!value)} aria-label='Select row' />
+    ),
+    enableSorting: false,
+    enableHiding: false,
+    size: 24
+};
+
 const serialNumberColumn: ColumnDef<any> = {
     accessorKey: 'RowNo',
     header: ({ column }) => <DataTableColumnHeader column={column} title='Sl.No' className='pl-6 font-bold text-black' />,
@@ -137,7 +155,7 @@ const createDynamicColumn = (fieldId: string): ColumnDef<any> => {
 };
 
 export const getMasterAdmissionReportColumns = (selectedFields: string[]): ColumnDef<any>[] => {
-    const columns: ColumnDef<any>[] = [serialNumberColumn, studentPhotoColumn];
+    const columns: ColumnDef<any>[] = [selectColumn, serialNumberColumn, studentPhotoColumn];
 
     selectedFields.forEach((fieldId) => {
         if (fieldId !== 'AMST_Photoname') {
