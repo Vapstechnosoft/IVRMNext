@@ -1224,7 +1224,30 @@ export default function AddStudentAdmissionForm({
                 setIsSavingStep(false);
                 return;
             }
+        }
 
+        if (currentStep === 3) {
+            const parentMobileFields: Array<{ name: 'fatherMobileNumbers' | 'motherMobileNumbers'; label: string }> = [
+                { name: 'fatherMobileNumbers', label: 'Father mobile number' },
+                { name: 'motherMobileNumbers', label: 'Mother mobile number' }
+            ];
+            for (const { name, label } of parentMobileFields) {
+                const rawVal = getValues(name) as any;
+                const valStr = Array.isArray(rawVal)
+                    ? String(rawVal[0]?.mobileNo ?? rawVal[0] ?? '')
+                    : String(rawVal ?? '');
+                const digits = valStr.replace(/\D/g, '');
+                if (digits.length > 0 && (digits.length < 6 || digits.length > 15)) {
+                    const message = `${label} must be between 6 and 15 digits`;
+                    setError(name, { type: 'manual', message });
+                    toast.error(message);
+                    setIsSavingStep(false);
+                    return;
+                }
+            }
+        }
+
+        if (currentStep === 1) {
             if (!studentPhoto?.amsT_Photoname) {
                 toast.error('Please upload student photo');
                 setIsSavingStep(false);
@@ -4753,47 +4776,36 @@ export default function AddStudentAdmissionForm({
                                                             render={({ field }) => (
                                                                 <div>
                                                                     <Label htmlFor='fatherMobileNumbers'>Mobile No.</Label>
-                                                                    <PhoneInput
-                                                                        country='in'
-                                                                        value={
-                                                                            phoneValues.fatherMobileNumbers ??
-                                                                            (field.value != null ? String(field.value) : null)
-                                                                        }
-                                                                        onChange={(phone: any, countryData: any) =>
-                                                                            handlePhoneChange(phone, countryData, 'fatherMobileNumbers')
-                                                                        }
-                                                                        onBlur={() => trigger('fatherMobileNumbers')}
-                                                                        inputProps={{
-                                                                            id: 'fatherMobileNumbers',
-                                                                            name: 'fatherMobileNumbers',
-                                                                            maxLength: 15,
-                                                                            required: false,
-                                                                            style: {
-                                                                                width: '87%',
-                                                                                height: '36px',
-                                                                                marginLeft: '40px',
-                                                                                boxSizing: 'border-box',
-                                                                                borderRadius: '4px',
-                                                                                padding: '16.5px 14px',
-                                                                                fontSize: '16px'
+                                                                    <InputText
+                                                                        id='fatherMobileNumbers'
+                                                                        name='fatherMobileNumbers'
+                                                                        type='text'
+                                                                        inputMode='numeric'
+                                                                        maxLength={15}
+                                                                        placeholder='Enter up to 15-digit mobile number'
+                                                                        value={(() => {
+                                                                            const raw = Array.isArray(field.value)
+                                                                                ? (field.value[0]?.mobileNo ?? field.value[0] ?? '')
+                                                                                : (field.value ?? '');
+                                                                            const d = String(raw).replace(/\D/g, '');
+                                                                            return d.length > 15 ? d.slice(-15) : d;
+                                                                        })()}
+                                                                        onChange={(e) => {
+                                                                            const rawDigits = e.target.value.replace(/\D/g, '');
+                                                                            const trimmed = rawDigits.slice(0, 15);
+                                                                            field.onChange(trimmed);
+                                                                            if (rawDigits.length > 15) {
+                                                                                setError('fatherMobileNumbers', {
+                                                                                    type: 'manual',
+                                                                                    message: 'Mobile number cannot exceed 15 digits'
+                                                                                });
+                                                                            } else {
+                                                                                clearErrors('fatherMobileNumbers');
+                                                                                trigger('fatherMobileNumbers');
                                                                             }
                                                                         }}
-                                                                        containerClass='w-full'
-                                                                        inputClass='w-full px-4 py-2 rounded border text-sm focus:outline-none focus:ring-2 focus:ring-blue-500'
-                                                                        enableSearch
-                                                                        disableCountryCode={false}
-                                                                        enableLongNumbers={false}
-                                                                        isValid={true}
-                                                                        preserveOrder={['country', 'nationalNumber']}
+                                                                        onBlur={() => trigger('fatherMobileNumbers')}
                                                                     />
-                                                                    {phoneExpectedInfo.fatherMobileNumbers?.expected && (
-                                                                        <span className='mt-1 text-muted-foreground text-xs'>
-                                                                            {`Mobile number must be exactly ${phoneExpectedInfo.fatherMobileNumbers.expected} digits for ${
-                                                                                phoneExpectedInfo.fatherMobileNumbers.name ??
-                                                                                'selected country'
-                                                                            }`}
-                                                                        </span>
-                                                                    )}
                                                                 </div>
                                                             )}
                                                         />
@@ -5298,51 +5310,33 @@ export default function AddStudentAdmissionForm({
                                                                             <Label htmlFor='fatherOfficePhone'>
                                                                                 Father Office Phone No.
                                                                             </Label>
-                                                                            <PhoneInput
-                                                                                country='in'
-                                                                                value={
-                                                                                    phoneValues.fatherOfficePhone ??
-                                                                                    (field.value != null ? String(field.value) : null)
-                                                                                }
-                                                                                onChange={(phone: any, countryData: any) =>
-                                                                                    handlePhoneChange(
-                                                                                        phone,
-                                                                                        countryData,
-                                                                                        'fatherOfficePhone'
-                                                                                    )
-                                                                                }
-                                                                                onBlur={() => trigger('fatherOfficePhone')}
-                                                                                inputProps={{
-                                                                                    id: 'fatherOfficePhone',
-                                                                                    name: 'fatherOfficePhone',
-                                                                                    maxLength: 15,
-                                                                                    required: false,
-                                                                                    style: {
-                                                                                        width: '87%',
-                                                                                        height: '36px',
-                                                                                        marginLeft: '40px',
-                                                                                        boxSizing: 'border-box',
-                                                                                        borderRadius: '4px',
-                                                                                        padding: '16.5px 14px',
-                                                                                        fontSize: '16px'
+                                                                            <InputText
+                                                                                id='fatherOfficePhone'
+                                                                                name='fatherOfficePhone'
+                                                                                type='text'
+                                                                                inputMode='numeric'
+                                                                                maxLength={15}
+                                                                                placeholder='Enter up to 15-digit mobile number'
+                                                                                value={(() => {
+                                                                                    const d = String(field.value ?? '').replace(/\D/g, '');
+                                                                                    return d.length > 15 ? d.slice(-15) : d;
+                                                                                })()}
+                                                                                onChange={(e) => {
+                                                                                    const rawDigits = e.target.value.replace(/\D/g, '');
+                                                                                    const trimmed = rawDigits.slice(0, 15);
+                                                                                    field.onChange(trimmed);
+                                                                                    if (rawDigits.length > 15) {
+                                                                                        setError('fatherOfficePhone', {
+                                                                                            type: 'manual',
+                                                                                            message: 'Mobile number cannot exceed 15 digits'
+                                                                                        });
+                                                                                    } else {
+                                                                                        clearErrors('fatherOfficePhone');
+                                                                                        trigger('fatherOfficePhone');
                                                                                     }
                                                                                 }}
-                                                                                containerClass='w-full'
-                                                                                inputClass='w-full px-4 py-2 rounded border text-sm focus:outline-none focus:ring-2 focus:ring-blue-500'
-                                                                                enableSearch
-                                                                                disableCountryCode={false}
-                                                                                enableLongNumbers={false}
-                                                                                isValid={true}
-                                                                                preserveOrder={['country', 'nationalNumber']}
+                                                                                onBlur={() => trigger('fatherOfficePhone')}
                                                                             />
-                                                                            {phoneExpectedInfo.fatherOfficePhone?.expected && (
-                                                                                <span className='mt-1 text-muted-foreground text-xs'>
-                                                                                    {`Mobile number must be exactly ${phoneExpectedInfo.fatherOfficePhone.expected} digits for ${
-                                                                                        phoneExpectedInfo.fatherOfficePhone.name ??
-                                                                                        'selected country'
-                                                                                    }`}
-                                                                                </span>
-                                                                            )}
                                                                         </div>
                                                                     )}
                                                                 />
@@ -5665,47 +5659,36 @@ export default function AddStudentAdmissionForm({
                                                             render={({ field }) => (
                                                                 <div>
                                                                     <Label htmlFor='motherMobileNumbers'>Mobile No.</Label>
-                                                                    <PhoneInput
-                                                                        country='in'
-                                                                        value={
-                                                                            phoneValues.motherMobileNumbers ??
-                                                                            (field.value != null ? String(field.value) : null)
-                                                                        }
-                                                                        onChange={(phone: any, countryData: any) =>
-                                                                            handlePhoneChange(phone, countryData, 'motherMobileNumbers')
-                                                                        }
-                                                                        onBlur={() => trigger('motherMobileNumbers')}
-                                                                        inputProps={{
-                                                                            id: 'motherMobileNumbers',
-                                                                            name: 'motherMobileNumbers',
-                                                                            maxLength: 15,
-                                                                            required: false,
-                                                                            style: {
-                                                                                width: '87%',
-                                                                                height: '36px',
-                                                                                marginLeft: '40px',
-                                                                                boxSizing: 'border-box',
-                                                                                borderRadius: '4px',
-                                                                                padding: '16.5px 14px',
-                                                                                fontSize: '16px'
+                                                                    <InputText
+                                                                        id='motherMobileNumbers'
+                                                                        name='motherMobileNumbers'
+                                                                        type='text'
+                                                                        inputMode='numeric'
+                                                                        maxLength={15}
+                                                                        placeholder='Enter up to 15-digit mobile number'
+                                                                        value={(() => {
+                                                                            const raw = Array.isArray(field.value)
+                                                                                ? (field.value[0]?.mobileNo ?? field.value[0] ?? '')
+                                                                                : (field.value ?? '');
+                                                                            const d = String(raw).replace(/\D/g, '');
+                                                                            return d.length > 15 ? d.slice(-15) : d;
+                                                                        })()}
+                                                                        onChange={(e) => {
+                                                                            const rawDigits = e.target.value.replace(/\D/g, '');
+                                                                            const trimmed = rawDigits.slice(0, 15);
+                                                                            field.onChange(trimmed);
+                                                                            if (rawDigits.length > 15) {
+                                                                                setError('motherMobileNumbers', {
+                                                                                    type: 'manual',
+                                                                                    message: 'Mobile number cannot exceed 15 digits'
+                                                                                });
+                                                                            } else {
+                                                                                clearErrors('motherMobileNumbers');
+                                                                                trigger('motherMobileNumbers');
                                                                             }
                                                                         }}
-                                                                        containerClass='w-full'
-                                                                        inputClass='w-full px-4 py-2 rounded border text-sm focus:outline-none focus:ring-2 focus:ring-blue-500'
-                                                                        enableSearch
-                                                                        disableCountryCode={false}
-                                                                        enableLongNumbers={false}
-                                                                        isValid={true}
-                                                                        preserveOrder={['country', 'nationalNumber']}
+                                                                        onBlur={() => trigger('motherMobileNumbers')}
                                                                     />
-                                                                    {phoneExpectedInfo.motherMobileNumbers?.expected && (
-                                                                        <span className='mt-1 text-muted-foreground text-xs'>
-                                                                            {`Mobile number must be exactly ${phoneExpectedInfo.motherMobileNumbers.expected} digits for ${
-                                                                                phoneExpectedInfo.motherMobileNumbers.name ??
-                                                                                'selected country'
-                                                                            }`}
-                                                                        </span>
-                                                                    )}
                                                                 </div>
                                                             )}
                                                         />
@@ -6219,51 +6202,33 @@ export default function AddStudentAdmissionForm({
                                                                     render={({ field }) => (
                                                                         <div>
                                                                             <Label htmlFor='motherOfficePhone'>Mother Office PhNo.</Label>
-                                                                            <PhoneInput
-                                                                                country='in'
-                                                                                value={
-                                                                                    phoneValues.motherOfficePhone ??
-                                                                                    (field.value != null ? String(field.value) : null)
-                                                                                }
-                                                                                onChange={(phone: any, countryData: any) =>
-                                                                                    handlePhoneChange(
-                                                                                        phone,
-                                                                                        countryData,
-                                                                                        'motherOfficePhone'
-                                                                                    )
-                                                                                }
-                                                                                onBlur={() => trigger('motherOfficePhone')}
-                                                                                inputProps={{
-                                                                                    id: 'motherOfficePhone',
-                                                                                    name: 'motherOfficePhone',
-                                                                                    maxLength: 15,
-                                                                                    required: false,
-                                                                                    style: {
-                                                                                        width: '87%',
-                                                                                        height: '36px',
-                                                                                        marginLeft: '40px',
-                                                                                        boxSizing: 'border-box',
-                                                                                        borderRadius: '4px',
-                                                                                        padding: '16.5px 14px',
-                                                                                        fontSize: '16px'
+                                                                            <InputText
+                                                                                id='motherOfficePhone'
+                                                                                name='motherOfficePhone'
+                                                                                type='text'
+                                                                                inputMode='numeric'
+                                                                                maxLength={15}
+                                                                                placeholder='Enter up to 15-digit mobile number'
+                                                                                value={(() => {
+                                                                                    const d = String(field.value ?? '').replace(/\D/g, '');
+                                                                                    return d.length > 15 ? d.slice(-15) : d;
+                                                                                })()}
+                                                                                onChange={(e) => {
+                                                                                    const rawDigits = e.target.value.replace(/\D/g, '');
+                                                                                    const trimmed = rawDigits.slice(0, 15);
+                                                                                    field.onChange(trimmed);
+                                                                                    if (rawDigits.length > 15) {
+                                                                                        setError('motherOfficePhone', {
+                                                                                            type: 'manual',
+                                                                                            message: 'Mobile number cannot exceed 15 digits'
+                                                                                        });
+                                                                                    } else {
+                                                                                        clearErrors('motherOfficePhone');
+                                                                                        trigger('motherOfficePhone');
                                                                                     }
                                                                                 }}
-                                                                                containerClass='w-full'
-                                                                                inputClass='w-full px-4 py-2 rounded border text-sm focus:outline-none focus:ring-2 focus:ring-blue-500'
-                                                                                enableSearch
-                                                                                disableCountryCode={false}
-                                                                                enableLongNumbers={false}
-                                                                                isValid={true}
-                                                                                preserveOrder={['country', 'nationalNumber']}
+                                                                                onBlur={() => trigger('motherOfficePhone')}
                                                                             />
-                                                                            {phoneExpectedInfo.motherOfficePhone?.expected && (
-                                                                                <span className='mt-1 text-muted-foreground text-xs'>
-                                                                                    {`Mobile number must be exactly ${phoneExpectedInfo.motherOfficePhone.expected} digits for ${
-                                                                                        phoneExpectedInfo.motherOfficePhone.name ??
-                                                                                        'selected country'
-                                                                                    }`}
-                                                                                </span>
-                                                                            )}
                                                                         </div>
                                                                     )}
                                                                 />
@@ -6840,56 +6805,33 @@ export default function AddStudentAdmissionForm({
                                                                                 <Label htmlFor={`guardianPhone_${idx}`}>
                                                                                     Guardian Phone
                                                                                 </Label>
-
-                                                                                <PhoneInput
-                                                                                    country='in'
-                                                                                    value={
-                                                                                        phoneValues[`guardian_${idx}_phone`] ??
-                                                                                        (field.value != null ? String(field.value) : null)
-                                                                                    }
-                                                                                    onChange={(phone, countryData) =>
-                                                                                        handlePhoneChange(
-                                                                                            phone,
-                                                                                            countryData,
-                                                                                            `guardian.${idx}.guardianPhone`
-                                                                                        )
-                                                                                    }
-                                                                                    onBlur={() => trigger(`guardian.${idx}.guardianPhone`)}
-                                                                                    inputProps={{
-                                                                                        id: `guardianPhone_${idx}`,
-                                                                                        name: `guardian.${idx}.guardianPhone`,
-                                                                                        maxLength: 15,
-                                                                                        required: false,
-                                                                                        style: {
-                                                                                            width: '87%',
-                                                                                            height: '36px',
-                                                                                            marginLeft: '40px',
-                                                                                            boxSizing: 'border-box',
-                                                                                            borderRadius: '4px',
-                                                                                            padding: '16.5px 14px',
-                                                                                            fontSize: '16px'
+                                                                                <InputText
+                                                                                    id={`guardianPhone_${idx}`}
+                                                                                    name={`guardian.${idx}.guardianPhone`}
+                                                                                    type='text'
+                                                                                    inputMode='numeric'
+                                                                                    maxLength={15}
+                                                                                    placeholder='Enter up to 15-digit mobile number'
+                                                                                    value={(() => {
+                                                                                        const d = String(field.value ?? '').replace(/\D/g, '');
+                                                                                        return d.length > 15 ? d.slice(-15) : d;
+                                                                                    })()}
+                                                                                    onChange={(e) => {
+                                                                                        const rawDigits = e.target.value.replace(/\D/g, '');
+                                                                                        const trimmed = rawDigits.slice(0, 15);
+                                                                                        field.onChange(trimmed);
+                                                                                        if (rawDigits.length > 15) {
+                                                                                            setError(`guardian.${idx}.guardianPhone`, {
+                                                                                                type: 'manual',
+                                                                                                message: 'Mobile number cannot exceed 15 digits'
+                                                                                            });
+                                                                                        } else {
+                                                                                            clearErrors(`guardian.${idx}.guardianPhone`);
+                                                                                            trigger(`guardian.${idx}.guardianPhone`);
                                                                                         }
                                                                                     }}
-                                                                                    containerClass='w-full'
-                                                                                    inputClass='w-full px-4 py-2 rounded border text-sm focus:outline-none focus:ring-2 focus:ring-blue-500'
-                                                                                    enableSearch
-                                                                                    disableCountryCode={false}
-                                                                                    enableLongNumbers={false}
-                                                                                    isValid={true}
-                                                                                    preserveOrder={['country', 'nationalNumber']}
+                                                                                    onBlur={() => trigger(`guardian.${idx}.guardianPhone`)}
                                                                                 />
-
-                                                                                {phoneExpectedInfo?.[`guardian_${idx}_phone`]?.expected && (
-                                                                                    <span className='mt-1 text-muted-foreground text-xs'>
-                                                                                        {`Mobile number must be exactly ${
-                                                                                            phoneExpectedInfo[`guardian_${idx}_phone`]
-                                                                                                .expected
-                                                                                        } digits for ${
-                                                                                            phoneExpectedInfo[`guardian_${idx}_phone`]
-                                                                                                .name ?? 'selected country'
-                                                                                        }`}
-                                                                                    </span>
-                                                                                )}
                                                                             </div>
                                                                         )}
                                                                     />
