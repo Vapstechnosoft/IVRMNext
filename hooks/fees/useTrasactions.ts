@@ -1,3 +1,4 @@
+import { fetchPagedChunks } from '@/components/ui/ms-data-table/MS_data-table';
 import { FEES_QUERY_KEYS } from '@/constants/query-keys';
 import { getModeOfPayment } from '@/server/fees/masters/modeOfPayment';
 // import { getFeeStudentTransactionDetails } from '@/server/fees/trasactions/fee_student_transaction';
@@ -429,7 +430,12 @@ export const useFeeTransactionList = (asmaY_Id: number, searchParams?: ApiSearch
     return {
         ...useQuery({
             queryKey: [FEES_QUERY_KEYS.FEE_STUDENT_TRANSACTION, asmaY_Id, searchParams ?? {}],
-            queryFn: async () => getFeeStudentTransactionDetails(asmaY_Id, searchParams)
+            queryFn: async () => {
+                if (Number(searchParams?.page_size) > 50) {
+                    return fetchPagedChunks((params) => getFeeStudentTransactionDetails(asmaY_Id, params), searchParams ?? {});
+                }
+                return getFeeStudentTransactionDetails(asmaY_Id, searchParams);
+            }
         }),
 
         refetchAll: () =>
