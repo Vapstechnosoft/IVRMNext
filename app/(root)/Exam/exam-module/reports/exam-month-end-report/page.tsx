@@ -19,6 +19,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { toast } from 'sonner';
+// Legacy hard-coded dropdown options are disabled; the page now uses API data.
+/*
 const FALLBACK_ACADEMIC_YEARS = [
     { asmaY_Id: 25, asmaY_Year: '2024-2025' },
     { asmaY_Id: 26, asmaY_Year: '2025-2026' }
@@ -44,6 +46,7 @@ const FALLBACK_MONTHS = [
     { ivrM_Month_Id: 11, ivrM_Month_Name: 'November' },
     { ivrM_Month_Id: 12, ivrM_Month_Name: 'December' }
 ];
+*/
 
 const escapeHtml = (value: string) =>
     value.replace(/[&<>"']/g, (character) => {
@@ -135,13 +138,9 @@ export default function ExamMonthEndReportPage() {
             try {
                 const data = await getInitialData();
 
-                if (data.monthlist && data.monthlist.length > 0) {
-                    setMonthList(data.monthlist);
-                } else {
-                    setMonthList(FALLBACK_MONTHS);
-                }
-                if (data.acdlist && data.acdlist.length > 0) setInitialAcademicYears(data.acdlist);
-                if (data.examlist && data.examlist.length > 0) setInitialExams(data.examlist);
+                setMonthList(Array.isArray(data.monthlist) ? data.monthlist : []);
+                setInitialAcademicYears(Array.isArray(data.acdlist) ? data.acdlist : []);
+                setInitialExams(Array.isArray(data.examlist) ? data.examlist : []);
             } catch (error) {
                 console.error('Error fetching initial data', error);
                 toast.error('Failed to load initial data');
@@ -183,35 +182,23 @@ export default function ExamMonthEndReportPage() {
     const onSubmit = async (data: ExamMonthEndReportFormValues) => {
         try {
             const response: any = await getReportData(data);
-            let safeReportData = extractReportData(response);
-
-            if (!safeReportData || safeReportData.length === 0) {
-                safeReportData = [
-                    { class: 'SR.KG', pass: 0, fail: 0 },
-                    { class: 'I', pass: 43, fail: 0 },
-                    { class: 'II', pass: 39, fail: 0 },
-                    { class: 'III', pass: 45, fail: 0 },
-                    { class: 'IV', pass: 30, fail: 1 },
-                    { class: 'V', pass: 26, fail: 3 },
-                    { class: 'VI', pass: 16, fail: 1 },
-                    { class: 'VII', pass: 21, fail: 0 },
-                    { class: 'VIII', pass: 13, fail: 1 },
-                    { class: 'NURSERY', pass: 0, fail: 0 },
-                    { class: 'JR.KG', pass: 0, fail: 0 }
-                ];
-            }
+            const safeReportData = extractReportData(response);
             setReportData(safeReportData);
-            toast.success(`Generated report with ${safeReportData.length} records`);
+            if (safeReportData.length > 0) {
+                toast.success(`Generated report with ${safeReportData.length} records`);
+            } else {
+                toast.error('No records found for the selected criteria');
+            }
 
             // Resolve Academic Year name
-            const year = academicYearsList.find((i: any) => String(i.asmaY_Id) === String(data.ASMAY_Id))?.asmaY_Year || '2025-2026';
+            const year = academicYearsList.find((i: any) => String(i.asmaY_Id) === String(data.ASMAY_Id))?.asmaY_Year
 
             // Resolve Month name
             const month =
-                monthsList.find((i: any) => String(i.ivrM_Month_Id) === String(data.IVRM_Month_Id))?.ivrM_Month_Name || 'February';
+                monthsList.find((i: any) => String(i.ivrM_Month_Id) === String(data.IVRM_Month_Id))?.ivrM_Month_Name
 
             // Resolve Exam name
-            const exam = examsList.find((i: any) => String(i.emE_Id) === String(data.EME_Id))?.emE_ExamName || 'Term Exam';
+            const exam = examsList.find((i: any) => String(i.emE_Id) === String(data.EME_Id))?.emE_ExamName || '';
 
             // Set display values
             setSelectedYear(year);
@@ -219,23 +206,8 @@ export default function ExamMonthEndReportPage() {
             setSelectedExam(exam);
         } catch (error) {
             console.error('Error fetching report', error);
-            const fallbackReportData = [
-                { class: 'SR.KG', pass: 0, fail: 0 },
-                { class: 'I', pass: 43, fail: 0 },
-                { class: 'II', pass: 39, fail: 0 },
-                { class: 'III', pass: 45, fail: 0 },
-                { class: 'IV', pass: 30, fail: 1 },
-                { class: 'V', pass: 26, fail: 3 },
-                { class: 'VI', pass: 16, fail: 1 },
-                { class: 'VII', pass: 21, fail: 0 },
-                { class: 'VIII', pass: 13, fail: 1 },
-                { class: 'NURSERY', pass: 0, fail: 0 },
-                { class: 'JR.KG', pass: 0, fail: 0 }
-            ];
-            setReportData(fallbackReportData);
-            setSelectedYear('2025-2026');
-            setSelectedMonth('February');
-            setSelectedExam('Term Exam');
+            setReportData(null);
+            toast.error('Failed to generate report');
         }
     };
 
@@ -360,7 +332,7 @@ export default function ExamMonthEndReportPage() {
         );
     }
 
-    const rawMonths = monthList.length > 0 ? monthList : FALLBACK_MONTHS;
+    const rawMonths = monthList;
 
     const monthsList = rawMonths
         .map((i: any) => ({
@@ -374,7 +346,7 @@ export default function ExamMonthEndReportPage() {
             ? initialAcademicYears
             : academicYear?.data && academicYear.data.length > 0
               ? academicYear.data
-              : FALLBACK_ACADEMIC_YEARS;
+              : [];
 
     const academicYearsList = rawAcademicYears
         .map((i: any) => ({
@@ -383,7 +355,7 @@ export default function ExamMonthEndReportPage() {
         }))
         .filter((i: any) => i.asmaY_Id > 0);
 
-    const rawExams = initialExams.length > 0 ? initialExams : examData?.data && examData.data.length > 0 ? examData.data : FALLBACK_EXAMS;
+    const rawExams = initialExams.length > 0 ? initialExams : examData?.data && examData.data.length > 0 ? examData.data : [];
 
     const examsList: { emE_Id: number; emE_ExamName: string }[] = rawExams
         .map((i: any) => ({
@@ -560,6 +532,14 @@ export default function ExamMonthEndReportPage() {
                     </form>
                 </CardContent>
             </Card>
+
+            {reportData !== null && reportData.length === 0 && (
+                <Card>
+                    <CardContent className='py-6 text-center text-muted-foreground'>
+                        No records found for the selected criteria.
+                    </CardContent>
+                </Card>
+            )}
 
             {reportData && reportData.length > 0 && (
                 <div id='printSectionId' ref={printRef}>
