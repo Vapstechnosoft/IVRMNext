@@ -20,7 +20,7 @@ import {
 } from '@tanstack/react-table';
 import { ChevronLeftIcon, ChevronRightIcon, RotateCcw } from 'lucide-react';
 import { parseAsString, parseAsStringLiteral, useQueryState } from 'nuqs';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { forwardRef, useImperativeHandle } from 'react';
 import { toast } from 'sonner';
 
@@ -106,7 +106,7 @@ function DataTableInner<TData, TValue>(
     );
     const [searchQuery] = useQueryState(tableSearchVariables.search, parseAsString.withOptions({ shallow: true }).withDefault(''));
 
-    const currentSorting = sortBy ? [{ id: sortBy, desc: order === 'desc' }] : [];
+    const currentSorting = useMemo(() => (sortBy ? [{ id: sortBy, desc: order === 'desc' }] : []), [sortBy, order]);
 
     const onSortingChange = (updaterOrValue: any) => {
         const newSortingState = typeof updaterOrValue === 'function' ? updaterOrValue(currentSorting) : updaterOrValue;
@@ -173,6 +173,7 @@ function DataTableInner<TData, TValue>(
         data,
         columns,
         ...(manualPagination ? { pageCount: manualPageCount } : {}),
+        autoResetPageIndex: false,
         getRowId,
         state: {
             pagination: paginationState,
@@ -236,6 +237,12 @@ function DataTableInner<TData, TValue>(
             setCurrentPage(1);
         }
     }, [manualPagination, currentPage, totalPages]);
+
+    useEffect(() => {
+        if (!manualPagination) {
+            setCurrentPage(1);
+        }
+    }, [data, manualPagination]);
 
     // Add this right after useReactTable:
     useImperativeHandle(ref, () => ({
@@ -424,6 +431,7 @@ function DataTableInner<TData, TValue>(
                                 <div className='flex items-center space-x-2'>
                                     <div className='pagination-bar'>
                                         <Button
+                                            type='button'
                                             aria-label='Go to first page'
                                             variant='ghost'
                                             size='icon'
@@ -433,6 +441,7 @@ function DataTableInner<TData, TValue>(
                                             <DoubleArrowLeftIcon className='h-4 w-4' />
                                         </Button>
                                         <Button
+                                            type='button'
                                             aria-label='Go to previous page'
                                             variant='ghost'
                                             size='icon'
@@ -499,6 +508,7 @@ function DataTableInner<TData, TValue>(
                                         })()}
 
                                         <Button
+                                            type='button'
                                             aria-label='Go to next page'
                                             variant='ghost'
                                             size='icon'
@@ -508,6 +518,7 @@ function DataTableInner<TData, TValue>(
                                             <ChevronRightIcon className='h-4 w-4' />
                                         </Button>
                                         <Button
+                                            type='button'
                                             aria-label='Go to last page'
                                             variant='ghost'
                                             size='icon'
