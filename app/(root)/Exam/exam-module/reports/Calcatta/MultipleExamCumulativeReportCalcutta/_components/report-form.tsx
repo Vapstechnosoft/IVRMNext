@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Loader2, RotateCcw, Search } from 'lucide-react';
 
 import { useMasterGradeDropdownList } from '@/hooks/exam/exammodule/usemasters';
 import { useAcademicYearDropdown } from '@/hooks/fees/useMasters';
@@ -19,7 +20,6 @@ import {
 import { getExamsDropDownByAcademicYearandClassandSectionlist } from '@/server/exam/exam-module/reports/cumulative-report';
 import type { IMasterGrade } from '@/types/exam/exam-module/masters';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Loader2, RotateCcw, Search } from 'lucide-react';
 import { useEffect, useState, useTransition } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
@@ -158,26 +158,38 @@ const MultipleExamCumulativeReportCalcuttaForm = ({}: MultipleExamCumulativeRepo
         setReportData(null);
         startTransition(async () => {
             try {
+                const examIds = values.examlist.map((exam) => exam.emE_Id);
                 const payload = {
-                    ASMAY_Id: values.asmaY_Id,
-                    ASMCL_Id: values.asmcL_Id,
-                    ASMS_Id: values.asmS_Id,
-                    EMPSG_PercentValue: values.empsG_PercentValue,
-                    flag: values.flag,
-                    EME_Id: values.emE_Id,
-                    reporttype: values.reporttype,
-                    Temp_AmstIds: [], // Removed students part as requested
-                    EMPG_GroupName: values.empG_GroupName,
-                    EMGR_Id: values.emgR_Id,
+                    asmaY_Id: values.asmaY_Id,
+                    asmcL_Id: values.asmcL_Id,
+                    asmS_Id: values.asmS_Id,
+                    amsT_Id: 0,
+                    temp_AmstIds: [],
+                    emE_Id: examIds[0] ?? 0,
                     examlist: values.examlist?.map((x) => ({
-                        EME_Id: x.emE_Id
-                    }))
+                        emE_Id: x.emE_Id
+                    })),
+                    examIds: examIds.join(','),
+                    emgR_Id: values.emgR_Id,
+                    emcA_Id: 0,
+                    ecM_Id: 0,
+                    empsG_PercentValue: values.empsG_PercentValue ?? 0,
+                    empG_GroupName: values.empG_GroupName ?? '',
+                    flag: '',
+                    flagtype: '',
+                    reporttype: values.reporttype ?? '',
+                    ecteX_NotApplToTotalFlg: true,
+                    epfrC_Id: 0,
+                    epfrC_From: 0,
+                    epfrC_To: 0,
+                    epfrC_ExamFlag: '',
+                    epfrC_PassFailFlag: '',
+                    epfrC_RankFlag: 0,
+                    epfrC_OverallPercentage: 0
                 };
 
-                console.log('payload', payload);
                 const res = await getMultipleExamCumulativeReportCalcutta(payload);
-                console.log('res', res);
-                if (res?.cumulativeReportDetails?.length > 0) {
+                if (res?.studentlistd?.length > 0) {
                     // Inject metadata for printing
                     const yr = academicYears.find((y) => y.asmaY_Id === values.asmaY_Id)?.asmaY_Year;
                     const cla = classes.find((c) => c.asmcL_Id === values.asmcL_Id)?.asmcL_ClassName;
@@ -210,7 +222,7 @@ const MultipleExamCumulativeReportCalcuttaForm = ({}: MultipleExamCumulativeRepo
             <Form {...form}>
                 <form onSubmit={form.handleSubmit(onSubmit)} className='space-y-4'>
                     <div className='overflow-hidden rounded-lg border border-sky-200 bg-white shadow-sm'>
-                        <div className='bg-sky-800 px-4 py-2 font-medium text-white'>Progress Card Report</div>
+                        <div className='bg-purple-600 px-4 py-2 font-medium text-white'>Progress Card Report</div>
                         <div className='p-6'>
                             <div className='grid grid-cols-1 gap-x-12 gap-y-6 md:grid-cols-2'>
                                 <div className='space-y-4'>
@@ -385,14 +397,21 @@ const MultipleExamCumulativeReportCalcuttaForm = ({}: MultipleExamCumulativeRepo
                                 </div>
                             </div>
 
-                            <div className='mt-8 flex justify-center gap-4'>
-                                <Button type='submit' disabled={isPending} className='min-w-[120px] bg-sky-800 hover:bg-sky-900'>
-                                    {isPending ? <Loader2 className='mr-2 h-4 w-4 animate-spin' /> : <Search className='mr-2 h-4 w-4' />}
-                                    Report
-                                </Button>
-                                <Button type='button' variant='destructive' onClick={handleReset} className='min-w-[120px]'>
+                            <div className='mt-8 grid grid-cols-2 gap-3'>
+                                <Button
+                                    type='button'
+                                    variant='outline'
+                                    onClick={handleReset}
+                                    className='w-full border-slate-300 bg-white text-slate-800 hover:bg-slate-50'>
                                     <RotateCcw className='mr-2 h-4 w-4' />
                                     Cancel
+                                </Button>
+                                <Button
+                                    type='submit'
+                                    disabled={isPending}
+                                    className='w-full bg-orange-500 text-white hover:bg-orange-600'>
+                                    {isPending ? <Loader2 className='mr-2 h-4 w-4 animate-spin' /> : <Search className='mr-2 h-4 w-4' />}
+                                    Report
                                 </Button>
                             </div>
                         </div>
