@@ -13,7 +13,19 @@ export async function getHeadWiseReportData(asmaY_Id: number, classcategoryid: n
     return await api.get<HeadwiseReportData[]>('fees', url);
 }
 
+export interface FeeHeadWiseReportRequestDTO {
+    ASMAY_Id: number;
+    fillclasflg?: number | null;
+    fillseccls?: number | null;
+    Fee_Group?: string | null;
+}
+
 export async function getFeeStudentheadWiseReportforCBCS(paylaod: any) {
     const url = '/FeeheadWiseReportFacade/FeeStudentHeadWiseReport';
     return await api.post<any[]>('fees', url, paylaod);
+}
+
+export async function getFeeHeadWiseReport(payload: FeeHeadWiseReportRequestDTO) {
+    const url = '/FeeheadWiseReportFacade/getreport';
+    return await api.post<any>('fees', url, payload);
 }
