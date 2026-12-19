@@ -623,6 +623,7 @@ export const PORTAL_QUERY_KEYS = {
 
 export const STAFF_PORTAL_QUERY_KEYS = {
     STAFF_DASHBOARD: 'staff_dashboard',
+    STAFF_DASHBOARD_PARTONE: 'staff_dashboard_partone',
     STAFF_NOTICE_BOARD: 'staff_notice_board',
     STAFF_EVENTS: 'staff_events',
     STAFF_ASSETS: 'staff_assets',

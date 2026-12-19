@@ -5,8 +5,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { GenericDataTable } from '@/components/ui/data-table/generic-data-table';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { FormLabel } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { STAFF_PORTAL_QUERY_KEYS } from '@/constants/query-keys';
 import {
@@ -66,9 +66,30 @@ export function ProfileModal({
     open,
     onOpenChange,
     empData,
-    profileStatus
-}: BaseModalProps & { empData?: IEmployeeBasicDetails; profileStatus?: IEmployeeProfile }) {
+    profileStatus,
+    email,
+    mobile,
+    onPhotoUpload
+}: BaseModalProps & {
+    empData?: IEmployeeBasicDetails;
+    profileStatus?: IEmployeeProfile;
+    email?: string;
+    mobile?: number;
+    onPhotoUpload: () => void;
+}) {
     if (!empData) return null;
+
+    const statusFlag = profileStatus?.hrmereqreQ_ConformFlg;
+    const normalizedStatusFlag = statusFlag === null || statusFlag === undefined ? null : Number(statusFlag);
+    const statusLabel = !profileStatus
+        ? null
+        : normalizedStatusFlag === 1
+          ? 'Approved'
+          : normalizedStatusFlag === 0
+            ? 'Rejected'
+            : normalizedStatusFlag === null
+              ? 'Pending'
+              : null;
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -79,24 +100,35 @@ export function ProfileModal({
                 <div className='grid grid-cols-1 gap-6 py-4 md:grid-cols-3'>
                     <div className='flex flex-col items-center space-y-4 md:col-span-1'>
                         <div className='flex h-56 w-48 items-center justify-center overflow-hidden rounded-lg border bg-muted'>
-                            {empData.hrmE_PhotoNo ? (
+                            {/* {empData.hrmE_PhotoNo ? (
                                 <img src={empData.hrmE_PhotoNo} alt='Profile' className='h-full w-full object-cover' />
+                            ) : (
+                                <User className='h-24 w-24 text-muted-foreground' />
+                            )} */}
+                            {profileStatus?.hrmereQ_Photo ? (
+                                <img src={profileStatus.hrmereQ_Photo} alt='Profile' className='h-full w-full object-cover' />
                             ) : (
                                 <User className='h-24 w-24 text-muted-foreground' />
                             )}
                         </div>
-                        <div className='text-center'>
-                            <Badge
-                                variant={
-                                    profileStatus?.hrmereqreQ_ConformFlg === 1
-                                        ? 'success'
-                                        : profileStatus?.hrmereqreQ_ConformFlg === 0
-                                          ? 'destructive'
-                                          : 'secondary'
-                                }>
-                                Status: {profileStatus?.hrmereqreQ_ReqStatus || 'Pending'}
-                            </Badge>
-                        </div>
+                        <Button variant='outline' size='sm' className='gap-2' onClick={onPhotoUpload}>
+                            <Upload className='h-4 w-4' />
+                            Update Photo
+                        </Button>
+                        {statusLabel && (
+                            <div className='text-center'>
+                                <Badge
+                                    variant={
+                                        normalizedStatusFlag === 1
+                                            ? 'success'
+                                            : normalizedStatusFlag === 0
+                                              ? 'destructive'
+                                              : 'secondary'
+                                    }>
+                                    Status: {statusLabel}
+                                </Badge>
+                            </div>
+                        )}
                     </div>
                     <div className='space-y-4 md:col-span-2'>
                         {[
@@ -105,7 +137,9 @@ export function ProfileModal({
                             { label: 'Emp. Code', value: empData.hrmE_EmployeeCode },
                             { label: 'Designation', value: empData.hrmdeS_DesignationName },
                             { label: 'DOJ', value: empData.hrmE_DOJ ? format(new Date(empData.hrmE_DOJ), 'dd/MM/yyyy') : '' },
-                            { label: 'Department', value: empData.hrmD_DepartmentName }
+                            { label: 'Department', value: empData.hrmD_DepartmentName },
+                            { label: 'Email_Id', value: email },
+                            { label: 'Mobile No', value: mobile }
                         ].map((item) => (
                             <div key={item.label} className='grid grid-cols-12 gap-2 border-b pb-2'>
                                 <span className='col-span-4 font-semibold text-muted-foreground'>{item.label}</span>
@@ -138,14 +172,14 @@ export function NoticeBoardModal({ open, onOpenChange, years, initialYear }: Bas
                     </DialogHeader>
                     <div className='flex items-end gap-4 py-4'>
                         <div className='w-1/3'>
-                            <FormLabel>Academic Year</FormLabel>
+                            <Label>Academic Year</Label>
                             <Select value={selectedYear.toString()} onValueChange={(v) => setSelectedYear(Number(v))}>
                                 <SelectTrigger>
                                     <SelectValue placeholder='Select Year' />
                                 </SelectTrigger>
                                 <SelectContent>
                                     {years.map((y) => (
-                                        <SelectItem key={y.asmaY_Id} value={y.asmaY_Id.toString()}>
+                                        <SelectItem key={y.asmaY_Id     } value={y.asmaY_Id.toString()}>
                                             {y.asmaY_Year}
                                         </SelectItem>
                                     ))}
@@ -256,14 +290,21 @@ export function NoticeAttachmentModal({ open, onOpenChange, noticeId }: BaseModa
 
 export function EventsModal({ open, onOpenChange }: BaseModalProps) {
     const { data, isLoading } = useStaffEvents({ flag: 'events', OnClickOrOnChange: 'OnClick' });
-
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className='max-w-4xl'>
                 <DialogHeader>
-                    <DialogTitle>Calendar of Events</DialogTitle>
+                    <DialogTitle className='text-lg font-bold text-center'>
+                        Calendar of Events
+                    </DialogTitle>
                 </DialogHeader>
-                <GenericDataTable columns={coeColumns} data={data?.coedata || []} isLoading={isLoading} />
+                <GenericDataTable 
+                columns={coeColumns} 
+                data={data ?? []} 
+                isLoading={isLoading} 
+                isSearchRequired={false}
+                isPaginationRequired={false}
+                />
             </DialogContent>
         </Dialog>
     );
@@ -313,15 +354,15 @@ export function BookListModal({ open, onOpenChange, books }: BaseModalProps & { 
                     </DialogHeader>
                     <div className='space-y-4 py-4'>
                         <div className='w-1/2'>
-                            <FormLabel>Book Title</FormLabel>
+                            <Label>Book Title</Label>
                             <Select onValueChange={(v) => setSelectedBook(Number(v))}>
                                 <SelectTrigger>
                                     <SelectValue placeholder='Select Book Title' />
                                 </SelectTrigger>
                                 <SelectContent>
                                     {books.map((b) => (
-                                        <SelectItem key={b.lmB_Id} value={b.lmB_Id.toString()}>
-                                            {b.lmB_BookTitle}
+                                        <SelectItem key={b.LMB_Id} value={b.LMB_Id.toString()}>
+                                            {b.LMB_BookTitle}
                                         </SelectItem>
                                     ))}
                                 </SelectContent>
