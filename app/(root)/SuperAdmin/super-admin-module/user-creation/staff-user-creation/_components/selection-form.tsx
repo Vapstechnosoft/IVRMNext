@@ -59,6 +59,7 @@ export default function SelectionForm({
     const selectedRole = roleTypes.find((r) => String(r.ivrmrT_Id) === watchRoleType);
     const roleName = selectedRole?.ivrmrT_Role || '';
     const isAdmin = roleName.toUpperCase() === 'ADMIN' || roleName.toUpperCase() === 'SUPER ADMIN';
+    const chairmanRole = roleName.toUpperCase() === 'CHAIRMAN';
     const filterData = watchFilterData || 'Single';
 
     const hasInstitutionSelected = isAdmin
@@ -299,7 +300,7 @@ export default function SelectionForm({
                             )}
 
                             {/* Staff Selection (Only for Staff roles) */}
-                            {!isAdmin && (
+                            {!isAdmin&&!chairmanRole && (
                                 <div className='space-y-2 md:col-span-2'>
                                     <Label className='font-semibold text-sm'>
                                         {filterData === 'Single' ? 'Select Staff Name:' : "Staff's Name:"}{' '}
