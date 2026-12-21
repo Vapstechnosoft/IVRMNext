@@ -210,6 +210,7 @@ export const coeColumns: ColumnDef<IEvent>[] = [
         header: 'Event'
     },
     {
+        id: 'eventStartMonth',
         accessorKey: 'coeE_EStartDate',
         header: 'Month',
         cell: ({ row }) => format(new Date(row.original.coeE_EStartDate), 'MMMM')
