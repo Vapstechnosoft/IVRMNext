@@ -24,10 +24,14 @@ import {
     getGenderDropdown,
     getGradeDropdown,
     getGroupTypeDropdown,
+    getHRAuthorization,
+    getHRAuthorizationById,
+    deleteHRAuthorization,
     getInstitutionDropdown,
     getLeaveReasonDropdown,
     getMaritalStatusDropdown,
     getPaymentModeDropdown,
+    getProcessPrivilages,
     getReligionDropdown,
     getSalaryTypeDropdown,
     getScoreTypeDropdown,
@@ -45,11 +49,14 @@ import {
     saveEmployeeOtherDetails,
     saveEmployeeQualification,
     saveEmployeeSalaryDetails,
+    saveHRAuthorization,
     toggleEmployee,
     updateEmployeeSalaryDetailsByHead,
-    uploadStaffPhoto
+    uploadStaffPhoto,
+    getStaffDetails
 } from '@/server/hrms/hrmsConfig/employee/register';
 import type { ApiSearchparams } from '@/types';
+import type { HRAuthorizationDeleteRequest, HRAuthorizationSaveRequest } from '@/types/hrms/hr-authorization';
 import type { IEmployeeSaveRequest } from '@/types/hrms/hrms-config/employee';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -949,6 +956,120 @@ export function useEmployeeEarningsDeductions(hrme_id: number | null | undefined
         queryKey: [HRMS_QUERY_KEYS.EMPLOYEE, 'earnings-deductions', effectiveId],
         queryFn: () => getEmployeeEarningsDeductions(effectiveId),
         enabled: true
+    });
+}
+
+
+/**
+ * Hook for HR Process Privilages
+ */
+
+
+export function useProcessPrivilages() {
+    const queryClient = useQueryClient();
+    return {
+        ...useQuery({
+            queryKey: [HRMS_QUERY_KEYS.MASTER_HR_PRIVILEGES, 'dropdown', 'group-type'],
+            queryFn: async () => getProcessPrivilages(),
+            staleTime: 1000 * 60 * 5
+        }),
+        refetchAll: () => {
+            return queryClient.invalidateQueries({
+                queryKey: [HRMS_QUERY_KEYS.MASTER_HR_PRIVILEGES, 'dropdown', 'group-type']
+            });
+        }
+    };
+}
+
+
+export function useStaffDetails() {
+    const queryClient = useQueryClient();
+    return {
+        ...useQuery({
+            queryKey: [HRMS_QUERY_KEYS.HR_STAFF, 'dropdown', 'group-type'],
+            queryFn: async () => getStaffDetails(),
+            staleTime: 1000 * 60 * 5
+        }),
+        refetchAll: () => {
+            return queryClient.invalidateQueries({
+                queryKey: [HRMS_QUERY_KEYS.HR_STAFF, 'dropdown', 'group-type']
+            });
+        }
+    };
+}
+
+
+
+export function useHRAuthorization(searchParams?: ApiSearchparams) {
+    const queryClient = useQueryClient();
+    return {
+        ...useQuery({
+            queryKey: [HRMS_QUERY_KEYS.HR_AUTHORIZATION, searchParams ?? {}],
+            queryFn: async () => getHRAuthorization(searchParams),
+            staleTime: 1000 * 60 * 5
+        }),
+        refetchAll: () => {
+            return queryClient.invalidateQueries({
+                queryKey: [HRMS_QUERY_KEYS.HR_AUTHORIZATION]
+            });
+        }
+    };
+}
+
+export function useHRAuthorizationById(hrpaoN_Id: number | null) {
+    return useQuery({
+        queryKey: [HRMS_QUERY_KEYS.HR_AUTHORIZATION, 'edit', hrpaoN_Id],
+        queryFn: async () => {
+            if (hrpaoN_Id === null || hrpaoN_Id <= 0) {
+                throw new Error('A valid HR authorization ID is required');
+            }
+            return getHRAuthorizationById(hrpaoN_Id);
+        },
+        enabled: hrpaoN_Id !== null && hrpaoN_Id > 0
+    });
+}
+
+export function useDeleteHRAuthorization() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: async ({ hrpA_Id, hrpaoN_Id }: HRAuthorizationDeleteRequest) => {
+            const response = await deleteHRAuthorization(hrpA_Id, hrpaoN_Id);
+            if (!response.success) {
+                throw new Error(response.message || 'Failed to delete HR authorization');
+            }
+            return response;
+        },
+        onSuccess: (response) => {
+            toast.success(response.message || 'HR authorization deleted successfully');
+            return queryClient.invalidateQueries({
+                queryKey: [HRMS_QUERY_KEYS.HR_AUTHORIZATION]
+            });
+        },
+        onError: (error: Error) => {
+            toast.error(error.message || 'Failed to delete HR authorization');
+        }
+    });
+}
+
+export function useSaveHRAuthorization() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: async (payload: HRAuthorizationSaveRequest) => {
+            const response = await saveHRAuthorization(payload);
+            if (!response?.success) {
+                throw new Error(response?.message || 'Failed to save HR authorization');
+            }
+            return response;
+        },
+        onSuccess: (response) => {
+            toast.success(response.message || 'HR authorization saved successfully');
+            return queryClient.invalidateQueries({
+                queryKey: [HRMS_QUERY_KEYS.HR_AUTHORIZATION]
+            });
+        },
+        onError: (error: Error) => {
+            toast.error(error.message || 'Failed to save HR authorization');
+        }
     });
 }
 

@@ -205,6 +205,8 @@ function StudentApplicationPageContent({
     );
 }
 
+import { useQueryClient } from '@tanstack/react-query';
+import { ADMISSION_QUERY_KEYS } from '@/constants/query-keys';
 import { useGetAllAdmissionLists } from '@/hooks/admission/admissionForm';
 import { useAcademicYearMasterConfiguration, usePreAdmissionAcademicYearSetOrder } from '@/hooks/admission/preadmission/useConfigurations';
 import UpdateStudentAdmissionForm from './_components/update-form';
@@ -221,6 +223,7 @@ function FormSections({
     refetch: () => void;
     academicYearList: IFeeAcademicYearDropdownList[];
 }) {
+    const queryClient = useQueryClient();
     const { isAddFormOpen, closeAddForm, addFormRef, isEditFormOpen, closeEditForm, editFormRef, selectedRow } = useFormContext();
 
     return (
@@ -250,6 +253,9 @@ function FormSections({
                                     closeAddForm();
                                     setSuccess('create');
                                     refetch();
+                                    queryClient.invalidateQueries({
+                                        queryKey: [ADMISSION_QUERY_KEYS.STUDENT_ADMISSION_FORM]
+                                    });
                                 }}
                             />
                         </div>
@@ -283,6 +289,9 @@ function FormSections({
                                     closeEditForm();
                                     setSuccess('update');
                                     refetch();
+                                    queryClient.invalidateQueries({
+                                        queryKey: [ADMISSION_QUERY_KEYS.STUDENT_ADMISSION_FORM]
+                                    });
                                 }}
                                 onClose={closeEditForm}
                             />

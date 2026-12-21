@@ -10,7 +10,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import {
     useDeleteAttendanceRecordWise,
     useGetBatchList,
-    useGetDateWiseAttendance,
     useGetMonthClassHeld,
     useGetStdListPeriod,
     useGetStudentData,
@@ -18,11 +17,7 @@ import {
     useStudentAttendanceInitialData,
     useViewAttendance
 } from '@/hooks/admission/preadmission/transactions/useStudentAttendanceEntry';
-import {
-    useMasterClassDropdown,
-    useMasterMonthDropDownList,
-    useMasterSectionDropdown
-} from '@/hooks/admission/preadmission/useMasters';
+import { useMasterClassDropdown, useMasterMonthDropDownList, useMasterSectionDropdown } from '@/hooks/admission/preadmission/useMasters';
 import type {
     StudentAttendanceDetail,
     StudentAttendanceStudent
@@ -113,7 +108,6 @@ export default function StudentAttendancePage() {
     // API Hooks
     const getStudentData = useGetStudentData();
     const getMonthClassHeld = useGetMonthClassHeld();
-    const getDateWiseAttendance = useGetDateWiseAttendance();
     const getBatchListApi = useGetBatchList();
     const getStdListPeriod = useGetStdListPeriod();
     const saveMutation = useSaveAttendance();
@@ -157,7 +151,7 @@ export default function StudentAttendancePage() {
                     if (data) {
                         const type = data.asA_Att_EntryType || data.ASA_Att_EntryType;
                         if (type === 'D') setAttendanceType('Dailyonce');
-                        else if (type === 'H'||type === 'DT') setAttendanceType('Dailytwice');
+                        else if (type === 'H' || type === 'DT') setAttendanceType('Dailytwice');
                         else if (type === 'M') setAttendanceType('monthly');
                         else if (type === 'P') setAttendanceType('period');
 
@@ -165,8 +159,9 @@ export default function StudentAttendancePage() {
                         if (Array.isArray(sList) && sList.length > 0) {
                             setDynamicSectionList(sList);
                         }
-                    } else if (res?.message) {
-                        toast.error(res.message);
+                    } else {
+                        const message = (res as any)?.message;
+                        if (message) toast.error(message);
                     }
                 }
             }
@@ -244,10 +239,12 @@ export default function StudentAttendancePage() {
             data?.standardConfig?.[0]?.asC_Att_DefaultEntry_Type ??
             data?.admissionStandard?.[0]?.asC_Att_DefaultEntry_Type ??
             initialData?.attendance_entrytype?.[0]?.asC_Att_DefaultEntry_Type;
-        const isAbsentDefault = String(attendanceEntryFlag ?? '')
-            .trim()
-            .toUpperCase() === 'A';
-        const studentList = data?.studentList || data?.data?.studentList || data?.studestudentList1;
+        const isAbsentDefault =
+            String(attendanceEntryFlag ?? '')
+                .trim()
+                .toUpperCase() === 'A';
+        const studentList =
+            data?.studentList || data?.studestudentList1 || data?.studentList1 || data?.students || data?.studentList5 || [];
 
         if (studentList?.length > 0) {
             let processedStudents = studentList;
@@ -256,33 +253,25 @@ export default function StudentAttendancePage() {
             const type = attendanceType?.toLowerCase() || '';
             if (type === 'dailytwice') {
                 processedStudents = processedStudents.map((s: any) => {
-                    // biome-ignore lint/style/useSingleVarDeclarator: <explanation>
-                    let first = false,
-                        second = false;
-                    if (s.pdays === 0.5) {
-                        first = s.asA_Dailytwice_Flag === 'firsthalf';
-                        second = s.asA_Dailytwice_Flag === 'Secondhalf';
-                    } else if (s.pdays === 1) {
-                        first = true;
-                        second = true;
-                    }
+                    let first = false;
+                    let second = false;
+                    const pdays = Number(s.pdays);
+                    const twiceFlag = String(s.asA_Dailytwice_Flag || '').toLowerCase();
+
                     if (isAbsentDefault) {
-                        // Absent mapping
-                        if (s.pdays === 0) {
+                        if (pdays === 0) {
                             first = true;
                             second = true;
-                        } else if (s.pdays === 0.5) {
-                            if (s.asA_Dailytwice_Flag === 'firsthalf') {
-                                first = false;
-                                second = true;
-                            } else {
-                                first = true;
-                                second = false;
-                            }
-                        } else {
-                            first = false;
-                            second = false;
+                        } else if (pdays === 0.5) {
+                            first = twiceFlag !== 'firsthalf';
+                            second = twiceFlag === 'firsthalf';
                         }
+                    } else if (pdays === 1) {
+                        first = true;
+                        second = true;
+                    } else if (pdays === 0.5) {
+                        first = twiceFlag === 'firsthalf';
+                        second = twiceFlag === 'secondhalf';
                     }
                     return { ...s, firstHalfflag: first, secondHalfflag: second };
                 });
@@ -424,8 +413,14 @@ export default function StudentAttendancePage() {
             },
             {
                 onSuccess: (res) => {
-                    setViewData(res?.data?.viewStudentPeriodWiseAttDetails || []);
-                    if (!res?.data?.viewStudentPeriodWiseAttDetails?.length) {
+                    const responseData = res?.data?.data || res?.data || res;
+                    const details =
+                        responseData?.viewStudentPeriodWiseAttDetails ||
+                        responseData?.attendanceDetails ||
+                        responseData?.attendanceDetailsList ||
+                        [];
+                    setViewData(details);
+                    if (!details.length) {
                         toast.info('No attendance records found');
                     }
                 }
@@ -743,7 +738,7 @@ export default function StudentAttendancePage() {
                                                     </Select>
                                                 </div>
                                                 <div className='grid grid-cols-1 items-center gap-2 md:grid-cols-[150px_1fr] md:gap-4'>
-                                                    <Label className='text-left font-medium text-sm md:text-right'></Label>
+                                                    <Label className='text-left font-medium text-sm md:text-right' />
                                                     <RadioGroup value={regularExtra} onValueChange={setRegularExtra} className='flex gap-4'>
                                                         <div className='flex items-center space-x-2'>
                                                             <RadioGroupItem value='Regular' id='reg' />

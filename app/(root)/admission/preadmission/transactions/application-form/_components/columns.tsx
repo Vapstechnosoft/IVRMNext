@@ -18,6 +18,7 @@ import { useEffect, useState } from 'react';
 import { Spinner } from '@/components/ui/spinner';
 import { useDocumentDownload, useStudentApplicationForm } from '@/hooks/admission/preadmission/useTransactions';
 import { toast } from 'sonner';
+import { firstNonEmptyArray } from './application-form-helper';
 import PaymentDialog from './payment-dialog';
 import ToggleStudentApplicationForm from './toggle-form';
 
@@ -213,7 +214,11 @@ export const studentApplicationColumns: ColumnDef<IPreadmissionStudentApplicatio
             const session = useSession();
             const [pasrId, setPasrId] = useState<number>(0);
 
-            const { data: applicationFormDetails, isLoading: applicationFormDetailsLoading } = useStudentApplicationForm(pasrId);
+            const {
+                data: applicationFormDetails,
+                isLoading: applicationFormDetailsLoading,
+                isFetching: applicationFormDetailsFetching
+            } = useStudentApplicationForm(pasrId);
 
             useEffect(() => {
                 if (session?.status === 'authenticated' && session?.data?.role === undefined) {
@@ -223,7 +228,7 @@ export const studentApplicationColumns: ColumnDef<IPreadmissionStudentApplicatio
 
             // Trigger form open when applicationFormDetails is loaded
             useEffect(() => {
-                if (pasrId && applicationFormDetails?.data && !applicationFormDetailsLoading) {
+                if (pasrId && applicationFormDetails?.data && !applicationFormDetailsLoading && !applicationFormDetailsFetching) {
                     try {
                         const resp = applicationFormDetails.data?.result || applicationFormDetails.data;
                         const student = resp?.student_details || resp || {};
@@ -234,10 +239,34 @@ export const studentApplicationColumns: ColumnDef<IPreadmissionStudentApplicatio
                             if (s === 'F' || s === 'FEMALE') return 'Female';
                             return sex;
                         };
+                        const selectedDocuments = firstNonEmptyArray(
+                            resp?.student_documents,
+                            resp?.Student_Documents,
+                            resp?.selectedDocuments,
+                            student?.student_documents,
+                            student?.Student_Documents,
+                            student?.selectedDocuments
+                        );
 
                         const payload = {
                             ...student,
                             pasR_Id: student.pasR_Id || student.pasr_id || resp.pasr_id || resp.pasR_Id || pasrId,
+                            asmaY_Id:
+                                student.asmaY_Id ??
+                                student.ASMAY_Id ??
+                                student.asmay_id ??
+                                resp.asmaY_Id ??
+                                resp.ASMAY_Id ??
+                                resp.asmay_id,
+                            asmaY_Year:
+                                student.asmaY_Year ??
+                                student.ASMAY_Year ??
+                                student.academic_year ??
+                                student.academicYear ??
+                                resp.asmaY_Year ??
+                                resp.ASMAY_Year ??
+                                resp.academic_year ??
+                                resp.academicYear,
                             pasR_DOB: student.pasR_DOB ? new Date(student.pasR_DOB) : undefined,
                             pasR_Sex: student.pasR_Sex || student.pasr_sex || resp.pasr_sex || resp.pasR_Sex || undefined,
                             asmcL_Id: Number(student.asmcL_Id || resp.asmcL_Id || resp.pasR_AppliedClassId || student.asmcL_id || 0),
@@ -303,12 +332,12 @@ export const studentApplicationColumns: ColumnDef<IPreadmissionStudentApplicatio
                             })),
                             siblingsDetails: resp?.student_siblings || [],
                             previousSchoolDetails: resp?.previous_schools || [],
-                            selectedDocuments: (resp?.student_documents || resp?.selectedDocuments || []).map((d: any) => ({
-                                pasrD_Id: d.pasrD_Id || 0,
-                                pasR_Id: d.pasR_Id || 0,
-                                amsmD_Id: d.amsmD_Id,
-                                document_Path: d.document_Path,
-                                documentName: d.amsmD_DocumentName || d.documentName || ''
+                            selectedDocuments: selectedDocuments.map((d: any) => ({
+                                pasrD_Id: d.pasrD_Id ?? d.PASRD_Id ?? 0,
+                                pasR_Id: d.pasR_Id ?? d.PASR_Id ?? 0,
+                                amsmD_Id: d.amsmD_Id ?? d.AMSMD_Id,
+                                document_Path: d.document_Path ?? d.Document_Path ?? '',
+                                documentName: d.amsmD_DocumentName ?? d.AMSMD_DocumentName ?? d.documentName ?? ''
                             }))
                         };
                         openEditForm(payload);
@@ -319,7 +348,7 @@ export const studentApplicationColumns: ColumnDef<IPreadmissionStudentApplicatio
                         setPasrId(0); // Reset on error
                     }
                 }
-            }, [pasrId, applicationFormDetails, applicationFormDetailsLoading]);
+            }, [pasrId, applicationFormDetails, applicationFormDetailsLoading, applicationFormDetailsFetching]);
 
             return (
                 <div className='flex items-start justify-start gap-2'>
@@ -327,13 +356,13 @@ export const studentApplicationColumns: ColumnDef<IPreadmissionStudentApplicatio
                         type='button'
                         variant='ghost'
                         size='sm'
-                        disabled={applicationFormDetailsLoading}
+                        disabled={applicationFormDetailsLoading || applicationFormDetailsFetching}
                         onClick={() => {
                             const rowData = cell.row.original;
                             setPasrId(rowData.pasr_id);
                         }}
                         className='w-fit p-1'>
-                        {applicationFormDetailsLoading ? (
+                        {applicationFormDetailsLoading || applicationFormDetailsFetching ? (
                             <span className='inline-block h-4 w-4 animate-spin rounded-full border-2 border-gray-400 border-t-transparent' />
                         ) : (
                             <Edit className='h-4 w-4' />

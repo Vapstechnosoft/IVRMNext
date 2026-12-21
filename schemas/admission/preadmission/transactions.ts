@@ -42,9 +42,14 @@ export const studentApplicationFormSchema = {
         pasR_FatherNationality: z.string().min(1, 'Father nationality is required'),
         pasR_MotherNationality: z.string().min(1, 'Mother nationality is required'),
 
-        pasR_MobileNo: z.string().refine((val) => !val.startsWith('0'), {
-            message: 'Mobile number cannot start with 0'
-        }),
+        pasR_MobileNo: z
+            .string()
+            .refine((val) => !val.startsWith('0'), {
+                message: 'Mobile number cannot start with 0'
+            })
+            .refine((val) => val.replace(/\D/g, '').length === 10, {
+                message: 'Mobile number must be exactly 10 digits'
+            }),
 
         pasR_BirthPlace: createStringOnlyOptionalSchema('Student Birth Place', 1, 100),
         religion_Id: z.number().int({ message: 'Religion is required' }),
@@ -243,9 +248,14 @@ export const studentApplicationFormUpdateSchema = {
         pasR_FatherNationality: z.string().min(1, 'Father nationality is required'),
         pasR_MotherNationality: z.string().min(1, 'Mother nationality is required'),
 
-        pasR_MobileNo: z.string().refine((val) => !val.startsWith('0'), {
-            message: 'Mobile number cannot start with 0'
-        }),
+        pasR_MobileNo: z
+            .string()
+            .refine((val) => !val.startsWith('0'), {
+                message: 'Mobile number cannot start with 0'
+            })
+            .refine((val) => val.replace(/\D/g, '').length === 10, {
+                message: 'Mobile number must be exactly 10 digits'
+            }),
         pasR_BirthPlace: createStringOnlyOptionalSchema('Student Birth Place', 1, 100),
         religion_Id: z.number().int({ message: 'Religion is required' }),
         caste_Id: z.number().int({ message: 'Caste is required' }),

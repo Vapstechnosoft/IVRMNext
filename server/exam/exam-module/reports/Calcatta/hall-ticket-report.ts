@@ -2,6 +2,14 @@
 
 import { api } from '@/lib/apiService';
 
+export interface HallTicketReportRequest {
+    ASMAY_Id: number;
+    ASMCL_Id: number;
+    ASMS_Id: number;
+    EME_Id: number;
+    studentlist: { AMST_Id: number }[];
+}
+
 // ─── Dropdown: classes by academic year ───────────────────────────────────────
 export async function getClassesByAcademicYear(ASMAY_Id: number) {
     if (!ASMAY_Id) throw new Error('Academic Year ID is required');
@@ -38,19 +46,7 @@ export async function getExamsAndStudentsBySection(ASMAY_Id: number, ASMCL_Id: n
 }
 
 // ─── Generate Hall Ticket Report ──────────────────────────────────────────────
-// export async function getHallTicketReport(data: {
-//     ASMAY_Id: number;
-//     ASMCL_Id: number;
-//     ASMS_Id: number;
-//     EME_Id: number;
-//     studentlist: { amsT_Id: number }[];
-// }) {
-//     const url = '/VikasaHallTicketReportFacade/hall_ticket_report';
-//     const response = await api.post<any>('exam', url, data);
-//     return response;
-// }
-
-export async function getHallTicketReport(data: any) {
+export async function getHallTicketReport(data: HallTicketReportRequest) {
     const url = '/VikasaHallTicketReportFacade/hall_ticket_report';
-    return await api.post<any>('exam', url, data);
+    return await api.post<Record<string, unknown>>('exam', url, data);
 }

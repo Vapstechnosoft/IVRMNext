@@ -77,6 +77,47 @@ export default function CumulativeReportPage() {
                 return isNaN(num) ? null : num;
             };
 
+            const parseApplicabilityFlag = (value: any): boolean | undefined => {
+                if (value === true || value === 1 || value === '1' || value === 'true') return true;
+                if (value === false || value === 0 || value === '0' || value === 'false') return false;
+                return undefined;
+            };
+            const isNonApplicableFlagEnabled = (value: any) => value === true || value === 1 || value === 2 || value === '1' || value === '2';
+
+            const getSubjectId = (subject: any): number => {
+                const subjectId = Number(
+                    subject?.ismS_Id ??
+                        subject?.ISMS_Id ??
+                        subject?.isms_id ??
+                        subject?.subjectId ??
+                        subject?.subject_id ??
+                        0
+                );
+                return Number.isFinite(subjectId) && subjectId > 0 ? subjectId : 0;
+            };
+
+            const getSubjectRows = (row: any): any[] => {
+                const nestedSubjectLists = [
+                    row?.subjectsList,
+                    row?.SubjectsList,
+                    row?.sub_list_e,
+                    row?.SUB_LIST_E,
+                    row?.sub_list,
+                    row?.SUB_LIST,
+                    row?.subjects,
+                    row?.Subjects,
+                    row?.subject_list,
+                    row?.Subject_List,
+                    row?.subjectList,
+                    row?.subject_list_e
+                ];
+                const subjectRows: any[] = [];
+                for (const nestedList of nestedSubjectLists) {
+                    subjectRows.push(...extractList(nestedList));
+                }
+                return subjectRows.length > 0 ? subjectRows : getSubjectId(row) ? [row] : [];
+            };
+
             const extractTotalMax = (obj: any): number | null => {
                 if (!obj) return null;
                 const val =
@@ -374,6 +415,16 @@ export default function CumulativeReportPage() {
                 ...extractList(responseData.nonsubjectlist),
                 ...extractList(responseData.electivesub)
             ];
+            const onlyNonApplicableRequested =
+                parseApplicabilityFlag(payload.applicableFlag) === false &&
+                isNonApplicableFlagEnabled(payload.nonApplicableFlag);
+            const nonApplicableSubjectIds = new Set<number>();
+            [...nonsubjlist, ...savenonsubjlist, ...(onlyNonApplicableRequested ? savelist : [])].forEach((row: any) => {
+                getSubjectRows(row).forEach((subject: any) => {
+                    const subjectId = getSubjectId(subject);
+                    if (subjectId) nonApplicableSubjectIds.add(subjectId);
+                });
+            });
 
             const examSubjectWiseDetails = [
                 ...extractList(responseData.examsubjectwise_details),
@@ -384,9 +435,7 @@ export default function CumulativeReportPage() {
             ];
 
             const findSubjectDetail = (subId: number) => {
-                return examSubjectWiseDetails.find(
-                    (d: any) => Number(d.ismS_Id ?? d.ISMS_Id ?? d.isms_id ?? d.subjectId ?? 0) === subId
-                );
+                return examSubjectWiseDetails.find((d: any) => getSubjectId(d) === subId);
             };
 
             const masterinst = [
@@ -409,7 +458,7 @@ export default function CumulativeReportPage() {
             // If subjlist is provided by backend
             if (subjlist.length > 0) {
                 subjlist.forEach((s: any) => {
-                    const ismsId = Number(s.ismS_Id ?? s.ISMS_Id ?? s.subjectId ?? 0);
+                    const ismsId = getSubjectId(s);
                     if (ismsId) {
                         const det = findSubjectDetail(ismsId);
                         const subjName =
@@ -424,10 +473,23 @@ export default function CumulativeReportPage() {
                         subjMap.set(ismsId, {
                             ismS_Id: ismsId,
                             ismS_SubjectName: subjName,
-                            eyceS_AplResultFlg: s.eyceS_AplResultFlg ?? s.EYCES_AplResultFlg ?? true,
-                            type: (det?.eyceS_GradeDisplayFlg ?? s.eyceS_GradeDisplayFlg ?? s.EYCES_GradeDisplayFlg) ? 'Grade' : 'Marks',
-                            eyceS_MarksDisplayFlg: det?.eyceS_MarksDisplayFlg ?? s.eyceS_MarksDisplayFlg ?? s.EYCES_MarksDisplayFlg ?? true,
-                            eyceS_GradeDisplayFlg: det?.eyceS_GradeDisplayFlg ?? s.eyceS_GradeDisplayFlg ?? s.EYCES_GradeDisplayFlg ?? true,
+                            eyceS_AplResultFlg: onlyNonApplicableRequested || nonApplicableSubjectIds.has(ismsId)
+                                ? false
+                                : (parseApplicabilityFlag(
+                                      s.eyceS_AplResultFlg ??
+                                          s.EYCES_AplResultFlg ??
+                                          det?.eyceS_AplResultFlg ??
+                                          det?.EYCES_AplResultFlg
+                                  ) ?? true),
+                            type: parseApplicabilityFlag(det?.eyceS_GradeDisplayFlg ?? s.eyceS_GradeDisplayFlg ?? s.EYCES_GradeDisplayFlg)
+                                ? 'Grade'
+                                : 'Marks',
+                            eyceS_MarksDisplayFlg: parseApplicabilityFlag(
+                                det?.eyceS_MarksDisplayFlg ?? s.eyceS_MarksDisplayFlg ?? s.EYCES_MarksDisplayFlg
+                            ),
+                            eyceS_GradeDisplayFlg: parseApplicabilityFlag(
+                                det?.eyceS_GradeDisplayFlg ?? s.eyceS_GradeDisplayFlg ?? s.EYCES_GradeDisplayFlg
+                            ),
                             eyceS_SubjectOrder: s.eyceS_SubjectOrder ?? s.EYCES_SubjectOrder ?? det?.eyceS_SubjectOrder ?? 999,
                             estmpS_MaxMarks: maxMarks != null ? parseMarks(maxMarks) : null
                         });
@@ -437,9 +499,11 @@ export default function CumulativeReportPage() {
 
             // If nonsubjlist is provided by backend
             if (nonsubjlist.length > 0) {
-                nonsubjlist.forEach((s: any) => {
-                    const ismsId = Number(s.ismS_Id ?? s.ISMS_Id ?? s.subjectId ?? 0);
-                    if (ismsId) {
+                nonsubjlist.forEach((row: any) => {
+                    getSubjectRows(row).forEach((s: any) => {
+                        const ismsId = getSubjectId(s);
+                        if (!ismsId) return;
+
                         const det = findSubjectDetail(ismsId);
                         const subjName =
                             s.ismS_SubjectName ??
@@ -454,23 +518,28 @@ export default function CumulativeReportPage() {
                             ismS_Id: ismsId,
                             ismS_SubjectName: subjName,
                             eyceS_AplResultFlg: false,
-                            type: (det?.eyceS_GradeDisplayFlg ?? s.eyceS_GradeDisplayFlg ?? s.EYCES_GradeDisplayFlg) ? 'Grade' : 'Marks',
-                            eyceS_MarksDisplayFlg: det?.eyceS_MarksDisplayFlg ?? s.eyceS_MarksDisplayFlg ?? s.EYCES_MarksDisplayFlg ?? true,
-                            eyceS_GradeDisplayFlg: det?.eyceS_GradeDisplayFlg ?? s.eyceS_GradeDisplayFlg ?? s.EYCES_GradeDisplayFlg ?? true,
+                            type: parseApplicabilityFlag(det?.eyceS_GradeDisplayFlg ?? s.eyceS_GradeDisplayFlg ?? s.EYCES_GradeDisplayFlg)
+                                ? 'Grade'
+                                : 'Marks',
+                            eyceS_MarksDisplayFlg: parseApplicabilityFlag(
+                                det?.eyceS_MarksDisplayFlg ?? s.eyceS_MarksDisplayFlg ?? s.EYCES_MarksDisplayFlg
+                            ),
+                            eyceS_GradeDisplayFlg: parseApplicabilityFlag(
+                                det?.eyceS_GradeDisplayFlg ?? s.eyceS_GradeDisplayFlg ?? s.EYCES_GradeDisplayFlg
+                            ),
                             eyceS_SubjectOrder: s.eyceS_SubjectOrder ?? s.EYCES_SubjectOrder ?? det?.eyceS_SubjectOrder ?? 999,
                             estmpS_MaxMarks: maxMarks != null ? parseMarks(maxMarks) : null
                         });
-                    }
+                    });
                 });
             }
 
             // Fallback subject discovery from student records
             const combinedList = [...savelist, ...savenonsubjlist];
             combinedList.forEach((item: any) => {
-                const sList = extractList(item.subjectsList || item.sub_list || item.subjects || item.subject_list);
-                const listToIterate = sList.length > 0 ? sList : (item.ismS_Id || item.ISMS_Id ? [item] : []);
+                const listToIterate = getSubjectRows(item);
                 listToIterate.forEach((s: any) => {
-                    const ismsId = Number(s.ismS_Id ?? s.ISMS_Id ?? s.subjectId ?? 0);
+                    const ismsId = getSubjectId(s);
                     if (ismsId) {
                         const det = findSubjectDetail(ismsId);
                         const existing = subjMap.get(ismsId);
@@ -488,24 +557,40 @@ export default function CumulativeReportPage() {
                             extractSubjectMaxMarks(det) ??
                             existing?.estmpS_MaxMarks ??
                             null;
-                        const isApplicable =
-                            s.eyceS_AplResultFlg ??
-                            s.EYCES_AplResultFlg ??
-                            existing?.eyceS_AplResultFlg ??
-                            (savenonsubjlist.some((x: any) => Number(x.ismS_Id ?? x.ISMS_Id) === ismsId) ? false : true);
+                        const isApplicable = onlyNonApplicableRequested || nonApplicableSubjectIds.has(ismsId)
+                            ? false
+                            : (parseApplicabilityFlag(
+                                  s.eyceS_AplResultFlg ??
+                                      s.EYCES_AplResultFlg ??
+                                      s.ECYSES_AplResultFlg ??
+                                      existing?.eyceS_AplResultFlg
+                              ) ?? true);
+                        const marksDisplayFlag = parseApplicabilityFlag(
+                            s.eyceS_MarksDisplayFlg ?? s.EYCES_MarksDisplayFlg ?? det?.eyceS_MarksDisplayFlg
+                        );
+                        const gradeDisplayFlag = parseApplicabilityFlag(
+                            s.eyceS_GradeDisplayFlg ?? s.EYCES_GradeDisplayFlg ?? det?.eyceS_GradeDisplayFlg
+                        );
 
                         if (!existing) {
                             subjMap.set(ismsId, {
                                 ismS_Id: ismsId,
                                 ismS_SubjectName: subjName,
                                 eyceS_AplResultFlg: isApplicable,
-                                type: (s.eyceS_GradeDisplayFlg ?? s.EYCES_GradeDisplayFlg ?? det?.eyceS_GradeDisplayFlg) ? 'Grade' : 'Marks',
-                                eyceS_MarksDisplayFlg: s.eyceS_MarksDisplayFlg ?? s.EYCES_MarksDisplayFlg ?? det?.eyceS_MarksDisplayFlg ?? true,
-                                eyceS_GradeDisplayFlg: s.eyceS_GradeDisplayFlg ?? s.EYCES_GradeDisplayFlg ?? det?.eyceS_GradeDisplayFlg ?? true,
+                                type: gradeDisplayFlag ? 'Grade' : 'Marks',
+                                eyceS_MarksDisplayFlg: marksDisplayFlag,
+                                eyceS_GradeDisplayFlg: gradeDisplayFlag,
                                 eyceS_SubjectOrder: s.eyceS_SubjectOrder ?? s.EYCES_SubjectOrder ?? det?.eyceS_SubjectOrder ?? 999,
                                 estmpS_MaxMarks: maxMarks != null ? parseMarks(maxMarks) : null
                             });
                         } else {
+                            if (!isApplicable) existing.eyceS_AplResultFlg = false;
+                            if (existing.eyceS_MarksDisplayFlg === undefined && marksDisplayFlag !== undefined) {
+                                existing.eyceS_MarksDisplayFlg = marksDisplayFlag;
+                            }
+                            if (existing.eyceS_GradeDisplayFlg === undefined && gradeDisplayFlag !== undefined) {
+                                existing.eyceS_GradeDisplayFlg = gradeDisplayFlag;
+                            }
                             if ((!existing.estmpS_MaxMarks || existing.estmpS_MaxMarks === 0) && maxMarks !== null && maxMarks > 0) {
                                 existing.estmpS_MaxMarks = maxMarks;
                             }
@@ -979,7 +1064,7 @@ export default function CumulativeReportPage() {
 
             // Convert to ICumulativeReport[] with dynamic total marks calculation
             const formatted: ICumulativeReport[] = Array.from(studentMap.values()).map((s: any) => {
-                const rawSubsList = Array.from(s.raw_subs.values());
+                const rawSubsList = Array.from<ICumulativeReport['sub_list'][number]>(s.raw_subs.values());
 
                 // Calculate total max marks and total obtained marks from subject marks if missing or 0
                 let calcMax = 0;
@@ -1100,7 +1185,12 @@ export default function CumulativeReportPage() {
                 sectionrank: payload.sectionrank === true || payload.sectionrank === '1',
                 attendancedispaly: payload.attendancedispaly === true || payload.attendancedispaly === '1',
                 applicable: payload.applicableFlag === '1' || payload.applicableFlag === true || payload.applicableFlag === undefined,
-                nonapplicable: payload.nonApplicableFlag === '1' || payload.nonApplicableFlag === true,
+                nonapplicable:
+                    payload.nonApplicableFlag === '2' ||
+                    payload.nonApplicableFlag === 2 ||
+                    payload.nonApplicableFlag === '1' ||
+                    payload.nonApplicableFlag === 1 ||
+                    payload.nonApplicableFlag === true,
                 readmit: payload.Percentage_Flag === true || payload.Percentage_Flag === '1',
                 grdaeDisply: payload.Grade_Flag === true || payload.Grade_Flag === '1',
                 marksdisplay: payload.Marks_Flag === true || payload.Marks_Flag === '1',

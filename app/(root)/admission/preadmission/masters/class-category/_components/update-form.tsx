@@ -42,7 +42,7 @@ export default function UpdateMasterClassCategoryForm({ rowData, onSuccess }: Up
     const lastLoadedId = useRef<number | null>(null);
 
     // Fetch existing sections for this class category
-    const { data: existingData, isLoading: isLoadingSections } = useMasterClassCategorySection(rowData.asmcC_Id);
+    const { data: existingData, isLoading: isLoadingSections, refetchAll: refetchSections } = useMasterClassCategorySection(rowData.asmcC_Id);
 
     const form = useForm<MasterClassCategoryFormValues>({
         resolver: zodResolver(masterClassCategorySchema.add),
@@ -120,9 +120,10 @@ export default function UpdateMasterClassCategoryForm({ rowData, onSuccess }: Up
             console.log('Current lastLoadedId:', lastLoadedId.current);
             console.log('Current rowData.asmcC_Id:', rowData.asmcC_Id);
 
-            const details = Array.isArray(existingData)
-                ? (existingData[0] as IMasterClassCategorySectionList)
-                : (existingData as IMasterClassCategorySectionList);
+            const rawExisting = (existingData as any)?.data ?? existingData;
+            const details = Array.isArray(rawExisting)
+                ? (rawExisting[0] as IMasterClassCategorySectionList)
+                : (rawExisting as IMasterClassCategorySectionList);
 
             const extractSectionIds = (data: any): string[] => {
                 if (!data) return [];
@@ -156,12 +157,21 @@ export default function UpdateMasterClassCategoryForm({ rowData, onSuccess }: Up
             if (details) {
                 console.log('Details object:', details);
 
+                const currentValues = form.getValues();
+                const resolvedYearId = Number(details.asmaY_Id || currentValues.asmaY_Id || 0);
+                const resolvedCategoryId = Number(details.amC_Id || currentValues.amC_Id || 0);
+                const resolvedClasses = details.asmcL_Id
+                    ? [String(details.asmcL_Id)]
+                    : currentValues.category_classes?.length > 0
+                      ? currentValues.category_classes
+                      : [];
+
                 const newValues = {
                     asmcC_Id: rowData.asmcC_Id,
                     mI_Id: 0,
-                    asmaY_Id: details.asmaY_Id || 0,
-                    amC_Id: details.amC_Id || 0,
-                    category_classes: details.asmcL_Id ? [String(details.asmcL_Id)] : [],
+                    asmaY_Id: resolvedYearId,
+                    amC_Id: resolvedCategoryId,
+                    category_classes: resolvedClasses,
                     category_class_sections: sectionIds.length > 0 ? sectionIds : []
                 };
 
@@ -207,15 +217,22 @@ export default function UpdateMasterClassCategoryForm({ rowData, onSuccess }: Up
         mutationFn: addMasterClassCategory,
         onSuccess: (data: any) => {
             console.log('Update response:', data);
+            if (data?.success === false) {
+                toast.error(data?.message || 'Failed to update Master Class Category');
+                return;
+            }
             if (
+                data?.success === true ||
                 data?.returnval === true ||
                 data?.message === 'Saved Successfully' ||
                 data?.message === 'Updated Successfully' ||
                 (data && typeof data === 'object' && !data.returnduplicatestatus && !data.errors)
             ) {
-                toast.success('Master Class Category updated successfully');
+                toast.success(data?.message || 'Master Class Category updated successfully');
                 refetchAll();
+                refetchSections();
                 onSuccess();
+                window.location.reload();
             } else if (data?.returnduplicatestatus === 'Duplicate' || data?.returnduplicatestatus === 'Record Already Exists') {
                 toast.warning('Record already exists.');
             } else {
@@ -224,8 +241,9 @@ export default function UpdateMasterClassCategoryForm({ rowData, onSuccess }: Up
                 toast.error(errorMsg);
             }
         },
-        onError: (error) => {
-            toast.error('An error occurred while updating Master Class Category');
+        onError: (error: any) => {
+            const errorMsg = typeof error === 'string' ? error : error?.message || 'An error occurred while updating Master Class Category';
+            toast.error(errorMsg);
             console.error(error);
         }
     });

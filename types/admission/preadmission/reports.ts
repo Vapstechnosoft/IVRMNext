@@ -83,7 +83,8 @@ export type Student = {
     addressd13: string;
     city: string;
     photopath: string;
-    MI_Logo: string;
+    MI_Logo?: string;
+    mi_logo?: string | null;
     IVRMMCT_Name: string;
     pincode: string;
     street: string;

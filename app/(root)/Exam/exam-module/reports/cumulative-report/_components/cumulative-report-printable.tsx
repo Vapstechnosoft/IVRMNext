@@ -1,5 +1,6 @@
 import type { ICumulativeReport, IMasterInstitution, IReportHeader, ISubject, Institution } from '@/types/exam/exam-module/report';
 import Image from 'next/image';
+import { getSubjectDisplayFlags } from './subject-display';
 
 interface CumulativeReportPrintViewProps {
     reportData: ICumulativeReport[];
@@ -42,8 +43,7 @@ export default function CumulativeReportPrintView({
     // Helper to get subject header text
     const getSubjectHeaderName = (subj: ISubject) => {
         const name = subj.ismS_SubjectName || '';
-        const showMarks = columnFlags.marksdisplay;
-        const showGrade = columnFlags.grdaeDisply;
+        const { showMarks, showGrade } = getSubjectDisplayFlags(subj, columnFlags);
 
         if (showMarks && showGrade) {
             return `${name} (M | G)`;
@@ -65,8 +65,7 @@ export default function CumulativeReportPrintView({
             return 'AB';
         }
 
-        const showMarks = columnFlags.marksdisplay;
-        const showGrade = columnFlags.grdaeDisply;
+        const { showMarks, showGrade } = getSubjectDisplayFlags(subj, columnFlags);
 
         const marksVal = mark.estmpS_ObtainedMarks;
         const gradeVal = mark.estmpS_ObtainedGrade;
@@ -83,7 +82,7 @@ export default function CumulativeReportPrintView({
         if (showGrade) {
             return gradeVal ?? '-';
         }
-        return marksVal ?? gradeVal ?? '-';
+        return '-';
     };
 
     const getTotalMaxMarks = (student: ICumulativeReport) => {

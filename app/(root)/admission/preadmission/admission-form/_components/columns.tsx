@@ -2,6 +2,7 @@
 
 import { format } from 'date-fns';
 
+import { getStatusBadge } from '@/components/extras/helpers/helper';
 import { Button } from '@/components/ui/button';
 import { DataTableColumnHeader } from '@/components/ui/data-table-column-header';
 import { useFormContext } from '@/components/ui/form/form-provider';
@@ -16,6 +17,7 @@ import { useEffect, useState } from 'react';
 import { useStudentAdmissionFormById } from '@/hooks/admission/admissionForm';
 import type { IadmissionStudentApplicationList } from '@/types/admission/admission';
 import { toast } from 'sonner';
+import { firstNonEmptyArray } from './application-form-helper';
 import StudentProfileDialog from './student-profile-dialog';
 import DeleteMasterClassForm from './toggle-form';
 
@@ -132,6 +134,28 @@ export const studentApplicationColumns: ColumnDef<IadmissionStudentApplicationLi
         enableHiding: true
     },
     {
+        accessorKey: 'status',
+        header: ({ column }) => <DataTableColumnHeader className='text-nowrap font-bold text-blue-600' column={column} title='Status' />,
+        cell: ({ row }) => {
+            const raw = row.original as any;
+            const rawStatus = raw?.status ?? raw?.Status;
+            let statusText: string | null = null;
+
+            if (typeof rawStatus === 'string' && rawStatus.trim() !== '') {
+                statusText = rawStatus.trim();
+            } else if (typeof raw?.isActive === 'boolean') {
+                statusText = raw.isActive ? 'Active' : 'Inactive';
+            } else if (typeof raw?.activeFlag === 'boolean') {
+                statusText = raw.activeFlag ? 'Active' : 'Inactive';
+            }
+
+            if (!statusText) return <div>N.A</div>;
+            return <div className='text-nowrap'>{getStatusBadge(statusText)}</div>;
+        },
+        enableSorting: false,
+        enableHiding: true
+    },
+    {
         accessorKey: 'mobileNo',
         header: ({ column }) => <DataTableColumnHeader className='text-nowrap font-bold text-blue-600' column={column} title='Mobile No' />,
         cell: ({ row }) => <div>{row.getValue('mobileNo')}</div>,
@@ -217,6 +241,7 @@ export const studentApplicationColumns: ColumnDef<IadmissionStudentApplicationLi
             const {
                 data: applicationFormDetails,
                 isLoading: applicationFormDetailsLoading,
+                isFetching: applicationFormDetailsFetching,
                 error: applicationFormError
             } = useStudentAdmissionFormById(amstId);
 
@@ -234,7 +259,7 @@ export const studentApplicationColumns: ColumnDef<IadmissionStudentApplicationLi
                     return;
                 }
 
-                if (amstId && applicationFormDetails?.data && !applicationFormDetailsLoading) {
+                if (amstId && applicationFormDetails?.data && !applicationFormDetailsLoading && !applicationFormDetailsFetching) {
                     try {
                         const resp = applicationFormDetails.data;
 
@@ -262,6 +287,33 @@ export const studentApplicationColumns: ColumnDef<IadmissionStudentApplicationLi
 
                             payload = {
                                 ...combined,
+                                asmaY_Id:
+                                    combined.asmaY_Id ??
+                                    combined.ASMAY_Id ??
+                                    combined.asmay_Id ??
+                                    combined.asmay_id ??
+                                    src.asmaY_Id ??
+                                    src.ASMAY_Id ??
+                                    src.asmay_Id ??
+                                    src.asmay_id ??
+                                    resp.asmaY_Id ??
+                                    resp.ASMAY_Id ??
+                                    resp.asmay_Id ??
+                                    resp.asmay_id,
+                                asmaY_Year:
+                                    combined.asmaY_Year ??
+                                    combined.ASMAY_Year ??
+                                    combined.asmay_Year ??
+                                    combined.asmay_year ??
+                                    combined.academic_year ??
+                                    src.asmaY_Year ??
+                                    src.ASMAY_Year ??
+                                    src.asmay_year ??
+                                    src.academic_year ??
+                                    resp.asmaY_Year ??
+                                    resp.ASMAY_Year ??
+                                    resp.asmay_year ??
+                                    resp.academic_year,
                                 // normalized arrays expected by update-form.tsx
                                 adm_M_Student_EmailIdDTO:
                                     src.firstTab?.emailIds ||
@@ -269,7 +321,7 @@ export const studentApplicationColumns: ColumnDef<IadmissionStudentApplicationLi
                                     src.adm_M_Student_EmailIdDTO ||
                                     combined.adm_M_Student_EmailIdDTO ||
                                     [],
-                                mobileNos: src.firstTab?.mobileNos || src.mobileNos || combined.mobileNos || [],
+                                mobileNos: firstNonEmptyArray(src.firstTab?.mobileNos, src.mobileNos, combined.mobileNos),
 
                                 // Explicit mapping for critical fields known to have variation across endpoints
                                 amsT_MobileNo:
@@ -361,29 +413,37 @@ export const studentApplicationColumns: ColumnDef<IadmissionStudentApplicationLi
                                         pamR_ReferenceName: r.pamR_ReferenceName || r.name || ''
                                     })),
                                 selectedDocuments: (() => {
-                                    const rawList =
-                                        src.documentList ||
-                                        src.DocumentList ||
-                                        src.student_Documents ||
-                                        src.Student_Documents ||
-                                        src.student_documents ||
-                                        src.studentDocuments ||
-                                        src.selectedDocuments ||
-                                        combined.documentList ||
-                                        combined.DocumentList ||
-                                        combined.student_Documents ||
-                                        combined.Student_Documents ||
-                                        combined.student_documents ||
-                                        combined.selectedDocuments ||
-                                        resp.documentList ||
-                                        resp.DocumentList ||
-                                        resp.student_Documents ||
-                                        resp.Student_Documents ||
-                                        resp.student_documents ||
-                                        [];
-                                    return (Array.isArray(rawList) ? rawList : [])
-                                        .filter(Boolean)
-                                        .map((d: any) => ({
+                                    const rawList = firstNonEmptyArray(
+                                        src.lastTab?.student_Documents,
+                                        src.lastTab?.Student_Documents,
+                                        src.lastTab?.student_documents,
+                                        src.lastTab?.studentDocuments,
+                                        src.lastTab?.selectedDocuments,
+                                        src.student_Documents,
+                                        src.Student_Documents,
+                                        src.student_documents,
+                                        src.studentDocuments,
+                                        src.selectedDocuments,
+                                        combined.student_Documents,
+                                        combined.Student_Documents,
+                                        combined.student_documents,
+                                        combined.studentDocuments,
+                                        combined.selectedDocuments,
+                                        resp.student_Documents,
+                                        resp.Student_Documents,
+                                        resp.student_documents,
+                                        resp.studentDocuments,
+                                        resp.selectedDocuments,
+                                        src.lastTab?.documentList,
+                                        src.lastTab?.DocumentList,
+                                        src.documentList,
+                                        src.DocumentList,
+                                        combined.documentList,
+                                        combined.DocumentList,
+                                        resp.documentList,
+                                        resp.DocumentList
+                                    );
+                                    return rawList.filter(Boolean).map((d: any) => ({
                                             pasrD_Id: d?.pasrD_Id ?? d?.amstD_Id ?? d?.AMSTD_Id ?? 0,
                                             pasR_Id: d?.pasR_Id ?? d?.amsT_Id ?? d?.AMST_Id ?? 0,
                                             amsmD_Id: Number(d?.amsmD_Id ?? d?.AMSMD_Id ?? d?.id ?? 0),
@@ -405,18 +465,30 @@ export const studentApplicationColumns: ColumnDef<IadmissionStudentApplicationLi
                                         }));
                                 })(),
                                 documentList: (() => {
-                                    const rawList =
-                                        src.documentList ||
-                                        src.DocumentList ||
-                                        src.student_Documents ||
-                                        src.Student_Documents ||
-                                        src.student_documents ||
-                                        resp.documentList ||
-                                        resp.DocumentList ||
-                                        [];
-                                    return (Array.isArray(rawList) ? rawList : [])
-                                        .filter(Boolean)
-                                        .map((d: any) => ({
+                                    const rawList = firstNonEmptyArray(
+                                        src.lastTab?.student_Documents,
+                                        src.lastTab?.Student_Documents,
+                                        src.lastTab?.student_documents,
+                                        src.lastTab?.studentDocuments,
+                                        src.lastTab?.selectedDocuments,
+                                        src.student_Documents,
+                                        src.Student_Documents,
+                                        src.student_documents,
+                                        src.studentDocuments,
+                                        src.selectedDocuments,
+                                        resp.student_Documents,
+                                        resp.Student_Documents,
+                                        resp.student_documents,
+                                        resp.studentDocuments,
+                                        resp.selectedDocuments,
+                                        src.lastTab?.documentList,
+                                        src.lastTab?.DocumentList,
+                                        src.documentList,
+                                        src.DocumentList,
+                                        resp.documentList,
+                                        resp.DocumentList
+                                    );
+                                    return rawList.filter(Boolean).map((d: any) => ({
                                             amsmD_Id: Number(d?.amsmD_Id ?? d?.AMSMD_Id ?? d?.id ?? 0),
                                             document_Path:
                                                 d?.document_Path ??
@@ -449,18 +521,23 @@ export const studentApplicationColumns: ColumnDef<IadmissionStudentApplicationLi
                         } else {
                             // fallback to aggressive mapping for flat shapes
                             const student = resp?.student_details || resp || {};
-                            const rawDocs =
-                                resp?.documentList ||
-                                resp?.DocumentList ||
-                                resp?.student_Documents ||
-                                resp?.Student_Documents ||
-                                resp?.student_documents ||
-                                student?.documentList ||
-                                student?.DocumentList ||
-                                [];
-                            const mappedDocs = (Array.isArray(rawDocs) ? rawDocs : [])
-                                .filter(Boolean)
-                                .map((d: any) => ({
+                            const rawDocs = firstNonEmptyArray(
+                                resp?.student_Documents,
+                                resp?.Student_Documents,
+                                resp?.student_documents,
+                                resp?.studentDocuments,
+                                resp?.selectedDocuments,
+                                resp?.documentList,
+                                resp?.DocumentList,
+                                student?.student_Documents,
+                                student?.Student_Documents,
+                                student?.student_documents,
+                                student?.studentDocuments,
+                                student?.selectedDocuments,
+                                student?.documentList,
+                                student?.DocumentList
+                            );
+                            const mappedDocs = rawDocs.filter(Boolean).map((d: any) => ({
                                     pasrD_Id: d?.pasrD_Id ?? d?.amstD_Id ?? d?.AMSTD_Id ?? 0,
                                     pasR_Id: d?.pasR_Id ?? d?.amsT_Id ?? d?.AMST_Id ?? 0,
                                     amsmD_Id: Number(d?.amsmD_Id ?? d?.AMSMD_Id ?? d?.id ?? 0),
@@ -491,9 +568,34 @@ export const studentApplicationColumns: ColumnDef<IadmissionStudentApplicationLi
                                     resp?.emailIds ||
                                     resp?.adm_M_Student_EmailIdDTO ||
                                     (student.amsT_emailId ? [{ amsT_emailId: student.amsT_emailId }] : []),
-                                mobileNos:
-                                    resp?.mobileNos ||
-                                    (student.amsT_MobileNo ? [{ amsT_MobileNo: student.amsT_MobileNo, amstsmS_CountryCode: '91' }] : []),
+                                mobileNos: (() => {
+                                    const savedMobiles = firstNonEmptyArray(
+                                        resp?.mobileNos,
+                                        resp?.adm_M_Student_MobileNoDTO,
+                                        student?.mobileNos,
+                                        student?.adm_M_Student_MobileNoDTO
+                                    );
+                                    if (savedMobiles.length > 0) return savedMobiles;
+
+                                    const mobileNumber =
+                                        student?.amsT_MobileNo ??
+                                        student?.MobileNumber ??
+                                        student?.mobileNo ??
+                                        student?.mobileNumber;
+                                    const countryCode =
+                                        student?.MobileCountryCode ??
+                                        student?.mobileCountryCode ??
+                                        student?.amstsmS_CountryCode ??
+                                        student?.AMSTSMS_CountryCode;
+                                    return mobileNumber
+                                        ? [
+                                              {
+                                                  amsT_MobileNo: mobileNumber,
+                                                  ...(countryCode ? { amstsmS_CountryCode: countryCode } : {})
+                                              }
+                                          ]
+                                        : [];
+                                })(),
                                 selectedDocuments: mappedDocs,
                                 documentList: mappedDocs
                             };
@@ -509,7 +611,7 @@ export const studentApplicationColumns: ColumnDef<IadmissionStudentApplicationLi
                         setAmstId(0); // Reset on error
                     }
                 }
-            }, [applicationFormDetails, applicationFormDetailsLoading, applicationFormError]);
+            }, [applicationFormDetails, applicationFormDetailsLoading, applicationFormDetailsFetching, applicationFormError]);
 
             return (
                 <div className='flex items-start justify-start gap-2'>
@@ -517,7 +619,7 @@ export const studentApplicationColumns: ColumnDef<IadmissionStudentApplicationLi
                         type='button'
                         variant='ghost'
                         size='sm'
-                        disabled={applicationFormDetailsLoading}
+                        disabled={applicationFormDetailsLoading || applicationFormDetailsFetching}
                         onClick={() => {
                             const rowData = cell.row.original as any;
                             // Prefer the admission's amsT_Id; fall back to common id shapes

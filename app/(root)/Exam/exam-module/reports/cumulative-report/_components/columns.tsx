@@ -5,6 +5,7 @@ import type { ICumulativeReport, IMasterInstitution, IReportHeader, ISubject, In
 import { FileSpreadsheetIcon, Printer } from 'lucide-react';
 import { useState } from 'react';
 import * as XLSX from 'xlsx';
+import { getSubjectDisplayFlags } from './subject-display';
 
 interface CumulativeReportGridViewProps {
     reportData: ICumulativeReport[];
@@ -57,8 +58,7 @@ export default function CumulativeReportGridView({
     // Helper to get subject header text
     const getSubjectHeaderName = (subj: ISubject) => {
         const name = subj.ismS_SubjectName || '';
-        const showMarks = columnFlags.marksdisplay;
-        const showGrade = columnFlags.grdaeDisply;
+        const { showMarks, showGrade } = getSubjectDisplayFlags(subj, columnFlags);
 
         if (showMarks && showGrade) {
             return `${name} (M | G)`;
@@ -129,7 +129,15 @@ export default function CumulativeReportGridView({
                 ? applicableSubjects
                 : (columnFlags.applicable && !columnFlags.nonapplicable) ? subjects : [];
 
-        const showBothSubj = columnFlags.marksdisplay && columnFlags.grdaeDisply;
+        const reportSubjects = [...finalApplicableSubjects, ...nonApplicableSubjects];
+        const showBothSubj = reportSubjects.some((subj) => {
+            const { showMarks, showGrade } = getSubjectDisplayFlags(subj, columnFlags);
+            return showMarks && showGrade;
+        });
+        const getSubjectColumnCount = (subj: ISubject) => {
+            const { showMarks, showGrade } = getSubjectDisplayFlags(subj, columnFlags);
+            return showMarks && showGrade ? 2 : 1;
+        };
 
         // Calculate total column span
         let totalCols = 2; // SL NO + STUDENT NAME
@@ -138,7 +146,7 @@ export default function CumulativeReportGridView({
         if (columnFlags.rollno) totalCols++;
 
         finalApplicableSubjects.forEach((subj) => {
-            totalCols += !showBothSubj ? 1 : 2;
+            totalCols += getSubjectColumnCount(subj);
         });
 
         totalCols += 2; // TOTAL + OBTAINED
@@ -150,7 +158,7 @@ export default function CumulativeReportGridView({
         if (columnFlags.status) totalCols++;
 
         nonApplicableSubjects.forEach((subj) => {
-            totalCols += !showBothSubj ? 1 : 2;
+            totalCols += getSubjectColumnCount(subj);
         });
 
         // Build Excel Table HTML with guaranteed native center alignment & original colors
@@ -197,7 +205,10 @@ export default function CumulativeReportGridView({
             if (columnFlags.rollno) tableHtml += `<th rowspan="2" align="center" style="background-color: #D9EAD3; border: 1px solid #000000; padding: 6px; text-align: center;">ROLL NO</th>`;
 
             finalApplicableSubjects.forEach((subj) => {
-                tableHtml += `<th colspan="2" align="center" style="background-color: #D9EAD3; border: 1px solid #000000; padding: 6px; text-align: center;">${subj.ismS_SubjectName?.toUpperCase()}</th>`;
+                const { showMarks, showGrade } = getSubjectDisplayFlags(subj, columnFlags);
+                tableHtml += showMarks && showGrade
+                    ? `<th colspan="2" align="center" style="background-color: #D9EAD3; border: 1px solid #000000; padding: 6px; text-align: center;">${subj.ismS_SubjectName?.toUpperCase()}</th>`
+                    : `<th rowspan="2" align="center" style="background-color: #D9EAD3; border: 1px solid #000000; padding: 6px; text-align: center;">${getSubjectHeaderName(subj).toUpperCase()}</th>`;
             });
 
             tableHtml += `<th colspan="2" align="center" style="background-color: #D9EAD3; border: 1px solid #000000; padding: 6px; text-align: center;">TOTAL</th>`;
@@ -213,22 +224,31 @@ export default function CumulativeReportGridView({
             if (columnFlags.status) tableHtml += `<th rowspan="2" align="center" style="background-color: #D9EAD3; border: 1px solid #000000; padding: 6px; text-align: center;">STATUS</th>`;
 
             nonApplicableSubjects.forEach((subj) => {
-                tableHtml += `<th colspan="2" align="center" style="background-color: #D9EAD3; border: 1px solid #000000; padding: 6px; text-align: center;">${subj.ismS_SubjectName?.toUpperCase()}</th>`;
+                const { showMarks, showGrade } = getSubjectDisplayFlags(subj, columnFlags);
+                tableHtml += showMarks && showGrade
+                    ? `<th colspan="2" align="center" style="background-color: #D9EAD3; border: 1px solid #000000; padding: 6px; text-align: center;">${subj.ismS_SubjectName?.toUpperCase()}</th>`
+                    : `<th rowspan="2" align="center" style="background-color: #D9EAD3; border: 1px solid #000000; padding: 6px; text-align: center;">${getSubjectHeaderName(subj).toUpperCase()}</th>`;
             });
 
             tableHtml += `</tr><tr style="background-color: #D9EAD3; font-weight: bold; text-align: center;">`;
 
             finalApplicableSubjects.forEach((subj) => {
-                tableHtml += `<th align="center" style="background-color: #D9EAD3; border: 1px solid #000000; padding: 4px; text-align: center;">MARKS</th>
-                              <th align="center" style="background-color: #D9EAD3; border: 1px solid #000000; padding: 4px; text-align: center;">GRADE</th>`;
+                const { showMarks, showGrade } = getSubjectDisplayFlags(subj, columnFlags);
+                if (showMarks && showGrade) {
+                    tableHtml += `<th align="center" style="background-color: #D9EAD3; border: 1px solid #000000; padding: 4px; text-align: center;">MARKS</th>
+                                  <th align="center" style="background-color: #D9EAD3; border: 1px solid #000000; padding: 4px; text-align: center;">GRADE</th>`;
+                }
             });
 
             tableHtml += `<th align="center" style="background-color: #D9EAD3; border: 1px solid #000000; padding: 4px; text-align: center;">MAX</th>
                           <th align="center" style="background-color: #D9EAD3; border: 1px solid #000000; padding: 4px; text-align: center;">OBTAINED</th>`;
 
             nonApplicableSubjects.forEach((subj) => {
-                tableHtml += `<th align="center" style="background-color: #D9EAD3; border: 1px solid #000000; padding: 4px; text-align: center;">MARKS</th>
-                              <th align="center" style="background-color: #D9EAD3; border: 1px solid #000000; padding: 4px; text-align: center;">GRADE</th>`;
+                const { showMarks, showGrade } = getSubjectDisplayFlags(subj, columnFlags);
+                if (showMarks && showGrade) {
+                    tableHtml += `<th align="center" style="background-color: #D9EAD3; border: 1px solid #000000; padding: 4px; text-align: center;">MARKS</th>
+                                  <th align="center" style="background-color: #D9EAD3; border: 1px solid #000000; padding: 4px; text-align: center;">GRADE</th>`;
+                }
             });
 
             tableHtml += `</tr>`;
@@ -284,20 +304,23 @@ export default function CumulativeReportGridView({
                 const marks = sub?.estmpS_ObtainedMarks;
                 const grade = sub?.estmpS_ObtainedGrade;
                 const isAB = sub?.estmpS_PassFailFlg === 'AB';
+                const { showMarks, showGrade } = getSubjectDisplayFlags(subj, columnFlags);
 
                 if (isAB) {
-                    if (!showBothSubj) {
-                        tableHtml += `<td align="center" style="text-align: center; border: 1px solid #000000; padding: 5px;">AB</td>`;
-                    } else {
+                    if (showMarks && showGrade) {
                         tableHtml += `<td align="center" style="text-align: center; border: 1px solid #000000; padding: 5px;">AB</td><td align="center" style="text-align: center; border: 1px solid #000000; padding: 5px;">AB</td>`;
+                    } else {
+                        tableHtml += `<td align="center" style="text-align: center; border: 1px solid #000000; padding: 5px;">${showMarks || showGrade ? 'AB' : '-'}</td>`;
                     }
-                } else if (showBothSubj) {
+                } else if (showMarks && showGrade) {
                     tableHtml += `<td align="center" style="text-align: center; border: 1px solid #000000; padding: 5px;">${marks ?? '-'}</td>
                                   <td align="center" style="text-align: center; border: 1px solid #000000; padding: 5px;">${grade ?? '-'}</td>`;
-                } else if (columnFlags.grdaeDisply) {
+                } else if (showGrade) {
                     tableHtml += `<td align="center" style="text-align: center; border: 1px solid #000000; padding: 5px;">${grade ?? '-'}</td>`;
-                } else {
+                } else if (showMarks) {
                     tableHtml += `<td align="center" style="text-align: center; border: 1px solid #000000; padding: 5px;">${marks ?? '-'}</td>`;
+                } else {
+                    tableHtml += `<td align="center" style="text-align: center; border: 1px solid #000000; padding: 5px;">-</td>`;
                 }
             });
 
@@ -331,20 +354,23 @@ export default function CumulativeReportGridView({
                 const marks = sub?.estmpS_ObtainedMarks;
                 const grade = sub?.estmpS_ObtainedGrade;
                 const isAB = sub?.estmpS_PassFailFlg === 'AB';
+                const { showMarks, showGrade } = getSubjectDisplayFlags(subj, columnFlags);
 
                 if (isAB) {
-                    if (!showBothSubj) {
-                        tableHtml += `<td align="center" style="text-align: center; border: 1px solid #000000; padding: 5px;">AB</td>`;
-                    } else {
+                    if (showMarks && showGrade) {
                         tableHtml += `<td align="center" style="text-align: center; border: 1px solid #000000; padding: 5px;">AB</td><td align="center" style="text-align: center; border: 1px solid #000000; padding: 5px;">AB</td>`;
+                    } else {
+                        tableHtml += `<td align="center" style="text-align: center; border: 1px solid #000000; padding: 5px;">${showMarks || showGrade ? 'AB' : '-'}</td>`;
                     }
-                } else if (showBothSubj) {
+                } else if (showMarks && showGrade) {
                     tableHtml += `<td align="center" style="text-align: center; border: 1px solid #000000; padding: 5px;">${marks ?? '-'}</td>
                                   <td align="center" style="text-align: center; border: 1px solid #000000; padding: 5px;">${grade ?? '-'}</td>`;
-                } else if (columnFlags.grdaeDisply) {
+                } else if (showGrade) {
                     tableHtml += `<td align="center" style="text-align: center; border: 1px solid #000000; padding: 5px;">${grade ?? '-'}</td>`;
-                } else {
+                } else if (showMarks) {
                     tableHtml += `<td align="center" style="text-align: center; border: 1px solid #000000; padding: 5px;">${marks ?? '-'}</td>`;
+                } else {
+                    tableHtml += `<td align="center" style="text-align: center; border: 1px solid #000000; padding: 5px;">-</td>`;
                 }
             });
 
@@ -404,8 +430,7 @@ export default function CumulativeReportGridView({
             return <span className='font-bold text-red-600'>AB</span>;
         }
 
-        const showMarks = columnFlags.marksdisplay;
-        const showGrade = columnFlags.grdaeDisply;
+        const { showMarks, showGrade } = getSubjectDisplayFlags(subj, columnFlags);
 
         const marksVal = mark.estmpS_ObtainedMarks;
         const gradeVal = mark.estmpS_ObtainedGrade;
@@ -420,7 +445,7 @@ export default function CumulativeReportGridView({
         } else if (showGrade) {
             return gradeVal ?? '-';
         }
-        return marksVal ?? gradeVal ?? '-';
+        return '-';
     };
 
     const applicableSubjects = columnFlags.applicable
@@ -526,7 +551,7 @@ export default function CumulativeReportGridView({
                                 {columnFlags.status && <th className='border border-white/20 px-3 py-2.5 whitespace-nowrap text-center'>STATUS</th>}
                                 {nonApplicableSubjects.map((subj) => (
                                     <th key={subj.ismS_Id} className='border border-white/20 px-3 py-2.5 whitespace-nowrap text-center min-w-[76px]'>
-                                        {(subj.ismS_SubjectName || '').toUpperCase()} (M | G)
+                                        {getSubjectHeaderName(subj)}
                                     </th>
                                 ))}
                             </tr>

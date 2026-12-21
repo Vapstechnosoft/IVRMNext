@@ -160,14 +160,16 @@ export default function UpdateMasterGradeForm({ gradeData, onSuccess, className 
             const from = Number(row.emgD_From);
             const to = Number(row.emgD_To);
 
-            if (from >= to) {
-                toast.error(`Invalid range for ${row.emgD_Name}: 'From' (${from}) must be less than 'To' (${to})`);
+            if (from === to) {
+                toast.error(`Invalid range for ${row.emgD_Name}: 'From' and 'To' values cannot be equal`);
                 return;
             }
 
             // Check overlap with existing ranges
             for (const range of ranges) {
-                if (from < range.to && to > range.from) {
+                const overlapStart = Math.max(Math.min(from, to), Math.min(range.from, range.to));
+                const overlapEnd = Math.min(Math.max(from, to), Math.max(range.from, range.to));
+                if (overlapStart < overlapEnd) {
                     toast.error(`Range for ${row.emgD_Name} (${from}-${to}) overlaps with ${range.name} (${range.from}-${range.to})`);
                     return;
                 }

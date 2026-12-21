@@ -8,13 +8,14 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAcademicYearDropdown } from '@/hooks/fees/useMasters';
 import {
+    type HallTicketReportRequest,
     getClassesByAcademicYear,
     getExamsAndStudentsBySection,
     getHallTicketReport,
     getSectionsByYearAndClass
 } from '@/server/exam/exam-module/reports/Calcatta/hall-ticket-report';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Printer } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Controller, FormProvider, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
@@ -34,12 +35,18 @@ const hallTicketSchema = z.object({
 
 type HallTicketFormValues = z.infer<typeof hallTicketSchema>;
 
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const isDirectReportResponse = (value: Record<string, unknown>) =>
+    ['datareport', 'main_list', 'studentlist'].some((key) => Array.isArray(value[key]));
+
 interface ReportFormProps {
     onReportGenerated: (data: any, params: any) => void;
     onReset: () => void;
+    onPrint?: () => void;
 }
 
-export const ReportForm = ({ onReportGenerated, onReset }: ReportFormProps) => {
+export const ReportForm = ({ onReportGenerated, onReset, onPrint }: ReportFormProps) => {
     const { data: academicData, isLoading: academicYearLoading } = useAcademicYearDropdown();
     const academicYears = academicData?.data ?? [];
 
@@ -175,20 +182,29 @@ export const ReportForm = ({ onReportGenerated, onReset }: ReportFormProps) => {
 
     // ── Submit ───────────────────────────────────────────────────────────────
     const onSubmit = async (formData: HallTicketFormValues) => {
-        const payload = {
+        const payload: HallTicketReportRequest = {
             ASMAY_Id: Number(formData.ASMAY_Id),
             ASMCL_Id: Number(formData.ASMCL_Id),
             ASMS_Id: Number(formData.ASMS_Id),
             EME_Id: Number(formData.EME_Id),
-            studentlist: formData.selectedStudents.map((id) => ({ amsT_Id: Number(id) }))
+            studentlist: formData.selectedStudents.map((id) => ({ AMST_Id: Number(id) }))
         };
 
         try {
-            console.log('payload', payload);
             const response = await getHallTicketReport(payload);
-            console.log('response', response);
-            if (!response.success) {
+            if (response.success === false) {
                 toast.error(response.message ?? 'No records found');
+                return;
+            }
+
+            const reportData = isRecord(response.data)
+                ? response.data
+                : isDirectReportResponse(response)
+                  ? response
+                  : null;
+
+            if (!reportData) {
+                toast.error(response.message || 'The report response did not contain report data');
                 return;
             }
 
@@ -197,11 +213,11 @@ export const ReportForm = ({ onReportGenerated, onReset }: ReportFormProps) => {
             const selectedExam = exams.find((e: any) => String(e.emE_Id) === formData.EME_Id)?.emE_ExamName ?? '';
 
             onReportGenerated(
-                { ...response.data, accyear: selectedYear, examname: selectedExam },
+                { ...reportData, accyear: selectedYear, examname: selectedExam },
                 { ...formData, selectedYear, selectedExam }
             );
-        } catch {
-            toast.error('Error generating report');
+        } catch (error) {
+            toast.error(error instanceof Error ? error.message : 'Error generating report');
         }
     };
 
@@ -449,14 +465,20 @@ export const ReportForm = ({ onReportGenerated, onReset }: ReportFormProps) => {
                     </div>
 
                     {/* ── Action buttons ──────────────────────────────────── */}
-                    <div className='mt-8 flex justify-center gap-4 border-t pt-6'>
-                        <Button type='submit' disabled={isSubmitting} className='min-w-[100px]'>
+                    <div className='mt-8 flex flex-nowrap items-center justify-center gap-3 border-t pt-6'>
+                        <Button type='submit' disabled={isSubmitting} className='w-32 min-w-0'>
                             {isSubmitting && <Loader2 className='mr-2 h-4 w-4 animate-spin' />}
                             Report
                         </Button>
-                        <Button type='button' variant='destructive' onClick={handleClear} disabled={isSubmitting} className='min-w-[100px]'>
+                        <Button type='button' variant='destructive' onClick={handleClear} disabled={isSubmitting} className='w-32 min-w-0'>
                             Cancel
                         </Button>
+                        {onPrint && (
+                            <Button type='button' onClick={onPrint} className='w-32 min-w-0'>
+                                <Printer className='h-4 w-4' />
+                                Print
+                            </Button>
+                        )}
                     </div>
                 </form>
             </FormProvider>

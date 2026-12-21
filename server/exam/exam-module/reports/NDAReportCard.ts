@@ -2,73 +2,72 @@
 
 import { api } from '@/lib/apiService';
 
+const REPORT_COLLECTIONS = [
+    'examwisedetailsnew',
+    'student_list',
+    'examwisedetails',
+    'getstudentdetails',
+    'studentdetails',
+    'getstudentmarksdetails',
+    'studentmarksdetails'
+];
+
+const toArray = (value: any): any[] => {
+    if (Array.isArray(value)) return value;
+    if (Array.isArray(value?.$values)) return value.$values;
+    return [];
+};
+
+const hasReportRecords = (data: any) =>
+    Array.isArray(data) ? data.length > 0 : REPORT_COLLECTIONS.some((key) => toArray(data?.[key]).length > 0);
+
 export async function getNDAReportCard(data: any) {
+    const studentIds = (data.studentList || data.temp_AmstIds || data.Temp_AmstIds || []).map((student: any) =>
+        Number(student.amsT_Id ?? student.AMST_Id ?? student)
+    );
+
+    const payload = {
+        ASMAY_Id: Number(data.asmaY_Id || data.ASMAY_Id),
+        ASMCL_Id: Number(data.asmcL_Id || data.ASMCL_Id),
+        ASMS_Id: Number(data.asmS_Id || data.ASMS_Id),
+        EME_Ids: String(data.emE_Id || data.EME_Ids),
+        Temp_AmstIds: studentIds.map((AMST_Id: number) => ({ AMST_Id }))
+    };
+
     try {
-        const studentArr = (data.studentList || data.temp_AmstIds || data.Temp_AmstIds || []).map((s: any) => ({
-            AMST_Id: Number(s.amsT_Id ?? s.AMST_Id ?? s),
-            amsT_Id: Number(s.amsT_Id ?? s.AMST_Id ?? s)
-        }));
+        // const response = await api.post<any>('exam', '/JSHSExamReports_/nds_6_8_report', payload);
+        const response = await api.post<any>('exam', '/JSHSExamReports_/NDA_ItoIV_ReportCard', payload);
+        let reportData = response?.data ?? response;
 
-        const payload = {
-            asmaY_Id: Number(data.asmaY_Id || data.ASMAY_Id || 0),
-            asmcL_Id: Number(data.asmcL_Id || data.ASMCL_Id || 0),
-            asmS_Id: Number(data.asmS_Id || data.ASMS_Id || 0),
-            emE_Id: Number(data.emE_Id || data.EME_Id || 0),
-            ASMAY_Id: Number(data.asmaY_Id || data.ASMAY_Id || 0),
-            ASMCL_Id: Number(data.asmcL_Id || data.ASMCL_Id || 0),
-            ASMS_Id: Number(data.asmS_Id || data.ASMS_Id || 0),
-            EME_Id: Number(data.emE_Id || data.EME_Id || 0),
-            temp_AmstIds: studentArr,
-            Temp_AmstIds: studentArr,
-            studentlist: studentArr,
-            studentList: studentArr
-        };
-
-        const endpoints = [
-            '/JSHSExamReports_/nds_6_8_report',
-            '/JSHSExamReports_/promotion_report_card',
-            '/JSHSExamReportsFacade/promotion_report_card',
-            '/individual_exam_report_card/exam_report_card'
-        ];
-
-        for (const ep of endpoints) {
-            try {
-                console.log(`[getNDAReportCard] Attempting POST to: ${ep} with payload:`, JSON.stringify(payload));
-                const response = await api.post<any>('exam', ep, payload);
-                console.log(`[getNDAReportCard] Response from ${ep}:`, JSON.stringify(response)?.substring(0, 1000));
-                
-                const resData = response?.data || response;
-                const hasDetails =
-                    resData?.getstudentdetails?.length > 0 ||
-                    resData?.getstudentmarksdetails?.length > 0 ||
-                    resData?.studentdetails?.length > 0 ||
-                    resData?.studentmarksdetails?.length > 0 ||
-                    resData?.examwisedetailsnew?.length > 0;
-
-                if (hasDetails) {
-                    console.log(`[getNDAReportCard] Success with details from ${ep}`);
-                    return { success: true, data: resData, endpoint: ep };
-                }
-                if (response && response.success !== false) {
-                    return { success: true, data: resData, endpoint: ep };
-                }
-            } catch (err) {
-                console.warn(`[getNDAReportCard] POST ${ep} failed:`, err);
-            }
+        while (reportData?.data && !hasReportRecords(reportData)) {
+            reportData = reportData.data;
         }
 
-        console.log('[getNDAReportCard] Final fallback call to /JSHSExamReports_/nds_6_8_report');
-        const fallbackRes = await api.post<any>('exam', '/JSHSExamReports_/nds_6_8_report', payload);
-        return { success: true, data: fallbackRes?.data || fallbackRes, endpoint: '/JSHSExamReports_/nds_6_8_report' };
-    } catch (error) {
+        if (Array.isArray(reportData)) {
+            reportData = { examwisedetailsnew: reportData };
+        }
+
+        if (response?.success === false) {
+            return {
+                success: false,
+                message: response.message || 'Failed to fetch report data',
+                data: null,
+                hasRecords: false
+            };
+        }
+
+        return {
+            success: true,
+            data: reportData,
+            hasRecords: hasReportRecords(reportData)
+        };
+    } catch (error: any) {
         console.error('getNDAReportCard error:', error);
         return {
             success: false,
-            status: 500,
-            message: 'Server error occurred while fetching report',
-            data: null
+            message: error?.response?.data?.message || error?.message || 'Failed to fetch report data',
+            data: null,
+            hasRecords: false
         };
     }
 }
-
-

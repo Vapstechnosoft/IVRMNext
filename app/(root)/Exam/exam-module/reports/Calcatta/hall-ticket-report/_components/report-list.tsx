@@ -1,32 +1,46 @@
 'use client';
 
-import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Printer } from 'lucide-react';
-import { useRef } from 'react';
-import { useReactToPrint } from 'react-to-print';
+import { format, isValid } from 'date-fns';
+import type { RefObject } from 'react';
+
+type ReportRecord = Record<string, unknown>;
 
 interface ReportListProps {
-    data: any;
-    params: any;
+    data: ReportRecord;
+    params: ReportRecord;
+    printRef: RefObject<HTMLDivElement>;
 }
 
-export const ReportList = ({ data }: ReportListProps) => {
-    const printRef = useRef<HTMLDivElement>(null);
+const isRecord = (value: unknown): value is ReportRecord => typeof value === 'object' && value !== null && !Array.isArray(value);
 
-    const { datareport: mainList = [], accyear = '', examname = '', institute = [] } = data ?? {};
+const getRecords = (value: unknown): ReportRecord[] => (Array.isArray(value) ? value.filter(isRecord) : []);
 
-    // Get logo path from institute data or use default if available in the same way as angular
-    const imgname = institute.length > 0 ? institute[0].mI_Logo : '';
+const getText = (...values: unknown[]): string => {
+    const value = values.find((item) => item !== null && item !== undefined && item !== '');
+    return typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+};
 
-    // ── Print ─────────────────────────────────────────────────────────────────
-    const handlePrint = useReactToPrint({
-        contentRef: printRef
-    });
+const formatExamDate = (value: unknown, dateFormat: string): string => {
+    if (typeof value !== 'string' && typeof value !== 'number' && !(value instanceof Date)) return '';
+    const date = value instanceof Date ? value : new Date(value);
+    if (!isValid(date)) return dateFormat === 'dd-MM-yyyy' ? String(value) : '';
+    return format(date, dateFormat);
+};
 
-    if (!mainList.length) {
+export const ReportList = ({ data, params, printRef }: ReportListProps) => {
+    const mainList = getRecords(data.datareport ?? data.main_list ?? data.studentlist);
+    const subList = getRecords(data.subarray ?? data.sublist);
+    const institute = getRecords(data.institute ?? data.institute_list);
+    const imgname =
+        getText(institute[0]?.mI_Logo, institute[0]?.MI_Logo) ||
+        'https://vapsclg.blob.core.windows.net/files/3/InstitutionLogo/0bc0182b-383b-4c80-9247-a24e5f4aa3aa.jpg';
+    const examname = getText(params.examname, data.examname);
+    const accyear = getText(params.selectedYear, data.accyear);
+
+    if (mainList.length === 0) {
         return (
-            <Card>
+            <Card className='mt-6'>
                 <CardContent className='flex h-40 items-center justify-center p-6'>
                     <p className='text-gray-500'>No records found for the selected criteria.</p>
                 </CardContent>
@@ -34,88 +48,104 @@ export const ReportList = ({ data }: ReportListProps) => {
         );
     }
 
-    // ── Calcatta Admit Card Design ──────────────────────────────────────────
-    const renderAdmitCard = () => (
-        <div className='grid grid-cols-1 gap-8 md:grid-cols-2'>
-            {mainList.map((user: any, idx: number) => {
-                return (
-                    <div
-                        key={idx}
-                        className='break-inside-avoid border border-black p-4'
-                        style={{ fontFamily: 'system-ui, -apple-system, sans-serif' }}>
-                        <div className='mb-4 flex flex-col items-center'>
-                            {imgname && (
-                                // eslint-disable-next-line @next/next/no-img-element
-                                <img src={imgname} alt='School Logo' style={{ width: '370px', objectFit: 'contain' }} className='mb-2' />
-                            )}
-                            <h4 className='m-0 font-bold text-lg'>ADMIT CARD</h4>
-                            <h4 className='m-0 font-bold text-md'>
-                                {examname}-{accyear}
-                            </h4>
-                        </div>
-
-                        <div className='space-y-2 text-sm'>
-                            <p className='m-0'>
-                                <b>This ADMIT CARD should be presented at each examination</b>
-                            </p>
-                            <p className='m-0'>
-                                <b>Name : &emsp; {user.amsT_FirstName}</b>
-                            </p>
-
-                            <div className='flex justify-between'>
-                                <div className='w-3/4'>
-                                    <p className='m-0'>
-                                        <b>Class & Section :</b>&emsp;{' '}
-                                        <b>
-                                            {user.asmcL_ClassName} - {user.asmC_SectionName}
-                                        </b>
-                                    </p>
-                                </div>
-                                <div className='w-1/4'>
-                                    <p className='m-0'>
-                                        <b>Roll No:&emsp;{user.amaY_Rollno}</b>
-                                    </p>
-                                </div>
-                            </div>
-
-                            <p className='m-0'>
-                                <b>Scholar ID :&emsp;{user.amsT_AdmNo}</b>
-                            </p>
-                        </div>
-
-                        <div className='mt-6 flex w-1/3 flex-col items-center'>
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                                src='https://calcuttaboy.blob.core.windows.net/files/SIGN - PRINCIPAL R MCGEE = darkened.jpg'
-                                alt='Principal Signature'
-                                style={{ width: '70px' }}
-                                className='mb-[-8px]'
-                            />
-                            <p className='m-0 font-bold text-xs'>(Raja McGee)</p>
-                            <p className='m-0 font-bold text-xs'>Principal&amp;Secretary</p>
-                        </div>
-                    </div>
-                );
-            })}
-        </div>
-    );
+    const getStudentSubjects = (student: ReportRecord) => {
+        const studentId = student.amsT_Id ?? student.AMST_Id;
+        return subList.filter((subject) => Number(subject.amsT_Id ?? subject.AMST_Id) === Number(studentId));
+    };
 
     return (
         <Card className='mt-6'>
-            {/* Toolbar */}
-            <div className='no-print flex items-center justify-between border-b px-6 py-3'>
-                <h3 className='font-semibold text-lg'>Hallticket Report</h3>
-                <div className='flex gap-2'>
-                    <Button variant='default' size='sm' onClick={handlePrint} className='flex items-center gap-2'>
-                        <Printer className='h-4 w-4' /> Print
-                    </Button>
-                </div>
+            <div className='no-print border-b px-6 py-3'>
+                <h3 className='font-semibold text-lg'>Hall Ticket Report</h3>
             </div>
 
-            <CardContent className='p-6'>
-                <div ref={printRef} className='print-container bg-white p-4'>
-                    {/* Render the format (in the original html, both printformat1 and default used similar design) */}
-                    {renderAdmitCard()}
+            <CardContent className='overflow-auto p-4 sm:p-6'>
+                <div ref={printRef} className='print-container bg-white'>
+                    {mainList.map((student, studentIndex) => {
+                        const subjects = getStudentSubjects(student);
+                        const studentName = getText(student.amsT_FirstName, student.studentName, student.AMST_FirstName);
+                        const photo = getText(student.amsT_Photoname, student.AMST_Photoname);
+
+                        return (
+                            <section
+                                key={getText(student.amsT_Id, student.AMST_Id) || studentIndex}
+                                className='mb-8 break-inside-avoid bg-white pb-4'>
+                                {imgname && (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img src={imgname} alt='School logo' className='mb-4 max-h-40 w-full object-contain' />
+                                )}
+
+                                <div className='mb-6 text-center font-semibold'>
+                                    <p className='mb-1'>{[examname, accyear].filter(Boolean).join(' - ')}</p>
+                                    <p>HALL TICKET</p>
+                                </div>
+
+                                <div className='mb-3 flex items-start justify-between gap-4 text-sm'>
+                                    <div className='space-y-2'>
+                                        <p>
+                                            <span className='inline-block w-28'>Register no.</span>:&nbsp;
+                                            {getText(student.ettS_SessionName, student.ehT_HallTicketNo, student.amsT_AdmNo, student.AMST_AdmNo)}
+                                        </p>
+                                        <p>
+                                            <span className='inline-block w-28'>Student Name</span>:&nbsp;{studentName}
+                                        </p>
+                                        <p>
+                                            <span className='inline-block w-28'>Class/Section</span>:&nbsp;
+                                            {[
+                                                getText(student.asmcL_ClassName, student.ASMCL_ClassName),
+                                                getText(student.asmC_SectionName, student.ASMS_SectionName)
+                                            ]
+                                                .filter(Boolean)
+                                                .join(' ')}
+                                        </p>
+                                    </div>
+
+                                    {photo ? (
+                                        // eslint-disable-next-line @next/next/no-img-element
+                                        <img src={photo} alt={studentName || 'Student'} className='h-20 w-20 object-cover sm:h-24 sm:w-24' />
+                                    ) : (
+                                        <div className='flex h-20 w-20 items-center justify-center bg-gray-200 text-center text-gray-600 text-xs sm:h-24 sm:w-24'>
+                                            No image available
+                                        </div>
+                                    )}
+                                </div>
+
+                                <table className='w-full border-collapse text-center text-sm'>
+                                    <thead className='bg-blue-700 text-white'>
+                                        <tr>
+                                            <th className='border border-gray-300 p-2'>Subjects</th>
+                                            <th className='border border-gray-300 p-2'>Date</th>
+                                            <th className='border border-gray-300 p-2'>Day</th>
+                                            <th className='border border-gray-300 p-2'>Timings</th>
+                                            <th className='border border-gray-300 p-2'>Invigilator&apos;s Signature</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {subjects.map((subject, subjectIndex) => {
+                                            const date = subject.exttS_Date ?? subject.EXTTS_Date;
+                                            const startTime = getText(subject.ettS_StartTime, subject.ETTS_StartTime);
+                                            const endTime = getText(subject.ettS_EndTime, subject.ETTS_EndTime);
+                                            const timings =
+                                                getText(subject.ettS_Session, subject.sessionName, subject.timing) ||
+                                                [startTime, endTime].filter(Boolean).join(' - ');
+
+                                            return (
+                                                <tr key={getText(subject.exttS_Id, subject.EXTTS_Id) || subjectIndex}>
+                                                    <td className='border border-gray-300 p-2'>
+                                                        {getText(subject.ismS_SubjectName, subject.ISMS_SubjectName)}
+                                                    </td>
+                                                    <td className='border border-gray-300 p-2'>{formatExamDate(date, 'dd-MM-yyyy')}</td>
+                                                    <td className='border border-gray-300 p-2'>{formatExamDate(date, 'EEEE')}</td>
+                                                    <td className='border border-gray-300 p-2'>{timings}</td>
+                                                    <td className='border border-gray-300 p-2' />
+                                                </tr>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
+                            </section>
+                        );
+                    })}
                 </div>
             </CardContent>
         </Card>

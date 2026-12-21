@@ -229,6 +229,9 @@ function FormSections({
                                     setSuccess('create');
                                     refetch();
                                     queryClient.invalidateQueries({
+                                        queryKey: [PREADMISSION_QUERY_KEYS.STUDENT_APPLICATION_FORM]
+                                    });
+                                    queryClient.invalidateQueries({
                                         queryKey: [PREADMISSION_QUERY_KEYS.PREADMISSION_STATUS_COUNT_REPORT]
                                     });
                                     queryClient.invalidateQueries({
@@ -266,6 +269,9 @@ function FormSections({
                                     closeEditForm();
                                     setSuccess('update');
                                     refetch();
+                                    queryClient.invalidateQueries({
+                                        queryKey: [PREADMISSION_QUERY_KEYS.STUDENT_APPLICATION_FORM]
+                                    });
                                     queryClient.invalidateQueries({
                                         queryKey: [PREADMISSION_QUERY_KEYS.PREADMISSION_STATUS_COUNT_REPORT]
                                     });
