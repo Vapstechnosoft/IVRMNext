@@ -152,6 +152,98 @@ export default function BankFeesReceiptImport(props: { searchParams: SearchParam
     //     return datanew;
     // };
 
+    const formatExcelDateValue = (value: unknown): string => {
+        if (value === null || value === undefined || value === '') {
+            return '';
+        }
+
+        if (value instanceof Date && !Number.isNaN(value.getTime())) {
+            const d = String(value.getDate()).padStart(2, '0');
+            const m = String(value.getMonth() + 1).padStart(2, '0');
+            const y = value.getFullYear();
+            return `${d}/${m}/${y}`;
+        }
+
+        if (typeof value === 'number' && Number.isFinite(value) && value > 1) {
+            const parsed = XLSX.SSF.parse_date_code(value);
+            if (parsed && parsed.d > 0 && parsed.m > 0 && parsed.y >= 1900) {
+                return `${String(parsed.d).padStart(2, '0')}/${String(parsed.m).padStart(2, '0')}/${parsed.y}`;
+            }
+            return '';
+        }
+
+        if (typeof value === 'string') {
+            const trimmed = value.trim();
+            if (!trimmed) {
+                return '';
+            }
+
+            // Already DD/MM/YYYY or DD-MM-YYYY
+            const dmyMatch = trimmed.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+            if (dmyMatch) {
+                const day = Number(dmyMatch[1]);
+                const month = Number(dmyMatch[2]);
+                const year = Number(dmyMatch[3]);
+                if (day >= 1 && day <= 31 && month >= 1 && month <= 12 && year >= 1900) {
+                    return `${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year}`;
+                }
+            }
+
+            // YYYY-MM-DD or YYYY/MM/DD
+            const ymdMatch = trimmed.match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/);
+            if (ymdMatch) {
+                const year = Number(ymdMatch[1]);
+                const month = Number(ymdMatch[2]);
+                const day = Number(ymdMatch[3]);
+                if (day >= 1 && day <= 31 && month >= 1 && month <= 12 && year >= 1900) {
+                    return `${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year}`;
+                }
+            }
+
+            // Numeric Excel serial passed as string
+            if (/^\d+(\.\d+)?$/.test(trimmed)) {
+                const num = Number(trimmed);
+                if (num > 1) {
+                    const parsed = XLSX.SSF.parse_date_code(num);
+                    if (parsed && parsed.d > 0 && parsed.m > 0 && parsed.y >= 1900) {
+                        return `${String(parsed.d).padStart(2, '0')}/${String(parsed.m).padStart(2, '0')}/${parsed.y}`;
+                    }
+                }
+            }
+        }
+
+        return '';
+    };
+
+    const extractRowDate = (row: Record<string, any>): string => {
+        if (!row || typeof row !== 'object') {
+            return '';
+        }
+
+        const dateNamedKeys = Object.keys(row).filter((key) => key.toLowerCase().includes('date'));
+        const candidateKeys = [...dateNamedKeys, '__EMPTY', '__EMPTY_1', '__EMPTY_2', ''];
+
+        for (const key of candidateKeys) {
+            if (key in row) {
+                const formatted = formatExcelDateValue(row[key]);
+                if (formatted) {
+                    return formatted;
+                }
+            }
+        }
+
+        for (const value of Object.values(row)) {
+            if (typeof value === 'string' && /^\d{1,2}[/-]\d{1,2}[/-]\d{4}$/.test(value.trim())) {
+                const formatted = formatExcelDateValue(value);
+                if (formatted) {
+                    return formatted;
+                }
+            }
+        }
+
+        return '';
+    };
+
     const processExcelData = (data: any[]) => {
         const datanew: ProcessedData = [];
 
@@ -168,21 +260,7 @@ export default function BankFeesReceiptImport(props: { searchParams: SearchParam
                         depositAmount = Number(String(data[i].DEPOSIT).replace(/,/g, ''));
                     }
 
-                    console.log('Excel Row:', data[i]);
-
-                    // ✅ Excel serial date from __EMPTY_1
-                    const excelDate = data?.[i]?.__EMPTY_1;
-
-                    let formattedDate = '';
-
-                    if (excelDate) {
-                        const parsed = XLSX.SSF.parse_date_code(excelDate);
-
-                        if (parsed) {
-                            formattedDate =
-                                `${String(parsed.d).padStart(2, '0')}/` + `${String(parsed.m).padStart(2, '0')}/` + `${parsed.y}`;
-                        }
-                    }
+                    const formattedDate = extractRowDate(data[i]);
 
                     datanew.push({
                         FYP_Date: formattedDate,
@@ -342,7 +420,6 @@ export default function BankFeesReceiptImport(props: { searchParams: SearchParam
     };
 
     const handleReportClick = async () => {
-        setIsSaving(true); // Start loading
         if (!selectedAsmayId) {
             toast.error('Please select an Academic Year');
             return;
@@ -358,99 +435,69 @@ export default function BankFeesReceiptImport(props: { searchParams: SearchParam
             return;
         }
 
-        // const formatDateForAPI = (dateString: string) => {
-        //     if (!dateString) return '';
-
-        //     try {
-        //         // If date is already in YYYY/MM/DD format, return as is
-        //         if (dateString.match(/^\d{4}\/\d{2}\/\d{2}$/)) {
-        //             return dateString;
-        //         }
-
-        //         // If date is in DD/MM/YYYY format, convert it
-        //         if (dateString.match(/^\d{1,2}\/\d{1,2}\/\d{4}$/)) {
-        //             const parts = dateString.split('/');
-        //             if (parts.length === 3) {
-        //                 const day = parts[0].padStart(2, '0');
-        //                 const month = parts[1].padStart(2, '0');
-        //                 const year = parts[2];
-        //                 return `${year}/${month}/${day}`;
-        //             }
-        //         }
-
-        //         // Try to parse as Date object
-        //         const date = new Date(dateString);
-        //         if (!Number.isNaN(date.getTime())) {
-        //             const year = date.getFullYear();
-        //             const month = String(date.getMonth() + 1).padStart(2, '0');
-        //             const day = String(date.getDate()).padStart(2, '0');
-        //             return `${year}/${month}/${day}`;
-        //         }
-
-        //         return dateString; // Return original if we can't parse it
-        //     } catch (error) {
-        //         console.error('Error formatting date:', error);
-        //         return dateString;
-        //     }
-        // };
-        const formatDateForAPI = (dateString: string) => {
+        const formatDateForAPI = (dateString: string): string => {
             if (!dateString) return '';
 
             try {
                 // If date is already in ISO format, return as is
-                if (dateString.match(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/)) {
+                if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(dateString)) {
                     return dateString;
                 }
 
-                // If date is in DD/MM/YYYY format, convert to Date object
-                if (dateString.match(/^\d{1,2}\/\d{1,2}\/\d{4}$/)) {
-                    const parts = dateString.split('/');
-                    if (parts.length === 3) {
-                        const day = parts[0].padStart(2, '0');
-                        const month = parts[1].padStart(2, '0');
-                        const year = parts[2];
-                        // Create date object (note: month is 0-indexed in JS)
-                        const date = new Date(`${year}-${month}-${day}T00:00:00.000Z`);
-                        return date.toISOString();
+                // If date is in DD/MM/YYYY or DD-MM-YYYY format, convert to ISO UTC midnight
+                const dmyMatch = dateString.trim().match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+                if (dmyMatch) {
+                    const day = Number(dmyMatch[1]);
+                    const month = Number(dmyMatch[2]);
+                    const year = Number(dmyMatch[3]);
+                    if (day >= 1 && day <= 31 && month >= 1 && month <= 12 && year >= 1900) {
+                        const date = new Date(Date.UTC(year, month - 1, day));
+                        if (!Number.isNaN(date.getTime())) {
+                            return date.toISOString();
+                        }
                     }
                 }
 
-                // If date is in YYYY/MM/DD format, convert to Date object
-                if (dateString.match(/^\d{4}\/\d{2}\/\d{2}$/)) {
-                    const parts = dateString.split('/');
-                    if (parts.length === 3) {
-                        const year = parts[0];
-                        const month = parts[1];
-                        const day = parts[2];
-                        const date = new Date(`${year}-${month}-${day}T00:00:00.000Z`);
-                        return date.toISOString();
+                // If date is in YYYY/MM/DD or YYYY-MM-DD format, convert to ISO UTC midnight
+                const ymdMatch = dateString.trim().match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/);
+                if (ymdMatch) {
+                    const year = Number(ymdMatch[1]);
+                    const month = Number(ymdMatch[2]);
+                    const day = Number(ymdMatch[3]);
+                    if (day >= 1 && day <= 31 && month >= 1 && month <= 12 && year >= 1900) {
+                        const date = new Date(Date.UTC(year, month - 1, day));
+                        if (!Number.isNaN(date.getTime())) {
+                            return date.toISOString();
+                        }
                     }
                 }
 
                 // Try to parse as Date object for any other format
                 const date = new Date(dateString);
-                if (Number.isNaN(date.getTime())) {
+                if (!Number.isNaN(date.getTime())) {
                     return date.toISOString();
                 }
 
-                // If all else fails, try to create a date from the string with time component
-                const dateWithTime = new Date(dateString + 'T00:00:00.000Z');
-                if (Number.isNaN(dateWithTime.getTime())) {
-                    return dateWithTime.toISOString();
-                }
-
-                return dateString; // Return original if we can't parse it
+                return '';
             } catch (error) {
                 console.error('Error formatting date:', error);
-                return dateString;
+                return '';
             }
         };
+
+        const invalidDateRowIndex = processedData.findIndex((item) => !formatDateForAPI(item.FYP_Date));
+        if (invalidDateRowIndex !== -1) {
+            toast.error(`Invalid or missing FYP_Date in row ${invalidDateRowIndex + 1}`);
+            return;
+        }
+
+        setIsSaving(true);
 
         try {
             // Prepare data in the required format
             const feeReceiptimport = processedData.map((item) => ({
                 amsT_AdmNo: item.AMST_AdmNo,
-                fyP_Date: formatDateForAPI(item.FYP_Date), // Need to format date properly
+                fyP_Date: formatDateForAPI(item.FYP_Date),
                 fyP_Tot_Amount: item.FYP_Tot_Amount,
                 fyP_Bank_Or_Cash: item.FYP_Bank_Or_Cash
             }));
@@ -475,10 +522,6 @@ export default function BankFeesReceiptImport(props: { searchParams: SearchParam
                 Failed: ${response.failcnt || 0}`;
 
                     toast.success(successMessage);
-                    // setIsSaving(false);
-                    // setIsReportGenerated(false);
-                    // clearImportedData();
-                    // Additional success details if needed
                     if (response.fyP_Receipt_No) {
                         console.log('Receipt Number:', response.fyP_Receipt_No);
                     }
@@ -495,17 +538,18 @@ export default function BankFeesReceiptImport(props: { searchParams: SearchParam
             } else {
                 toast.error('No response received from server');
             }
-            // setTimeout(() => {
-            //     window.location.reload();
-            // }, 1000);
         } catch (error: any) {
             console.error('FULL ERROR:', error);
 
-            if (error?.message) {
+            if (typeof error === 'string') {
+                toast.error(error);
+            } else if (error?.message) {
                 toast.error(error.message);
             } else {
                 toast.error('Server error occurred');
             }
+        } finally {
+            setIsSaving(false);
         }
     };
 
@@ -626,6 +670,7 @@ function FeesReceiptImportBankCopyPageContent({
 
     // Check if we should show processed table content
     const shouldShowTableContent = processedData.length > 0;
+    const totalAmount = filteredData.reduce((sum, row) => sum + (Number(row.FYP_Tot_Amount) || 0), 0);
 
     return (
         <div className='min-h-screen bg-gray-50'>
@@ -819,6 +864,21 @@ function FeesReceiptImportBankCopyPageContent({
                                             </tr>
                                         )}
                                     </tbody>
+                                    {shouldShowTableContent && filteredData.length > 0 && (
+                                        <tfoot className='bg-gray-50'>
+                                            <tr>
+                                                <td
+                                                    colSpan={4}
+                                                    className='whitespace-nowrap px-6 py-3 text-center font-bold text-gray-900 text-sm'>
+                                                    Total
+                                                </td>
+                                                <td className='whitespace-nowrap px-6 py-3 font-bold text-gray-900 text-sm'>
+                                                    {totalAmount.toLocaleString()}
+                                                </td>
+                                                <td className='whitespace-nowrap px-6 py-3 text-gray-900 text-sm' />
+                                            </tr>
+                                        </tfoot>
+                                    )}
                                 </table>
                             </div>
                         </div>

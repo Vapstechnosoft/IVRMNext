@@ -9,12 +9,15 @@ import { CollapsibleSection } from '@/components/ui/form/collapsible-section';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAcademicYearDropdown, useMasterTermsDropdowndataOnlinegroupheadmapping } from '@/hooks/fees/useMasters';
-import { useFeeClassListDefaulterreport, useFeeSectionListDefaulterreport } from '@/hooks/fees/useReports';
+import { useFeeClassListDefaulterreport } from '@/hooks/fees/useReports';
 import { cn } from '@/lib/utils';
 import { feeDefaulterreportStthomas } from '@/schemas/fees/reports';
-import { getFeesSectionListByClassId } from '@/server/fees/reports/fee_DefaulterReport';
-import type { IspecialFeeHeadDropdownList } from '@/types/fees/masters';
-import type { IFeeClassDropdownList, IFeeSectionDropdownList } from '@/types/fees/reports/reports';
+import {
+    type IFeeDefaulterTemplate,
+    getFeeDefaulterReportStthomas,
+    getFeesSectionListByClassId
+} from '@/server/fees/reports/fee_DefaulterReport';
+import type { IFeeClassDropdownList, IFeeSectionDropdownList, IFeeTermDropdownList } from '@/types/fees/reports/reports';
 import { zodResolver } from '@hookform/resolvers/zod/dist/zod.js';
 import { CheckSquare, Square } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -22,8 +25,8 @@ import { Input } from 'react-aria-components';
 import { Controller, type SubmitHandler, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import type { z } from 'zod';
-import DataTablePrint from './_components/datatable_print';
-import { exportToExcel, printTabl } from './_components/export_and_excel';
+import DataTablePrint, { type PrintableDefaulterStudent } from './_components/datatable_print';
+import { exportToExcel, getRowTermValue, printTabl } from './_components/export_and_excel';
 
 type FormFields = z.infer<typeof feeDefaulterreportStthomas>;
 
@@ -75,6 +78,9 @@ export default function FeeDefaulterReportstthomas() {
 
     const [termSearch, setTermSearch] = useState('');
     const [selectedHeadsItems, setSelectedHeadsItems] = useState<{ fmH_Id: string }[]>([]);
+    const [submittedTerms, setSubmittedTerms] = useState<IFeeTermDropdownList[]>([]);
+    const [emailTemplates, setEmailTemplates] = useState<IFeeDefaulterTemplate[]>([]);
+    const [selectedPrintStudent, setSelectedPrintStudent] = useState<PrintableDefaulterStudent | null>(null);
     const [showPrint, setShowPrint] = useState(false);
 
     type FeeDefaulterRow = {
@@ -83,12 +89,11 @@ export default function FeeDefaulterReportstthomas() {
         regNo: string;
         class: string;
         section: string;
-        feeTerm: string;
+        fatherName: string;
+        mobileNo: string;
+        address: string;
         totalAmount: number;
-        paidAmount: number;
-        balanceAmount: number;
-        dueDate: string;
-        status: string;
+        raw: Record<string, any>;
     };
 
     // Hooks
@@ -112,12 +117,6 @@ export default function FeeDefaulterReportstthomas() {
     }, [academicData, academicError]);
 
     const { data: classListResponse, isLoading: loadingClasses, error: classListError } = useFeeClassListDefaulterreport();
-    const {
-        data: sectionListResponse,
-        isLoading: loadingSections,
-        error: sectionListError,
-        refetch: refetchSections
-    } = useFeeSectionListDefaulterreport();
     const { data: masterTerms, isLoading: masterTermsLoading } = useMasterTermsDropdowndataOnlinegroupheadmapping();
     useEffect(() => {
         if (classListError) {
@@ -138,28 +137,35 @@ export default function FeeDefaulterReportstthomas() {
     //     }
     // }, [filters.classId, refetchSections]);
 
-    const classId = watch('classId') ?? 0;
-    const academicYearId = watch('academicYearId');
+    const classId = watch('classId') ?? '';
+    const academicYearId = watch('academicYearId') ?? '';
 
     useEffect(() => {
         const fetchSections = async () => {
-            if (!academicYearId || Number(classId) === 0) {
+            const academicYearIdNum = Number(academicYearId);
+            if (!academicYearId || academicYearId === 'all' || Number.isNaN(academicYearIdNum) || academicYearIdNum <= 0) {
                 setSections([]);
-                //setValue('sectionId', '0');
                 return;
             }
-            const classIdNum = Number(classId);
 
-            // Check if academicYearId exists AND classId is a valid positive number
-            if (!academicYearId || !classId || Number.isNaN(classIdNum) || classIdNum <= 0) {
+            if (!classId) {
                 setSections([]);
-                // setValue('sectionId', '0');
                 return;
             }
+
+            const isAllClasses = classId === 'all';
+            const classIdNum = isAllClasses ? 0 : Number(classId);
+
+            if (!isAllClasses && (Number.isNaN(classIdNum) || classIdNum <= 0)) {
+                setSections([]);
+                return;
+            }
+
             setSectionLoading(true);
 
             try {
-                const result = await getFeesSectionListByClassId(Number(academicYearId), Number(classId ?? 0));
+                // Send asmcl_Id as 0 when "All" classes is selected so backend fetches sections by asmay_Id only
+                const result = await getFeesSectionListByClassId(academicYearIdNum, classIdNum);
 
                 console.log('sectionsdata', result);
 
@@ -178,14 +184,7 @@ export default function FeeDefaulterReportstthomas() {
         };
 
         fetchSections();
-    }, [academicYearId, classId, setValue]);
-
-    useEffect(() => {
-        if (Number(classId) > 0) refetchSections();
-        else {
-            setSections([]);
-        }
-    }, [filters.classId, refetchSections]);
+    }, [academicYearId, classId]);
 
     const fmH_Ids = watch('terms') || [];
     const toggleHead = (id: string) => {
@@ -209,60 +208,9 @@ export default function FeeDefaulterReportstthomas() {
         setSelectedHeadsItems(updated.map((x) => ({ fmH_Id: x })));
     };
 
-    // const filteredHeads = masterTerms?.data?.filter((h) => h.fmH_FeeName.toLowerCase().includes(termSearch.toLowerCase())) ?? [];
-
-    const filteredHeads: IspecialFeeHeadDropdownList[] = [
-        {
-            fmH_Id: 11,
-            fmH_FeeName: 'April',
-            amount: 2500
-        },
-        {
-            fmH_Id: 12,
-            fmH_FeeName: 'May',
-            amount: 2800
-        },
-        {
-            fmH_Id: 13,
-            fmH_FeeName: 'June',
-            amount: 3200
-        },
-        {
-            fmH_Id: 14,
-            fmH_FeeName: 'July',
-            amount: 2700
-        },
-        {
-            fmH_Id: 15,
-            fmH_FeeName: 'August',
-            amount: 3500
-        },
-        {
-            fmH_Id: 16,
-            fmH_FeeName: 'September',
-            amount: 3000
-        },
-        {
-            fmH_Id: 17,
-            fmH_FeeName: 'Opening Balance',
-            amount: 12500
-        },
-        {
-            fmH_Id: 18,
-            fmH_FeeName: 'New Admission Fees',
-            amount: 5000
-        },
-        {
-            fmH_Id: 189,
-            fmH_FeeName: 'Counselling Fees',
-            amount: 2000
-        },
-        {
-            fmH_Id: 19,
-            fmH_FeeName: 'Outstanding Fee 2024-25',
-            amount: 8500
-        }
-    ];
+    const filteredTerms = (masterTerms?.data ?? []).filter((term) =>
+        (term.fmT_Name || '').toLowerCase().includes(termSearch.toLowerCase().trim())
+    );
 
     const toggleRow = (id: number) => {
         setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -283,7 +231,7 @@ export default function FeeDefaulterReportstthomas() {
             toast.error('Please select at least one record');
             return;
         }
-        exportToExcel(selectedRows, filteredHeads, 'Fee-Defaulter-Report');
+        exportToExcel(selectedRows, submittedTerms, 'Fee-Defaulter-Report');
     };
 
     const handlePrint = () => {
@@ -292,14 +240,15 @@ export default function FeeDefaulterReportstthomas() {
             return;
         }
 
-        const feeTermColumns = filteredHeads.map((head) => head.fmH_FeeName);
+        const feeTermColumns = submittedTerms.map((term) => term.fmT_Name);
 
         const columns = ['Sl No', 'Student Name', 'Adm.No', 'Class', 'Section', ...feeTermColumns, 'Total Amount'];
 
         const printableRows = selectedRows.map((row, index) => {
-            const feeTermData: Record<string, number> = {};
-            filteredHeads.forEach((term) => {
-                feeTermData[term.fmH_FeeName] = term.amount;
+            const feeTermData: Record<string, number | string> = {};
+            submittedTerms.forEach((term) => {
+                const val = getRowTermValue(row.raw, term.fmT_Name);
+                feeTermData[term.fmT_Name] = val !== undefined && val !== '' ? val : '';
             });
 
             return {
@@ -317,220 +266,85 @@ export default function FeeDefaulterReportstthomas() {
     };
 
     const onSubmit: SubmitHandler<FormFields | any> = async (data: FormFields) => {
-        // Set loading state
         setReportLoading(true);
 
-        // Simulate API call (replace with actual API call)
-        setTimeout(() => {
-            // Mock data for demonstration
-            const mockData: FeeDefaulterRow[] = [
-                {
-                    id: 1,
-                    studentName: 'John Doe',
-                    regNo: 'REG001',
-                    class: 'LOWER NURSERY',
-                    section: 'A',
-                    feeTerm: 'April',
-                    totalAmount: 5000,
-                    paidAmount: 3000,
-                    balanceAmount: 2000,
-                    dueDate: '2024-04-15',
-                    status: 'Pending'
-                },
-                {
-                    id: 2,
-                    studentName: 'Jane Smith',
-                    regNo: 'REG002',
-                    class: 'LOWER NURSERY',
-                    section: 'A',
-                    feeTerm: 'April',
-                    totalAmount: 5000,
-                    paidAmount: 0,
-                    balanceAmount: 5000,
-                    dueDate: '2024-04-15',
-                    status: 'Overdue'
-                },
-                {
-                    id: 3,
-                    studentName: 'Robert Johnson',
-                    regNo: 'REG003',
-                    class: 'LOWER NURSERY',
-                    section: 'A',
-                    feeTerm: 'April',
-                    totalAmount: 5000,
-                    paidAmount: 5000,
-                    balanceAmount: 0,
-                    dueDate: '2024-04-15',
-                    status: 'Paid'
-                },
-                {
-                    id: 4,
-                    studentName: 'Emily Brown',
-                    regNo: 'REG004',
-                    class: 'LOWER NURSERY',
-                    section: 'A',
-                    feeTerm: 'April',
-                    totalAmount: 5000,
-                    paidAmount: 2500,
-                    balanceAmount: 2500,
-                    dueDate: '2024-04-15',
-                    status: 'Pending'
-                },
-                {
-                    id: 5,
-                    studentName: 'Michael Wilson',
-                    regNo: 'REG005',
-                    class: 'LOWER NURSERY',
-                    section: 'A',
-                    feeTerm: 'April',
-                    totalAmount: 5000,
-                    paidAmount: 4500,
-                    balanceAmount: 500,
-                    dueDate: '2024-04-15',
-                    status: 'Pending'
-                },
-                {
-                    id: 6,
-                    studentName: 'Sarah Davis',
-                    regNo: 'REG006',
-                    class: 'LOWER NURSERY',
-                    section: 'A',
-                    feeTerm: 'April',
-                    totalAmount: 5000,
-                    paidAmount: 0,
-                    balanceAmount: 5000,
-                    dueDate: '2024-04-15',
-                    status: 'Overdue'
-                },
-                {
-                    id: 7,
-                    studentName: 'David Miller',
-                    regNo: 'REG007',
-                    class: 'LOWER NURSERY',
-                    section: 'A',
-                    feeTerm: 'April',
-                    totalAmount: 5000,
-                    paidAmount: 3500,
-                    balanceAmount: 1500,
-                    dueDate: '2024-04-15',
-                    status: 'Pending'
-                },
-                {
-                    id: 8,
-                    studentName: 'Lisa Anderson',
-                    regNo: 'REG008',
-                    class: 'LOWER NURSERY',
-                    section: 'A',
-                    feeTerm: 'April',
-                    totalAmount: 5000,
-                    paidAmount: 5000,
-                    balanceAmount: 0,
-                    dueDate: '2024-04-15',
-                    status: 'Paid'
-                },
-                {
-                    id: 9,
-                    studentName: 'James Taylor',
-                    regNo: 'REG009',
-                    class: 'LOWER NURSERY',
-                    section: 'A',
-                    feeTerm: 'April',
-                    totalAmount: 5000,
-                    paidAmount: 1000,
-                    balanceAmount: 4000,
-                    dueDate: '2024-04-15',
-                    status: 'Overdue'
-                },
-                {
-                    id: 10,
-                    studentName: 'Olivia Thomas',
-                    regNo: 'REG010',
-                    class: 'LOWER NURSERY',
-                    section: 'A',
-                    feeTerm: 'April',
-                    totalAmount: 5000,
-                    paidAmount: 4800,
-                    balanceAmount: 200,
-                    dueDate: '2024-04-15',
-                    status: 'Pending'
-                },
-                {
-                    id: 11,
-                    studentName: 'William Jackson',
-                    regNo: 'REG011',
-                    class: 'LOWER NURSERY',
-                    section: 'A',
-                    feeTerm: 'April',
-                    totalAmount: 5000,
-                    paidAmount: 0,
-                    balanceAmount: 5000,
-                    dueDate: '2024-04-15',
-                    status: 'Overdue'
-                },
-                {
-                    id: 12,
-                    studentName: 'Sophia White',
-                    regNo: 'REG012',
-                    class: 'LOWER NURSERY',
-                    section: 'A',
-                    feeTerm: 'April',
-                    totalAmount: 5000,
-                    paidAmount: 5000,
-                    balanceAmount: 0,
-                    dueDate: '2024-04-15',
-                    status: 'Paid'
-                },
-                {
-                    id: 13,
-                    studentName: 'Benjamin Harris',
-                    regNo: 'REG013',
-                    class: 'LOWER NURSERY',
-                    section: 'A',
-                    feeTerm: 'April',
-                    totalAmount: 5000,
-                    paidAmount: 2000,
-                    balanceAmount: 3000,
-                    dueDate: '2024-04-15',
-                    status: 'Pending'
-                },
-                {
-                    id: 14,
-                    studentName: 'Ava Martin',
-                    regNo: 'REG014',
-                    class: 'LOWER NURSERY',
-                    section: 'A',
-                    feeTerm: 'April',
-                    totalAmount: 5000,
-                    paidAmount: 0,
-                    balanceAmount: 5000,
-                    dueDate: '2024-04-15',
-                    status: 'Overdue'
-                },
-                {
-                    id: 15,
-                    studentName: 'Daniel Thompson',
-                    regNo: 'REG015',
-                    class: 'LOWER NURSERY',
-                    section: 'A',
-                    feeTerm: 'April',
-                    totalAmount: 5000,
-                    paidAmount: 4200,
-                    balanceAmount: 800,
-                    dueDate: '2024-04-15',
-                    status: 'Pending'
-                }
-            ];
+        const activeTerms = (masterTerms?.data ?? []).filter((term) => (data.terms || []).includes(term.fmT_Id.toString()));
 
-            setReportData(mockData);
+        try {
+            const payload = {
+                ASMAY_Id: data.academicYearId === 'all' ? 0 : Number(data.academicYearId) || 0,
+                fillclasflg: data.classId === 'all' ? 0 : Number(data.classId) || 0,
+                fillseccls: data.sectionId === 'all' ? 0 : Number(data.sectionId) || 0,
+                FMT_Ids: (data.terms || []).map((id) => Number(id)).filter((id) => !Number.isNaN(id)),
+                typeofrpt: data.reportType,
+                Amst_Id: data.reportType === 'Individual' && data.studentId ? Number(data.studentId) || 0 : 0
+            };
+
+            const response = await getFeeDefaulterReportStthomas(payload);
+
+            if (response?.success === false) {
+                toast.error(response?.message || 'Failed to generate Fee Defaulter Report');
+                setReportData([]);
+                setSelectedIds([]);
+                setShowReport(false);
+                return;
+            }
+
+            const payloadData = response?.data && !Array.isArray(response.data) ? response.data : null;
+            const rawReportRows = Array.isArray(response?.data)
+                ? response.data
+                : Array.isArray(payloadData?.getreportdata)
+                  ? payloadData.getreportdata
+                  : Array.isArray(payloadData?.getReportData)
+                    ? payloadData.getReportData
+                    : Array.isArray(payloadData?.data)
+                      ? payloadData.data
+                      : [];
+
+            const rawTemplates: IFeeDefaulterTemplate[] = Array.isArray(payloadData?.getfeedefaultertemplate)
+                ? payloadData.getfeedefaultertemplate
+                : Array.isArray(payloadData?.getFeeDefaulterTemplate)
+                  ? payloadData.getFeeDefaulterTemplate
+                  : [];
+
+            const normalizedRows: FeeDefaulterRow[] = rawReportRows.map((item: any, index: number) => ({
+                id: Number(item.amsT_Id ?? item.amst_Id ?? item.AMST_Id ?? item.id ?? index + 1),
+                studentName: String(item.StudentName ?? item.studentName ?? item.amsT_FirstName ?? '').trim(),
+                regNo: String(item.AMST_AdmNo ?? item.amsT_AdmNo ?? item.admNo ?? item.regNo ?? ''),
+                class: String(item.classname ?? item.className ?? item.class ?? item.asmcL_ClassName ?? ''),
+                section: String(item.sectionname ?? item.sectionName ?? item.section ?? item.asmC_SectionName ?? ''),
+                fatherName: String(item.FatherName ?? item.fatherName ?? item.amsT_FatherName ?? ''),
+                mobileNo: String(item.AMST_MobileNo ?? item.amsT_MobileNo ?? item.mobileNo ?? ''),
+                address: String(item.Address ?? item.address ?? ''),
+                totalAmount: Number(item.Total ?? item.total ?? item.totalAmount ?? 0),
+                raw: item
+            }));
+
+            setSubmittedTerms(activeTerms);
+            setEmailTemplates(rawTemplates);
+            setReportData(normalizedRows);
             setSelectedIds([]);
+
+            if (normalizedRows.length === 0) {
+                setShowReport(false);
+                toast.info(response?.message || 'No Record Found');
+                return;
+            }
+
             setShowReport(true);
-            setReportLoading(false);
-            toast.success('Fee Defaulter Report generated successfully!');
+            toast.success(response?.message || 'Fee Defaulter Report generated successfully!');
 
             setTimeout(() => {
                 window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
             }, 100);
-        }, 1000);
+        } catch (error: any) {
+            toast.error(error?.message || 'Failed to generate Fee Defaulter Report');
+            setReportData([]);
+            setSelectedIds([]);
+            setShowReport(false);
+        } finally {
+            setReportLoading(false);
+        }
     };
 
     return (
@@ -617,7 +431,13 @@ export default function FeeDefaulterReportstthomas() {
                                                     name='classId'
                                                     control={control}
                                                     render={({ field }) => (
-                                                        <Select onValueChange={field.onChange} value={field.value?.toString() || ''}>
+                                                        <Select
+                                                            onValueChange={(value) => {
+                                                                field.onChange(value);
+                                                                setFilters((prev) => ({ ...prev, classId: value, sectionId: '' }));
+                                                                setValue('sectionId', '');
+                                                            }}
+                                                            value={field.value?.toString() || ''}>
                                                             <SelectTrigger className='w-full'>
                                                                 <SelectValue placeholder='Select Class' />
                                                             </SelectTrigger>
@@ -646,9 +466,14 @@ export default function FeeDefaulterReportstthomas() {
                                                     name='sectionId'
                                                     control={control}
                                                     render={({ field }) => (
-                                                        <Select onValueChange={field.onChange} value={field.value?.toString() || ''}>
+                                                        <Select
+                                                            onValueChange={(value) => {
+                                                                field.onChange(value);
+                                                                setFilters((prev) => ({ ...prev, sectionId: value }));
+                                                            }}
+                                                            value={field.value?.toString() || ''}>
                                                             <SelectTrigger className='w-full'>
-                                                                <SelectValue placeholder='Select Section' />
+                                                                <SelectValue placeholder={SectionLoading ? 'Loading sections...' : 'Select Section'} />
                                                             </SelectTrigger>
                                                             <SelectContent>
                                                                 <SelectItem value='all'>All</SelectItem>
@@ -770,10 +595,10 @@ export default function FeeDefaulterReportstthomas() {
                                                 <div className='max-h-40 overflow-y-auto rounded-md border border-gray-300 p-1'>
                                                     {masterTermsLoading ? (
                                                         <div className='py-4 text-center text-gray-500 text-sm'>Loading Terms...</div>
-                                                    ) : masterTerms?.data?.length === 0 ? (
+                                                    ) : filteredTerms.length === 0 ? (
                                                         <div className='py-4 text-center text-gray-500 text-sm'>No terms found</div>
                                                     ) : (
-                                                        masterTerms?.data?.map((u) => {
+                                                        filteredTerms.map((u) => {
                                                             const id = u.fmT_Id.toString();
                                                             const selected = fmH_Ids.includes(id);
 
@@ -833,6 +658,7 @@ export default function FeeDefaulterReportstthomas() {
                                     </div>
                                     <div className='flex gap-3'>
                                         <Button
+                                            type='button'
                                             size='sm'
                                             className='h-8 w-auto px-3 text-xs'
                                             onClick={handleExport}
@@ -840,6 +666,7 @@ export default function FeeDefaulterReportstthomas() {
                                             Export Excel
                                         </Button>
                                         <Button
+                                            type='button'
                                             size='sm'
                                             variant='outline'
                                             className='h-8 w-auto px-3 text-xs'
@@ -867,10 +694,10 @@ export default function FeeDefaulterReportstthomas() {
                                                 <th className='border px-4 py-3'>Adm.No</th>
                                                 <th className='border px-4 py-3'>Class</th>
                                                 <th className='border px-4 py-3'>Section</th>
-                                                {filteredHeads.map((f) => {
+                                                {submittedTerms.map((term) => {
                                                     return (
-                                                        <th key={f.fmH_Id} className='border px-4 py-3'>
-                                                            {f.fmH_FeeName}
+                                                        <th key={term.fmT_Id} className='border px-4 py-3'>
+                                                            {term.fmT_Name}
                                                         </th>
                                                     );
                                                 })}
@@ -903,18 +730,34 @@ export default function FeeDefaulterReportstthomas() {
                                                     <td className='border px-4 py-2 text-center'>{row.regNo}</td>
                                                     <td className='border px-4 py-2 text-center'>{row.class}</td>
                                                     <td className='border px-4 py-2 text-center'>{row.section}</td>
-                                                    {filteredHeads.map((f) => {
+                                                    {submittedTerms.map((term) => {
+                                                        const val = getRowTermValue(row.raw, term.fmT_Name);
                                                         return (
-                                                            <th key={f.fmH_Id} className='border px-4 py-3'>
-                                                                {f.amount}
-                                                            </th>
+                                                            <td key={term.fmT_Id} className='border px-4 py-2 text-center'>
+                                                                {val !== undefined && val !== '' ? val : ''}
+                                                            </td>
                                                         );
                                                     })}
                                                     <td className='border px-4 py-2 text-right font-semibold'>
                                                         ₹{row.totalAmount.toLocaleString()}
                                                     </td>
                                                     <td className='border px-4 py-2 text-right font-semibold'>
-                                                        <Button type='button' className='px-4' onClick={() => setShowPrint(true)}>
+                                                        <Button
+                                                            type='button'
+                                                            className='px-4'
+                                                            onClick={() => {
+                                                                setSelectedPrintStudent({
+                                                                    studentName: row.studentName,
+                                                                    regNo: row.regNo,
+                                                                    class: row.class,
+                                                                    section: row.section,
+                                                                    fatherName: row.fatherName,
+                                                                    mobileNo: row.mobileNo,
+                                                                    address: row.address,
+                                                                    totalAmount: row.totalAmount
+                                                                });
+                                                                setShowPrint(true);
+                                                            }}>
                                                             Print
                                                         </Button>
                                                     </td>
@@ -922,7 +765,17 @@ export default function FeeDefaulterReportstthomas() {
                                             ))}
                                         </tbody>
                                     </table>
-                                    {showPrint && <DataTablePrint onClose={() => setShowPrint(false)} />}
+                                    {showPrint && (
+                                        <DataTablePrint
+                                            onClose={() => {
+                                                setShowPrint(false);
+                                                setSelectedPrintStudent(null);
+                                            }}
+                                            student={selectedPrintStudent}
+                                            templates={emailTemplates}
+                                            termNames={submittedTerms.map((term) => term.fmT_Name)}
+                                        />
+                                    )}
                                 </div>
                             </div>
                         </CollapsibleSection>

@@ -43,25 +43,84 @@ function pickFirstNonEmptyString(sources: Array<Record<string, any> | null | und
     return '';
 }
 
+function getRowFeeAmount(item: Record<string, any>): number {
+    return Number(
+        item.fmA_Amount ||
+            item.fma_amount ||
+            item.fsS_CurrentYrCharges ||
+            item.fss_currentyrcharges ||
+            item.feeAmount ||
+            item.totalcharges ||
+            item.totalCharges ||
+            0
+    );
+}
+
+function getRowTotalCharges(item: Record<string, any>): number {
+    return Number(
+        item.totalcharges ||
+            item.totalCharges ||
+            item.fsS_CurrentYrCharges ||
+            item.fss_currentyrcharges ||
+            item.feeAmount ||
+            item.fmA_Amount ||
+            item.fma_amount ||
+            0
+    );
+}
+
+function getRowPaidAmount(item: Record<string, any>): number {
+    return Number(
+        item.ftP_Paid_Amt || item.ftp_paid_amt || item.paid_amount || item.paidamount || item.paidAmount || item.fyppM_TotalPaidAmount || 0
+    );
+}
+
+function getRowConcessionAmount(item: Record<string, any>): number {
+    return Number(
+        item.ftP_Concession_Amt ||
+            item.ftp_concession_amt ||
+            item.concession_amount ||
+            item.concessionAmount ||
+            item.fsS_ConcessionAmount ||
+            item.fss_concessionamount ||
+            0
+    );
+}
+
+function pickNonZeroOrFallback(val: any, fallback: number): any {
+    if (val === undefined || val === null || val === '') return fallback;
+    const num = Number(val);
+    if (!Number.isNaN(num) && num === 0 && fallback > 0) return fallback;
+    return val;
+}
+
 const ITEM_FIELD_SYNONYMS: Record<string, (item: Record<string, any>) => any> = {
-    fmh_feename: (i) => i.fmH_FeeName ?? i.fmh_feename ?? i.feeName ?? 'Fee Amount',
-    feename: (i) => i.fmH_FeeName ?? i.fmh_feename ?? i.feeName ?? 'Fee Amount',
-    ftp_paid_amt: (i) => i.ftP_Paid_Amt ?? i.ftp_paid_amt ?? i.paid_amount ?? i.fyppM_TotalPaidAmount ?? 0,
-    paidamount: (i) => i.ftP_Paid_Amt ?? i.ftp_paid_amt ?? i.paid_amount ?? i.fyppM_TotalPaidAmount ?? 0,
-    paid_amount: (i) => i.ftP_Paid_Amt ?? i.ftp_paid_amt ?? i.paid_amount ?? i.fyppM_TotalPaidAmount ?? 0,
-    totalcharges: (i) => i.totalcharges ?? i.totalCharges ?? i.feeAmount ?? i.fmA_Amount ?? 0,
-    fma_amount: (i) => i.fmA_Amount ?? i.feeAmount ?? i.totalcharges ?? 0,
-    feeamount: (i) => i.feeAmount ?? i.fmA_Amount ?? i.totalcharges ?? 0,
+    fmh_feename: (i) => i.fmH_FeeName || i.fmh_feename || i.feeName || i.fmh_name || i.feeHeadName || 'Fee Amount',
+    feename: (i) => i.fmH_FeeName || i.fmh_feename || i.feeName || i.fmh_name || i.feeHeadName || 'Fee Amount',
+    ftp_paid_amt: (i) => getRowPaidAmount(i),
+    paidamount: (i) => getRowPaidAmount(i),
+    paid_amount: (i) => getRowPaidAmount(i),
+    totalcharges: (i) => getRowTotalCharges(i),
+    fma_amount: (i) => getRowFeeAmount(i),
+    feeamount: (i) =>
+        i.feeAmount ||
+        i.fsS_CurrentYrCharges ||
+        i.fss_currentyrcharges ||
+        i.fmA_Amount ||
+        i.fma_amount ||
+        i.totalcharges ||
+        i.totalCharges ||
+        0,
     rebate_amount: (i) => i.Rebate_Amount ?? i.rebate_amount ?? i.rebateAmount ?? 0,
-    ftp_concession_amt: (i) => i.ftP_Concession_Amt ?? i.ftp_concession_amt ?? i.concession_amount ?? i.concessionAmount ?? 0,
-    concession: (i) => i.ftP_Concession_Amt ?? i.ftp_concession_amt ?? i.concession_amount ?? i.concessionAmount ?? 0,
+    ftp_concession_amt: (i) => getRowConcessionAmount(i),
+    concession: (i) => getRowConcessionAmount(i),
     ftp_fine_amt: (i) => i.ftP_Fine_Amt ?? i.ftp_fine_amt ?? i.fine_amount ?? i.fineAmount ?? 0,
     ftp_waived_amt: (i) => i.ftP_Waived_Amt ?? i.ftp_waived_amt ?? i.waived_amount ?? i.waivedAmount ?? 0,
     fss_tobepaid: (i) => i.fsS_ToBePaid ?? i.fss_tobepaid ?? i.to_be_paid ?? i.tobepaid ?? 0,
-    fti_name: (i) => i.ftI_Name ?? i.fti_name ?? i.fmt_name ?? '--',
-    installment: (i) => i.ftI_Name ?? i.fti_name ?? i.fmt_name ?? '--',
+    fti_name: (i) => i.ftI_Name || i.fti_name || i.fmt_name || '--',
+    installment: (i) => i.ftI_Name || i.fti_name || i.fmt_name || '--',
     fyp_bank_or_cash: (i) => i.fyP_Bank_Or_Cash ?? i.ivrmmoD_Flag ?? 'C',
-    fyppm_totalpaidamount: (i) => i.fyppM_TotalPaidAmount ?? i.ftP_Paid_Amt ?? 0,
+    fyppm_totalpaidamount: (i) => i.fyppM_TotalPaidAmount ?? i.ftP_Paid_Amt ?? i.paidamount ?? 0,
     fyppm_ddchequeno: (i) => i.fyppM_DDChequeNo ?? i.fyP_DD_Cheque_No ?? '--',
     fyppm_ddchequedate: (i) => i.fyppM_DDChequeDate ?? i.fyP_DD_Cheque_Date ?? '',
     fyp_date: (i) => i.fyP_Date ?? ''
@@ -77,11 +136,13 @@ function lookupScopeValue(scope: Record<string, any>, rawPath: string): any {
         for (let idx = 1; idx < parts.length; idx += 1) {
             if (current === null || current === undefined) return undefined;
             const nextVal = getCaseInsensitiveProp(current, parts[idx]);
-            if (nextVal !== undefined) {
+            const synonymFn = idx === 1 && parts.length === 2 ? ITEM_FIELD_SYNONYMS[parts[1].toLowerCase()] : undefined;
+            if (nextVal !== undefined && nextVal !== null && nextVal !== '' && !(nextVal === 0 && synonymFn)) {
                 current = nextVal;
-            } else if (idx === 1 && parts.length === 2) {
-                const synonymFn = ITEM_FIELD_SYNONYMS[parts[1].toLowerCase()];
-                current = synonymFn ? synonymFn(current) : undefined;
+            } else if (synonymFn) {
+                current = synonymFn(current);
+            } else if (nextVal !== undefined) {
+                current = nextVal;
             } else {
                 return undefined;
             }
@@ -596,40 +657,84 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
                 const fillStudentHasFeeRows =
                     Array.isArray(rawFillStudentDetails) &&
                     rawFillStudentDetails.some(
-                        (item: any) => item && (item.fmH_FeeName || item.fmh_feename || item.totalcharges !== undefined)
+                        (item: any) =>
+                            item &&
+                            (item.fmH_FeeName ||
+                                item.fmh_feename ||
+                                item.totalcharges !== undefined ||
+                                item.fsS_CurrentYrCharges !== undefined ||
+                                item.fss_currentyrcharges !== undefined)
                     );
 
-                const sDetails = JSON.parse(
-                    JSON.stringify(
-                        pickNonEmptyArray(
-                            res?.showdetailsreceipt,
-                            res?.data?.showdetailsreceipt,
-                            res?.receiptformatheads,
-                            res?.data?.receiptformatheads,
-                            printtermDTOs?.receiptformatheads,
-                            res?.receiptformathead,
-                            res?.data?.receiptformathead,
-                            res?.mergeFeeInstallments,
-                            res?.data?.mergeFeeInstallments,
-                            printtermDTOs?.mergeFeeInstallments,
-                            printinstallmentDTOs?.mergeFeeInstallments,
-                            printcommonDTOs?.mergeFeeInstallments,
-                            printinstallmentDTOs?.srkvsdetails,
-                            printinstallmentDTOs?.feeHeadTransactionDTOs,
-                            printinstallmentDTOs?.installment_transaction_details,
-                            res?.srkvsdetails,
-                            res?.data?.srkvsdetails,
-                            printtermDTOs?.fee_termwise_fee_receipt_details,
-                            res?.data?.fee_termwise_fee_receipt_details,
-                            res?.fee_termwise_fee_receipt_details,
-                            printtermDTOs?.termand_head_fee_receipt_details,
-                            printtermDTOs?.termname_fee_receipt_details,
-                            printtermDTOs?.student_fee_transaction_details,
-                            printtermDTOs?.getfeeheaddetails,
-                            fillStudentHasFeeRows ? rawFillStudentDetails : []
-                        )
-                    )
+                const termAndHeadDetails = pickNonEmptyArray(
+                    printtermDTOs?.termand_head_fee_receipt_details,
+                    res?.termand_head_fee_receipt_details,
+                    res?.data?.termand_head_fee_receipt_details,
+                    printinstallmentDTOs?.termand_head_fee_receipt_details,
+                    printcommonDTOs?.termand_head_fee_receipt_details
                 );
+
+                const rawSelectedDetails = pickNonEmptyArray(
+                    res?.showdetailsreceipt,
+                    res?.data?.showdetailsreceipt,
+                    res?.receiptformatheads,
+                    res?.data?.receiptformatheads,
+                    printtermDTOs?.receiptformatheads,
+                    res?.receiptformathead,
+                    res?.data?.receiptformathead,
+                    res?.mergeFeeInstallments,
+                    res?.data?.mergeFeeInstallments,
+                    printtermDTOs?.mergeFeeInstallments,
+                    printinstallmentDTOs?.mergeFeeInstallments,
+                    printcommonDTOs?.mergeFeeInstallments,
+                    printinstallmentDTOs?.srkvsdetails,
+                    printinstallmentDTOs?.feeHeadTransactionDTOs,
+                    printinstallmentDTOs?.installment_transaction_details,
+                    res?.srkvsdetails,
+                    res?.data?.srkvsdetails,
+                    printtermDTOs?.fee_termwise_fee_receipt_details,
+                    res?.data?.fee_termwise_fee_receipt_details,
+                    res?.fee_termwise_fee_receipt_details,
+                    termAndHeadDetails,
+                    printtermDTOs?.termname_fee_receipt_details,
+                    printtermDTOs?.student_fee_transaction_details,
+                    printtermDTOs?.getfeeheaddetails,
+                    fillStudentHasFeeRows ? rawFillStudentDetails : []
+                );
+
+                const sDetails = JSON.parse(JSON.stringify(rawSelectedDetails));
+
+                // If another receipt list was picked without fee/charge amounts while termand_head_fee_receipt_details has them, enrich matching rows.
+                if (sDetails.length > 0 && termAndHeadDetails.length > 0 && sDetails.every((item: any) => getRowFeeAmount(item) === 0)) {
+                    sDetails.forEach((item: any, idx: number) => {
+                        const match =
+                            termAndHeadDetails.length === sDetails.length
+                                ? termAndHeadDetails[idx]
+                                : termAndHeadDetails.find(
+                                      (t: any) =>
+                                          (item.fmt_id !== undefined && t.fmt_id === item.fmt_id) ||
+                                          (item.fmt_name && t.fmt_name === item.fmt_name) ||
+                                          (item.ftI_Name && t.fmt_name === item.ftI_Name)
+                                  );
+                        if (match) {
+                            if (item.fss_currentyrcharges === undefined && match.fss_currentyrcharges !== undefined) {
+                                item.fss_currentyrcharges = match.fss_currentyrcharges;
+                            }
+                            if (item.fsS_CurrentYrCharges === undefined && match.fsS_CurrentYrCharges !== undefined) {
+                                item.fsS_CurrentYrCharges = match.fsS_CurrentYrCharges;
+                            }
+                            if (item.fss_concessionamount === undefined && match.fss_concessionamount !== undefined) {
+                                item.fss_concessionamount = match.fss_concessionamount;
+                            }
+                            if (item.paidamount === undefined && match.paidamount !== undefined) {
+                                item.paidamount = match.paidamount;
+                            }
+                            if (!item.fmt_name && match.fmt_name) {
+                                item.fmt_name = match.fmt_name;
+                            }
+                        }
+                    });
+                }
                 const pDetails = JSON.parse(
                     JSON.stringify(
                         pickNonEmptyArray(
@@ -676,7 +781,10 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
                     res?.receiptformatheads?.[0],
                     res?.data?.receiptformatheads?.[0],
                     printtermDTOs?.student_fee_transaction_details?.[0],
-                    printtermDTOs?.fee_termwise_fee_receipt_details?.[0]
+                    printtermDTOs?.fee_termwise_fee_receipt_details?.[0],
+                    printtermDTOs?.termand_head_fee_receipt_details?.[0],
+                    res?.termand_head_fee_receipt_details?.[0],
+                    res?.data?.termand_head_fee_receipt_details?.[0]
                 ].filter((item): item is Record<string, any> => Boolean(item && typeof item === 'object'));
 
                 const sInfo: Record<string, any> = {};
@@ -925,20 +1033,14 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
         mergeScopeSource(rawPrintResponse?.data?.printcommonDTOs);
         mergeScopeSource(studentMeta);
 
-        const totalChargesSum =
-            studentDetails.reduce((sum, d: any) => sum + Number(d.totalcharges ?? d.feeAmount ?? d.fmA_Amount ?? 0), 0) ||
-            currentPaidAmount;
-        const fmaChargesSum =
-            studentDetails.reduce((sum, d: any) => sum + Number(d.fmA_Amount ?? d.feeAmount ?? d.totalcharges ?? 0), 0) ||
-            currentPaidAmount;
+        const totalChargesSum = studentDetails.reduce((sum, d: any) => sum + getRowTotalCharges(d), 0) || currentPaidAmount;
+        const fmaChargesSum = studentDetails.reduce((sum, d: any) => sum + getRowFeeAmount(d), 0) || currentPaidAmount;
+        const detailsPaidSum = studentDetails.reduce((sum, d: any) => sum + getRowPaidAmount(d), 0);
         const totalRebate = studentDetails.reduce(
             (sum, d: any) => sum + Number(d.Rebate_Amount ?? d.rebate_amount ?? d.rebateAmount ?? 0),
             0
         );
-        const totalConcession = studentDetails.reduce(
-            (sum, d: any) => sum + Number(d.ftP_Concession_Amt ?? d.ftp_concession_amt ?? d.concession_amount ?? d.concessionAmount ?? 0),
-            0
-        );
+        const totalConcession = studentDetails.reduce((sum, d: any) => sum + getRowConcessionAmount(d), 0);
         const totalFine = studentDetails.reduce(
             (sum, d: any) => sum + Number(d.ftP_Fine_Amt ?? d.ftp_fine_amt ?? d.fine_amount ?? d.fineAmount ?? 0),
             0
@@ -953,7 +1055,12 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
         );
 
         const hasFmaOnly =
-            studentDetails.length > 0 && studentDetails.some((d: any) => d.fmA_Amount !== undefined && d.totalcharges === undefined);
+            studentDetails.length > 0 &&
+            studentDetails.some(
+                (d: any) =>
+                    (d.fmA_Amount !== undefined || d.fsS_CurrentYrCharges !== undefined || d.fss_currentyrcharges !== undefined) &&
+                    d.totalcharges === undefined
+            );
         const rawFormat = getCaseInsensitiveProp(dynamicScope, 'receiptformattem') ?? (hasFmaOnly ? 0 : 1);
 
         const firstPayment: any = currentPaymentDetails[0] || {};
@@ -1001,18 +1108,19 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
             concessionName: concession_name,
             imgname: institute.institute_logo || getCaseInsensitiveProp(dynamicScope, 'imgname') || '',
             institute_logo: institute.institute_logo || '',
-            words: `${convertNumberToWords(currentPaidAmount)} Rupees`,
-            atotA: currentPaidAmount,
-            totalPaidAmount: currentPaidAmount,
-            paidAmount: currentPaidAmount,
+            words: `${convertNumberToWords(currentPaidAmount || detailsPaidSum)} Rupees`,
+            atotA: pickNonZeroOrFallback(getCaseInsensitiveProp(dynamicScope, 'atotA'), currentPaidAmount || detailsPaidSum),
+            atotAfss: pickNonZeroOrFallback(getCaseInsensitiveProp(dynamicScope, 'atotAfss'), fmaChargesSum),
+            totalPaidAmount: currentPaidAmount || detailsPaidSum,
+            paidAmount: currentPaidAmount || detailsPaidSum,
             rtotA: getCaseInsensitiveProp(dynamicScope, 'rtota') ?? totalRebate,
-            ctotA: getCaseInsensitiveProp(dynamicScope, 'ctota') ?? totalConcession,
+            ctotA: pickNonZeroOrFallback(getCaseInsensitiveProp(dynamicScope, 'ctota'), totalConcession),
             ftotA: getCaseInsensitiveProp(dynamicScope, 'ftota') ?? totalFine,
             wtotA: getCaseInsensitiveProp(dynamicScope, 'wtota') ?? totalWaived,
             btotA: getCaseInsensitiveProp(dynamicScope, 'btota') ?? (totalBalance || dueAmount),
-            totalfma: getCaseInsensitiveProp(dynamicScope, 'totalfma') ?? totalChargesSum,
-            totchar: getCaseInsensitiveProp(dynamicScope, 'totchar') ?? totalChargesSum,
-            totalchargessss: getCaseInsensitiveProp(dynamicScope, 'totalchargessss') ?? fmaChargesSum,
+            totalfma: pickNonZeroOrFallback(getCaseInsensitiveProp(dynamicScope, 'totalfma'), fmaChargesSum),
+            totchar: pickNonZeroOrFallback(getCaseInsensitiveProp(dynamicScope, 'totchar'), totalChargesSum),
+            totalchargessss: pickNonZeroOrFallback(getCaseInsensitiveProp(dynamicScope, 'totalchargessss'), fmaChargesSum),
             totbal: dueAmount,
             due_amount: dueAmount,
             dueamount: dueAmount,
@@ -1318,18 +1426,13 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
                                                                     {detail.fmH_FeeName || detail.fmh_feename || 'Fee Amount'}
                                                                 </td>
                                                                 <td className='border border-gray-300 px-2 py-1 text-right'>
-                                                                    {detail.feeAmount ??
-                                                                        detail.totalcharges ??
-                                                                        detail.paid_amount ??
-                                                                        detail.ftP_Paid_Amt ??
-                                                                        detail.ftp_paid_amt ??
-                                                                        0}
+                                                                    {getRowFeeAmount(detail) || getRowPaidAmount(detail)}
                                                                 </td>
                                                                 <td className='border border-gray-300 px-2 py-1 text-center'>
                                                                     {detail.ftI_Name || detail.fti_name || detail.fmt_name || '--'}
                                                                 </td>
                                                                 <td className='border border-gray-300 px-2 py-1 text-right font-semibold'>
-                                                                    {detail.paid_amount ?? detail.ftP_Paid_Amt ?? detail.ftp_paid_amt ?? 0}
+                                                                    {getRowPaidAmount(detail)}
                                                                 </td>
                                                             </tr>
                                                         ))
@@ -1354,20 +1457,18 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
                                                             {studentDetails.length > 0
                                                                 ? studentDetails.reduce(
                                                                       (sum: number, d: any) =>
-                                                                          sum +
-                                                                          (d.feeAmount ??
-                                                                              d.totalcharges ??
-                                                                              d.paid_amount ??
-                                                                              d.ftP_Paid_Amt ??
-                                                                              d.ftp_paid_amt ??
-                                                                              0),
+                                                                          sum + (getRowFeeAmount(d) || getRowPaidAmount(d)),
                                                                       0
                                                                   )
                                                                 : currentPaidAmount}
                                                         </td>
                                                         <td className='border border-gray-300 px-2 py-1 text-center' />
                                                         <td className='border border-gray-300 px-2 py-1 text-right text-violet-900'>
-                                                            {currentPaidAmount}
+                                                            {currentPaidAmount ||
+                                                                studentDetails.reduce(
+                                                                    (sum: number, d: any) => sum + getRowPaidAmount(d),
+                                                                    0
+                                                                )}
                                                         </td>
                                                     </tr>
                                                 </tbody>
