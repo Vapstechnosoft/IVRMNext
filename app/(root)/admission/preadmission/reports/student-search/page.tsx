@@ -12,13 +12,13 @@ import { studentSearchSchema } from '@/schemas/admission/preadmission/reports';
 import { getStudentSearch } from '@/server/admission/preadmission/reports/student_yearly_attendance';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { FileSpreadsheet, Plus, Printer, RotateCcw, Search, Trash2 } from 'lucide-react';
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { useReactToPrint } from 'react-to-print';
 import { toast } from 'sonner';
 import * as XLSX from 'xlsx';
 import type { z } from 'zod';
-import { type StudentData, studentSearchColumns } from './_components/columns';
+import { formatStudentStatus, getRawStudentSol, getStudentSearchColumns, type StudentData } from './_components/columns';
 import { StudentSearchPrint } from './_components/student-search-print';
 
 type FormFields = z.infer<typeof studentSearchSchema>;
@@ -83,6 +83,12 @@ export default function StudentSearchPage(props: {
 
     const criteria = watch('criteria');
 
+    const STU_STATUS_MAP: Record<FormFields['status'], string> = {
+        all: 'all',
+        studying: 'S',
+        left: 'L'
+    };
+
     const buildQueryParams = (data: FormFields) => {
         const fields = data.criteria.map((c) => c.field).join(',');
         const operators = data.criteria.map((c) => c.operator).join(',');
@@ -93,12 +99,24 @@ export default function StudentSearchPage(props: {
             .join(',');
 
         return {
-            stuStatus: data.status,
+            stuStatus: STU_STATUS_MAP[data.status] ?? 'all',
             field: fields,
             operator: operators,
             value: values,
             condition: conditions
         };
+    };
+
+    const filterByStudentStatus = (rows: StudentData[], stuStatus?: string) => {
+        if (!Array.isArray(rows) || rows.length === 0) return [];
+        const normalized = String(stuStatus ?? '').trim().toUpperCase();
+        if (normalized !== 'S' && normalized !== 'L') return rows;
+        const hasStatusField = rows.some((row) => getRawStudentSol(row) !== '');
+        if (!hasStatusField) return rows;
+        return rows.filter((row) => {
+            const sol = getRawStudentSol(row).toUpperCase();
+            return sol === normalized || (normalized === 'S' && sol === 'STUDYING') || (normalized === 'L' && sol === 'LEFT');
+        });
     };
 
     const {
@@ -116,18 +134,30 @@ export default function StudentSearchPage(props: {
         searchParams
     );
 
+    const rawSearchResults = useMemo(
+        () => ((response?.data as any)?.searchResult as StudentData[]) || [],
+        [response]
+    );
+
+    const searchResults = useMemo(
+        () => filterByStudentStatus(rawSearchResults, searchQuery?.stuStatus),
+        [rawSearchResults, searchQuery?.stuStatus]
+    );
+
     React.useEffect(() => {
         if (!isFetching && showReport && response) {
-            const results = (response?.data as any)?.searchResult;
-            if (!results || results.length === 0) {
+            if (searchResults.length === 0) {
                 toast.error('Data Not Found');
             }
         }
-    }, [isFetching, showReport, response]);
+    }, [isFetching, showReport, response, searchResults.length]);
+
+    const columns = useMemo(() => getStudentSearchColumns(searchQuery?.stuStatus), [searchQuery?.stuStatus]);
 
     const tableProps = useDataTableProps({
         ...response,
-        data: (response?.data as any)?.searchResult || []
+        data: searchResults,
+        ...(searchResults.length !== rawSearchResults.length ? { total: searchResults.length } : {})
     });
 
     const addCriteria = () => {
@@ -189,7 +219,10 @@ export default function StudentSearchPage(props: {
                 { page_size: 1000000 }
             );
 
-            const allData = (fullResponse?.data as any)?.searchResult || [];
+            const allData = filterByStudentStatus(
+                ((fullResponse?.data as any)?.searchResult as StudentData[]) || [],
+                searchQuery.stuStatus
+            );
 
             if (allData.length === 0) {
                 toast.dismiss(toastId);
@@ -231,7 +264,10 @@ export default function StudentSearchPage(props: {
                     { page_size: 1000000 }
                 );
 
-                exportRows = (fullResponse?.data as any)?.searchResult || [];
+                exportRows = filterByStudentStatus(
+                    ((fullResponse?.data as any)?.searchResult as StudentData[]) || [],
+                    searchQuery.stuStatus
+                );
             }
 
             if (exportRows.length === 0) {
@@ -250,7 +286,8 @@ export default function StudentSearchPage(props: {
                 DOB: row.amsT_DOB,
                 'Father Name': row.amsT_FatherName,
                 Mobile: row.amsT_MobileNo,
-                'Admission No': row.amsT_AdmNo
+                'Admission No': row.amsT_AdmNo,
+                Status: formatStudentStatus(row, searchQuery.stuStatus)
             }));
 
             const worksheet = XLSX.utils.json_to_sheet(excelData);
@@ -469,11 +506,7 @@ export default function StudentSearchPage(props: {
                                 type='button'
                                 variant='outline'
                                 onClick={handleExportToExcel}
-                                disabled={
-                                    !showReport ||
-                                    !(response?.data as any)?.searchResult ||
-                                    (response?.data as any)?.searchResult.length === 0
-                                }
+                                disabled={!showReport || searchResults.length === 0}
                                 className='w-full sm:w-fit'>
                                 <FileSpreadsheet className='mr-2 h-4 w-4' />
                                 Export to Excel
@@ -482,12 +515,7 @@ export default function StudentSearchPage(props: {
                                 type='button'
                                 variant='outline'
                                 onClick={handlePrint}
-                                disabled={
-                                    !showReport ||
-                                    !(response?.data as any)?.searchResult ||
-                                    (response?.data as any)?.searchResult.length === 0 ||
-                                    isPrinting
-                                }
+                                disabled={!showReport || searchResults.length === 0 || isPrinting}
                                 className='w-full sm:w-fit'>
                                 <Printer className='mr-2 h-4 w-4' />
                                 {isPrinting ? 'Preparing...' : 'Print'}
@@ -499,14 +527,15 @@ export default function StudentSearchPage(props: {
                 <div style={{ position: 'absolute', top: '-9999px', left: '-9999px', width: '297mm' }}>
                     <StudentSearchPrint
                         ref={printRef}
-                        data={allPrintData.length > 0 ? allPrintData : (response?.data as any)?.searchResult || []}
+                        data={allPrintData.length > 0 ? allPrintData : searchResults}
+                        activeStatus={searchQuery?.stuStatus}
                     />
                 </div>
 
-                {showReport && (response?.data as any)?.searchResult && (response?.data as any)?.searchResult.length > 0 && (
+                {showReport && searchResults.length > 0 && (
                     <CollapsibleSection
                         title='Search Results'
-                        description={`${(response?.data as any)?.searchResult.length} students found`}
+                        description={`${searchResults.length} students found`}
                         defaultOpen={true}
                         variant='default'
                         size='lg'
@@ -515,7 +544,7 @@ export default function StudentSearchPage(props: {
                             <GenericDataTable<StudentData>
                                 ref={tableRef}
                                 {...tableProps}
-                                columns={studentSearchColumns}
+                                columns={columns}
                                 isLoading={isLoading}
                                 error={error}
                                 showViewOptions={false}
