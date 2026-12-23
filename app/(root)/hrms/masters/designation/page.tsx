@@ -7,17 +7,24 @@ import { FormProvider, useFormContext } from '@/components/ui/form/form-provider
 import { useMasterDesignation } from '@/hooks/hrms/useMasters';
 import type { IMasterDesignationList } from '@/types/hrms/hrms-config/master';
 import { Plus, X } from 'lucide-react';
-import { use } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { useMemo } from 'react';
 import AddDesignationForm from './_components/add-form';
 import { columns } from './_components/columns';
 import ReorderDesignationForm from './_components/reorder-form';
 import ToggleMasterDesignationForm from './_components/toggle-form';
 import UpdateDesignationForm from './_components/update-form';
 
-type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
-
-export default function MasterDesignationPage(props: { searchParams: SearchParams }) {
-    const searchParams = use(props.searchParams);
+export default function MasterDesignationPage() {
+    const urlSearchParams = useSearchParams();
+    const searchParams = useMemo(() => {
+        const values: Record<string, string | string[]> = {};
+        urlSearchParams.forEach((value, key) => {
+            const existing = values[key];
+            values[key] = existing === undefined ? value : Array.isArray(existing) ? [...existing, value] : [existing, value];
+        });
+        return values;
+    }, [urlSearchParams]);
     const { data: response, isLoading, error } = useMasterDesignation(searchParams);
 
     return (

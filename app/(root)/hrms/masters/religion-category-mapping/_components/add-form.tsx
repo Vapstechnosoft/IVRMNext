@@ -8,7 +8,7 @@ import { hrmsMasterSchemas } from '@/schemas/hrms/masters';
 import type { ICasteCategoryDropdown, IReligionDropdown } from '@/types/hrms/hrms-config/employee';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Save } from 'lucide-react';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Controller, type SubmitHandler, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import type { z } from 'zod';
@@ -22,6 +22,7 @@ interface AddReligionCategoryMappingFormProps {
 
 export default function AddReligionCategoryMappingForm({ onSuccess, className = '' }: AddReligionCategoryMappingFormProps) {
     const { saveMutation } = useReligionCategoryMapping();
+    const [religionSelectKey, setReligionSelectKey] = useState(0);
 
     // Religion dropdown
     const { data: religionDropdownResponse } = useMasterReligionDropdown();
@@ -52,10 +53,18 @@ export default function AddReligionCategoryMappingForm({ onSuccess, className = 
         formState: { errors, isSubmitting }
     } = useForm<FormFields>({
         resolver: zodResolver(hrmsMasterSchemas.religionCategoryMapping.addOrUpdate),
-        mode: 'onChange'
+        mode: 'onChange',
+        defaultValues: {
+            IVRMMR_Id: 0,
+            categoryids: []
+        }
     });
 
     const { mutate: saveMapping, isPending } = saveMutation;
+    const resetForm = () => {
+        reset();
+        setReligionSelectKey((key) => key + 1);
+    };
 
     const onSubmit: SubmitHandler<FormFields> = async (data) => {
         try {
@@ -79,7 +88,7 @@ export default function AddReligionCategoryMappingForm({ onSuccess, className = 
                 onSuccess: (response) => {
                     if (response?.success) {
                         toast.success(response?.message || 'Mapping saved successfully');
-                        reset();
+                        resetForm();
                         onSuccess?.();
                     } else {
                         toast.error(response?.message || 'Failed to save mapping');
@@ -94,7 +103,7 @@ export default function AddReligionCategoryMappingForm({ onSuccess, className = 
         }
     };
     const handleReset = () => {
-        reset();
+        resetForm();
     };
 
     // Transform caste category dropdown for MultiSelect component
@@ -126,6 +135,7 @@ export default function AddReligionCategoryMappingForm({ onSuccess, className = 
                                     const selectValue = field.value && field.value > 0 ? field.value.toString() : '';
                                     return (
                                         <Select
+                                            key={religionSelectKey}
                                             value={selectValue}
                                             onValueChange={(value) => {
                                                 const numValue = Number(value);
@@ -175,7 +185,13 @@ export default function AddReligionCategoryMappingForm({ onSuccess, className = 
                                             defaultValue={stringValues}
                                             onValueChange={(values) => {
                                                 const uniqueNumbers = Array.from(new Set(values.map((v) => Number(v))));
-                                                field.onChange(uniqueNumbers);
+                                                const currentValues = Array.from(new Set(field.value || []));
+                                                const hasSameValues =
+                                                    currentValues.length === uniqueNumbers.length &&
+                                                    currentValues.every((value, index) => value === uniqueNumbers[index]);
+                                                if (!hasSameValues) {
+                                                    field.onChange(uniqueNumbers);
+                                                }
                                             }}
                                             placeholder='Select categories'
                                             maxCount={3}
