@@ -1,9 +1,8 @@
 'use client';
 
-import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useStaffDashboard } from '@/hooks/staff-portal/useStaffDashboard';
-import { Bell, Book, Box, Calendar, Camera, Clock, FileText, ShoppingCart, User, Users } from 'lucide-react';
+import { useStaffDashboard, useStaffDashboardPart1 } from '@/hooks/staff-portal/useStaffDashboard';
+import { Bell, Book, Box, Calendar, Clock, FileText, ShoppingCart, User, Users } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { CalendarWidget } from './_components/calendar-widget';
@@ -23,6 +22,9 @@ import { StaffDashboardWidget } from './_components/staff-dashboard-widget';
 export default function StaffDashboardPage() {
     const router = useRouter();
     const { data: dashboard, isLoading } = useStaffDashboard();
+    const { data: dashboardPart1, isLoading: isLoadingPart1 } = useStaffDashboardPart1();
+    console.log('dashboardPart1', dashboardPart1);
+    console.log('dashboard', dashboard);
     const [modals, setModals] = useState({
         profile: false,
         notice: false,
@@ -39,9 +41,9 @@ export default function StaffDashboardPage() {
         setModals((prev) => ({ ...prev, [key]: val }));
     };
 
-    if (isLoading) {
+    if (isLoading || isLoadingPart1) {
         return (
-            <div className='grid grid-cols-1 gap-8 p-8 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'>
+            <div className='grid auto-rows-fr grid-cols-1 gap-8 p-8 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'>
                 {Array.from({ length: 9 }).map((_, i) => (
                     <Skeleton key={i} className='h-[200px] w-full rounded-[2.5rem] shadow-sm' />
                 ))}
@@ -49,9 +51,25 @@ export default function StaffDashboardPage() {
         );
     }
 
-    const basicDetails = dashboard?.filldepartment?.[0]!;
+    const basicDetails = dashboard?.filldepartment?.[0];
     const profileStatus = dashboard?.empProfile?.[0];
-    const isTeaching = dashboard?.hrmE_TechNonTeachingFlg === 'Teaching';
+    console.log('basicDetails', basicDetails);
+    console.log('profileStatus', profileStatus);
+    const isTeaching = dashboardPart1?.hrmE_TechNonTeachingFlg === 'Teaching';
+    const books = dashboardPart1?.bookList ?? dashboard?.booklist ?? [];
+    const totalPeriods = dashboard?.tT_final_generation?.reduce((total, item) => total + item.periodCount, 0) ?? 0;
+    const medicalRecordCount = dashboard?.medicalCount?.reduce((total, item) => total + item.CountofRecordFiles, 0) ?? 0;
+    const hasMedicalRecords = (dashboard?.medicalCount?.length ?? 0) > 0;
+    const today = new Date();
+    const currentAcademicYearId =
+        dashboardPart1?.yearlist?.find((year) => {
+            if (!year.asmaY_From_Date || !year.asmaY_To_Date) return false;
+            const startDate = new Date(year.asmaY_From_Date);
+            const endDate = new Date(year.asmaY_To_Date);
+            endDate.setHours(23, 59, 59, 999);
+            return startDate <= today && today <= endDate;
+        })?.asmaY_Id ?? 0;
+    const employeeId = dashboardPart1?.hrmE_Id ?? basicDetails?.hrmE_Id ?? 0;
 
     return (
         <div className='min-h-screen bg-slate-50/50 p-8 dark:bg-zinc-950/50'>
@@ -63,142 +81,113 @@ export default function StaffDashboardPage() {
                         </h1>
                         <p className='font-medium text-slate-500 dark:text-slate-400'>
                             Welcome back,{' '}
-                            <span className='font-bold text-slate-900 dark:text-slate-100'>{basicDetails?.hrmE_EmployeeFirstName}</span>!
+                            <span className='font-bold text-slate-900 dark:text-slate-100'>
+                                {basicDetails?.hrmE_EmployeeFirstName || 'Employee'}
+                            </span>
+                            !
                             Here's what's happening today.
                         </p>
                     </div>
                 </header>
 
-                <div className='grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'>
+                <div className='grid auto-rows-fr grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'>
                     {/* 1. Employee Profile */}
                     <StaffDashboardWidget
-                        title='Profile'
+                        
                         icon={<User />}
                         colorClass='bg-gradient-to-br from-[#00c0ef] to-[#0073b7]'
-                        footerText='View Full Profile'
+                        footerText='Profile'
                         onViewClick={() => toggleModal('profile', true)}>
-                        <div className='flex flex-col items-start gap-1'>
-                            <span className='w-full truncate'>{basicDetails?.hrmE_EmployeeFirstName}</span>
-                            <span className='font-bold text-slate-400 text-xs uppercase tracking-widest'>
-                                {basicDetails?.hrmdeS_DesignationName}
-                            </span>
-                            <Button
-                                variant='outline'
-                                size='xs'
-                                className='mt-3 h-8 gap-2 rounded-full border-slate-200 px-3 text-[10px] hover:border-primary/50'
-                                onClick={(e) => {
-                                    e.stopPropagation();
-                                    toggleModal('upload', true);
-                                }}>
-                                <Camera className='h-3 w-3' /> Update Photo
-                            </Button>
-                        </div>
+                        <p className='font-bold text-[#3a5999] text-sm'>{basicDetails?.hrmE_EmployeeFirstName}</p>
                     </StaffDashboardWidget>
 
                     {/* 2. Notice Board */}
                     <StaffDashboardWidget
-                        title='Notice Board'
+                        
                         icon={<Bell />}
                         colorClass='bg-gradient-to-br from-[#605ca8] to-[#4b4789]'
-                        footerText='View Notices'
+                        footerText='View Notice Board'
                         onViewClick={() => toggleModal('notice', true)}>
-                        <div className='flex items-baseline gap-2'>
-                            <span>{dashboard?.noticeboard?.length || 0}</span>
-                            <span className='font-medium text-slate-400 text-sm'>Notices</span>
-                        </div>
+                        <p className='font-bold text-[#3a5999] text-base'>NOTICE BOARD</p>
                     </StaffDashboardWidget>
 
                     {/* 3. Calendar of Events */}
                     <StaffDashboardWidget
-                        title='Events'
+                        title='EVENTS'
                         icon={<Calendar />}
                         colorClass='bg-gradient-to-br from-[#00a65a] to-[#00733e]'
-                        footerText='View All Events'
+                        footerText='View Calendar of Events'
                         onViewClick={() => toggleModal('events', true)}>
-                        <div className='flex items-baseline gap-2'>
-                            <span>{dashboard?.calenderlist?.length || 0}</span>
-                            <span className='font-medium text-slate-400 text-sm'>Events</span>
-                        </div>
                     </StaffDashboardWidget>
 
                     {/* 4. Asset List */}
                     <StaffDashboardWidget
-                        title='Asset List'
+                        
                         icon={<Box />}
                         colorClass='bg-gradient-to-br from-[#f39c12] to-[#db8b0b]'
-                        footerText='View Asset Details'
+                        footerText='View Asset List'
                         onViewClick={() => toggleModal('assets', true)}>
-                        <div className='flex items-baseline gap-2'>
-                            <span>{dashboard?.assetcount || 0}</span>
-                            <span className='font-medium text-slate-400 text-sm'>Assets</span>
-                        </div>
+                        <p className='font-bold text-[#3a5999] text-base'>
+                            TOTAL ASSET : {dashboardPart1?.assetlist?.length ?? dashboard?.assetcount ?? 0}
+                        </p>
                     </StaffDashboardWidget>
 
                     {/* 5. Purchase List */}
                     <StaffDashboardWidget
-                        title='Purchase List'
+                        
                         icon={<ShoppingCart />}
                         colorClass='bg-gradient-to-br from-[#ff851b] to-[#e67000]'
-                        footerText='View Purchase History'
+                        footerText='View Purchase List'
                         onViewClick={() => toggleModal('purchase', true)}>
-                        <div className='flex items-baseline gap-2'>
-                            <span>{dashboard?.purchasecount || 0}</span>
-                            <span className='font-medium text-slate-400 text-sm'>Purchases</span>
-                        </div>
+                        <p className='font-bold text-[#3a5999] text-base'>
+                            TOTAL PURCHASE : {dashboardPart1?.purchaselist?.length ?? dashboard?.purchasecount ?? 0}
+                        </p>
                     </StaffDashboardWidget>
 
                     {/* 6. Time Table */}
                     <StaffDashboardWidget
-                        title='Time Table'
+                        
                         icon={<Clock />}
                         colorClass='bg-gradient-to-br from-[#dd4b39] to-[#c23321]'
-                        footerText='View Full Time Table'
+                        footerText='Time Table'
                         onViewClick={() => router.push('/StaffPortal/timetable')}>
-                        <div className='flex items-baseline gap-2'>
-                            <span>{dashboard?.tT_final_generation?.length || 0}</span>
-                            <span className='font-medium text-slate-400 text-sm'>Sessions</span>
-                        </div>
+                        <p className='font-bold text-[#3a5999] text-base'>TOTAL PERIODS : {totalPeriods}</p>
                     </StaffDashboardWidget>
 
                     {/* 7. Student Count (Conditional) */}
                     {isTeaching && (
                         <StaffDashboardWidget
-                            title='Student Count'
+                            
                             icon={<Users />}
                             colorClass='bg-gradient-to-br from-[#00c0ef] to-[#0073b7]'
-                            footerText='View Student List'>
-                            <div className='flex items-baseline gap-2'>
-                                <span>{dashboard?.studentcount || 0}</span>
-                                <span className='font-medium text-slate-400 text-sm'>Students</span>
-                            </div>
+                            footerText='Student Details'>
+                            <p className='font-bold text-[#3a5999] text-base'>TOTAL STUDENTS : {dashboard?.studentcount || 0}</p>
                         </StaffDashboardWidget>
                     )}
 
                     {/* 8. Book List */}
-                    <StaffDashboardWidget
-                        title='Book List'
-                        icon={<Book />}
-                        colorClass='bg-gradient-to-br from-[#605ca8] to-[#4b4789]'
-                        footerText='View Library Books'
-                        onViewClick={() => toggleModal('books', true)}>
-                        <div className='flex items-baseline gap-2'>
-                            <span>{dashboard?.bookcount || 0}</span>
-                            <span className='font-medium text-slate-400 text-sm'>Books</span>
-                        </div>
-                    </StaffDashboardWidget>
+                    {isTeaching && (
+                        <StaffDashboardWidget
+                            
+                            icon={<Book />}
+                            colorClass='bg-gradient-to-br from-[#605ca8] to-[#4b4789]'
+                            footerText='View Book List'
+                            onViewClick={() => toggleModal('books', true)}>
+                            <p className='font-bold text-[#3a5999] text-base'>TOTAL BOOK : {books.length}</p>
+                        </StaffDashboardWidget>
+                    )}
 
                     {/* 9. Medical PDF List */}
-                    <StaffDashboardWidget
-                        title='Medical Record'
-                        icon={<FileText />}
-                        colorClass='bg-gradient-to-br from-[#001f3f] to-[#000e1f]'
-                        footerText='View Medical Records'
-                        onViewClick={() => toggleModal('medical', true)}>
-                        <div className='flex items-baseline gap-2'>
-                            <span>Records</span>
-                            <span className='font-medium text-slate-400 text-sm'>(PDF)</span>
-                        </div>
-                    </StaffDashboardWidget>
+                    {hasMedicalRecords && (
+                        <StaffDashboardWidget
+                            
+                            icon={<FileText />}
+                            colorClass='bg-gradient-to-br from-[#001f3f] to-[#000e1f]'
+                            footerText='Medical Pdf List'
+                            onViewClick={() => toggleModal('medical', true)}>
+                            <p className='font-bold text-[#3a5999] text-base'>TOTAL PDF : {medicalRecordCount}</p>
+                        </StaffDashboardWidget>
+                    )}
                 </div>
 
                 {/* Calendar of Events Section */}
@@ -213,13 +202,19 @@ export default function StaffDashboardPage() {
                 onOpenChange={(v) => toggleModal('profile', v)}
                 empData={basicDetails}
                 profileStatus={profileStatus}
+                email={dashboard?.email?.[0]?.hrmE_EmailId}
+                mobile={dashboard?.mobile?.[0]?.hrmE_MobileNo}
+                onPhotoUpload={() => {
+                    toggleModal('profile', false);
+                    toggleModal('upload', true);
+                }}
             />
 
             <NoticeBoardModal
                 open={modals.notice}
                 onOpenChange={(v) => toggleModal('notice', v)}
-                years={dashboard?.yearlist || []}
-                initialYear={dashboard?.asmaY_Id || 0}
+                years={dashboardPart1?.yearlist || []}
+                initialYear={currentAcademicYearId}
             />
 
             <EventsModal open={modals.events} onOpenChange={(v) => toggleModal('events', v)} />
@@ -228,12 +223,12 @@ export default function StaffDashboardPage() {
 
             <PurchaseListModal open={modals.purchase} onOpenChange={(v) => toggleModal('purchase', v)} />
 
-            <BookListModal open={modals.books} onOpenChange={(v) => toggleModal('books', v)} books={dashboard?.booklist || []} />
+            <BookListModal open={modals.books} onOpenChange={(v) => toggleModal('books', v)} books={books} />
 
             <MedicalRecordModal
                 open={modals.medical}
                 onOpenChange={(v) => toggleModal('medical', v)}
-                empId={profileStatus?.hrmE_Id || basicDetails?.hrmE_Id || 0}
+                empId={profileStatus?.hrmE_Id || employeeId}
             />
 
             <TimeTableModal
@@ -246,7 +241,7 @@ export default function StaffDashboardPage() {
             <PhotoUploadModal
                 open={modals.upload}
                 onOpenChange={(v) => toggleModal('upload', v)}
-                empId={profileStatus?.hrmE_Id || basicDetails?.hrmE_Id || 0}
+                empId={profileStatus?.hrmE_Id || employeeId}
             />
         </div>
     );

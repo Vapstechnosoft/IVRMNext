@@ -1,6 +1,7 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
+import type { DataTableRef } from '@/components/ui/data-table/data-table';
 import { GenericDataTable, useDataTableProps } from '@/components/ui/data-table/generic-data-table';
 import { FormError, Label } from '@/components/ui/extension/field';
 import { CollapsibleSection } from '@/components/ui/form/collapsible-section';
@@ -54,7 +55,9 @@ export default function StudentSearchPage(props: {
     const searchParams = (React as any).use(props.searchParams);
     const [showReport, setShowReport] = useState(false);
     const [allPrintData, setAllPrintData] = useState<any[]>([]);
+    const [selectedRows, setSelectedRows] = useState<StudentData[]>([]);
     const [isPrinting, setIsPrinting] = useState(false);
+    const tableRef = useRef<DataTableRef>(null);
     const [searchQuery, setSearchQuery] = useState<{
         stuStatus: string;
         field: string;
@@ -142,6 +145,9 @@ export default function StudentSearchPage(props: {
 
     const onSubmit = async (data: FormFields) => {
         const queryParams = buildQueryParams(data);
+        setSelectedRows([]);
+        tableRef.current?.resetSelection();
+        setAllPrintData([]);
         setSearchQuery(queryParams);
         setShowReport(true);
     };
@@ -159,6 +165,19 @@ export default function StudentSearchPage(props: {
         if (!searchQuery) return;
 
         setIsPrinting(true);
+        if (selectedRows.length > 0) {
+            const toastId = toast.loading('Preparing selected records for print...');
+            setAllPrintData(selectedRows);
+            toast.dismiss(toastId);
+            toast.success('Ready to print');
+
+            setTimeout(() => {
+                triggerPrint();
+                setIsPrinting(false);
+            }, 300);
+            return;
+        }
+
         const toastId = toast.loading('Preparing all records for print...');
         try {
             const fullResponse = await getStudentSearch(
@@ -198,26 +217,30 @@ export default function StudentSearchPage(props: {
     const handleExportToExcel = async () => {
         if (!searchQuery) return;
 
-        const toastId = toast.loading('Fetching all records for export...');
+        const hasSelection = selectedRows.length > 0;
+        const toastId = toast.loading(hasSelection ? 'Preparing selected records for export...' : 'Fetching all records for export...');
         try {
-            const fullResponse = await getStudentSearch(
-                searchQuery.stuStatus,
-                searchQuery.field,
-                searchQuery.operator,
-                searchQuery.value,
-                searchQuery.condition,
-                { page_size: 1000000 }
-            );
+            let exportRows = selectedRows;
+            if (!hasSelection) {
+                const fullResponse = await getStudentSearch(
+                    searchQuery.stuStatus,
+                    searchQuery.field,
+                    searchQuery.operator,
+                    searchQuery.value,
+                    searchQuery.condition,
+                    { page_size: 1000000 }
+                );
 
-            const allData = (fullResponse?.data as any)?.searchResult || [];
+                exportRows = (fullResponse?.data as any)?.searchResult || [];
+            }
 
-            if (allData.length === 0) {
+            if (exportRows.length === 0) {
                 toast.dismiss(toastId);
                 toast.error('No data found to export');
                 return;
             }
 
-            const excelData = allData.map((row: any, index: number) => ({
+            const excelData = exportRows.map((row: any, index: number) => ({
                 'Sl. No': index + 1,
                 'Reg. No': row.amsT_RegistrationNo,
                 'Student Name': row.amsT_FirstName,
@@ -233,14 +256,17 @@ export default function StudentSearchPage(props: {
             const worksheet = XLSX.utils.json_to_sheet(excelData);
             const workbook = XLSX.utils.book_new();
             XLSX.utils.book_append_sheet(workbook, worksheet, 'Students');
-            XLSX.writeFile(workbook, 'StudentSearchReport_AllRecords.xlsx');
+            XLSX.writeFile(
+                workbook,
+                hasSelection ? 'StudentSearchReport_SelectedRecords.xlsx' : 'StudentSearchReport_AllRecords.xlsx'
+            );
 
             toast.dismiss(toastId);
-            toast.success('Excel exported successfully with all records');
+            toast.success(hasSelection ? 'Excel exported successfully with selected records' : 'Excel exported successfully with all records');
         } catch (error) {
             console.error('Export error:', error);
             toast.dismiss(toastId);
-            toast.error('Failed to export all records');
+            toast.error(hasSelection ? 'Failed to export selected records' : 'Failed to export all records');
         }
     };
 
@@ -487,11 +513,13 @@ export default function StudentSearchPage(props: {
                         className='shadow-lg transition-shadow duration-300 hover:shadow-xl'>
                         <div className='p-4'>
                             <GenericDataTable<StudentData>
+                                ref={tableRef}
                                 {...tableProps}
                                 columns={studentSearchColumns}
                                 isLoading={isLoading}
                                 error={error}
                                 showViewOptions={false}
+                                onRowSelectionChange={setSelectedRows}
                                 loadingMessage='Loading student search results...'
                                 noDataTitle='No Data Found'
                                 noDataDescription='No students found matching your criteria.'

@@ -1,7 +1,6 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { GenericDataTable } from '@/components/ui/data-table/generic-data-table';
 import { Label } from '@/components/ui/extension/field';
 //import { useReactToPrint } from 'react-to-print';
 // Commented out due to build error
@@ -13,7 +12,7 @@ import { useLeaveYearDropdown } from '@/hooks/hrms/useMasters';
 import { useCumulativeSalaryReport, useReportDepartments, useReportDesignations, useReportGroupTypes } from '@/hooks/hrms/useReports';
 import { exportToExcel } from '@/lib/export-to-file';
 import { Download, Loader2, Printer, Search, X } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { printCumulativeSalaryReport } from './_components/print-utils';
@@ -33,6 +32,13 @@ const MONTH_LIST = [
     { id: 11, name: 'November' },
     { id: 12, name: 'December' }
 ];
+
+const toAmount = (value: unknown) => {
+    const amount = Number(value);
+    return Number.isFinite(amount) ? amount : 0;
+};
+
+const formatAmount = (value: unknown) => toAmount(value).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 
 interface FilterFormValues {
     year: string;
@@ -67,7 +73,6 @@ function CumulativeSalaryReportContent() {
         setReportData(null);
     };
 
-    const componentRef = useRef<HTMLDivElement>(null);
     const watchedGroupType = watch('groupType');
     const watchedDepartment = watch('department');
     const watchedDesignation = watch('designation');
@@ -148,7 +153,7 @@ function CumulativeSalaryReportContent() {
     const { data: designationsData, isLoading: isLoadingDesignations } = useReportDesignations(groupTypeIds, deptIds);
 
     const { mutate: generateReport, isPending: reportLoading } = useCumulativeSalaryReport();
-
+    console.log('Report Data:', reportData);
     const onSubmit = (data: FilterFormValues) => {
         console.log('onSubmit', data);
         if (!data.year || !data.month || data.designation.length === 0) {
@@ -187,144 +192,67 @@ function CumulativeSalaryReportContent() {
         );
     };
 
-    // Columns Construction
-    const columns = useMemo(() => {
-        if (!reportData || !Array.isArray(reportData)) return [];
+    const salaryHeads = useMemo(() => {
+        const getHeads = (resultKey: 'earningresult' | 'deductionresult') => {
+            const uniqueHeads = new Map<number, any>();
 
-        const uniqueEarnings = new Map();
-        const uniqueDeductions = new Map();
-
-        reportData.forEach((row: any) => {
-            (row.earningresult || []).forEach((e: any) => {
-                if (!uniqueEarnings.has(e.hrmeD_Id)) {
-                    uniqueEarnings.set(e.hrmeD_Id, e);
-                }
-            });
-            (row.deductionresult || []).forEach((d: any) => {
-                if (!uniqueDeductions.has(d.hrmeD_Id)) {
-                    uniqueDeductions.set(d.hrmeD_Id, d);
-                }
-            });
-        });
-
-        const earningDetails = Array.from(uniqueEarnings.values()).sort((a: any, b: any) => a.hrmeD_Order - b.hrmeD_Order);
-        const deductionDetails = Array.from(uniqueDeductions.values()).sort((a: any, b: any) => a.hrmeD_Order - b.hrmeD_Order);
-
-        const baseColumns = [
-            {
-                id: 'serialNumber',
-                header: 'SL.No',
-                cell: ({ row }: any) => row.index + 1
-            },
-            {
-                accessorKey: 'hrmE_EmployeeCode',
-                header: 'Employee Code'
-            },
-            {
-                accessorKey: 'hrmE_EmployeeFirstName',
-                header: 'Employee Name'
-            },
-            {
-                accessorKey: 'hrmdeS_DesignationName',
-                header: 'Designation'
-            },
-            {
-                accessorKey: 'hreS_WorkingDays',
-                header: 'Working Days'
-            },
-            {
-                accessorKey: 'lopAmount',
-                header: 'LOP Amount'
+            if (Array.isArray(reportData)) {
+                reportData.forEach((row: any) => {
+                    (row[resultKey] || []).forEach((head: any) => {
+                        const id = Number(head.hrmeD_Id);
+                        if (Number.isFinite(id) && !uniqueHeads.has(id)) {
+                            uniqueHeads.set(id, { ...head, hrmeD_Id: id });
+                        }
+                    });
+                });
             }
-        ];
 
-        // Dynamic Earnings
-        const earningColumns = earningDetails.map((head: any) => ({
-            id: `earning_${head.hrmeD_Id}`,
-            header: head.hrmeD_Name, // Column Header
-            accessorFn: (row: any) => {
-                const earning = (row.earningresult || []).find((e: any) => e.hrmeD_Id === head.hrmeD_Id);
-                return earning ? earning.hresD_Amount : 0;
-            }
-        }));
+            return Array.from(uniqueHeads.values()).sort((a: any, b: any) => toAmount(a.hrmeD_Order) - toAmount(b.hrmeD_Order));
+        };
 
-        // Dynamic Deductions
-        const deductionColumns = deductionDetails.map((head: any) => ({
-            id: `deduction_${head.hrmeD_Id}`,
-            header: head.hrmeD_Name,
-            accessorFn: (row: any) => {
-                const deduction = (row.deductionresult || []).find((d: any) => d.hrmeD_Id === head.hrmeD_Id);
-                return deduction ? deduction.hresD_Amount : 0;
-            }
-        }));
-
-        const summaryColumns = [
-            {
-                id: 'empGrossSal',
-                accessorKey: 'empGrossSal',
-                header: 'Gross Salary'
-            },
-            {
-                id: 'grossEarning',
-                accessorKey: 'grossEarning',
-                header: 'Gross Earning'
-            },
-            {
-                id: 'grossDeduction',
-                accessorKey: 'grossDeduction',
-                header: 'Total Deductions'
-            },
-            {
-                id: 'netSalary',
-                accessorKey: 'netSalary',
-                header: 'Net Pay'
-            }
-        ];
-
-        const earningGroup =
-            earningColumns.length > 0
-                ? [
-                      {
-                          id: 'earnings_group',
-                          header: () => (
-                              <div className='rounded-t-md border bg-green-100 py-1 text-center font-bold text-green-700 dark:bg-green-900/20 dark:text-green-300'>
-                                  Earnings
-                              </div>
-                          ),
-                          columns: earningColumns
-                      }
-                  ]
-                : [];
-
-        const deductionGroup =
-            deductionColumns.length > 0
-                ? [
-                      {
-                          id: 'deductions_group',
-                          header: () => (
-                              <div className='rounded-t-md border bg-red-100 py-1 text-center font-bold text-red-700 dark:bg-red-900/20 dark:text-red-300'>
-                                  Deductions
-                              </div>
-                          ),
-                          columns: deductionColumns
-                      }
-                  ]
-                : [];
-
-        return [
-            ...baseColumns,
-            ...summaryColumns.slice(0, 1),
-            ...earningGroup,
-            ...summaryColumns.slice(1, 2),
-            ...deductionGroup,
-            ...summaryColumns.slice(2)
-        ];
+        return {
+            earnings: getHeads('earningresult'),
+            deductions: getHeads('deductionresult')
+        };
     }, [reportData]);
 
-    const processedGridData = useMemo(() => {
-        console.log('Processing grid data:', reportData);
-        return reportData || [];
-    }, [reportData]);
+    const totals = useMemo(() => {
+        const earningHeadTotals = new Map<number, number>();
+        const deductionHeadTotals = new Map<number, number>();
+        salaryHeads.earnings.forEach((head: any) => earningHeadTotals.set(head.hrmeD_Id, 0));
+        salaryHeads.deductions.forEach((head: any) => deductionHeadTotals.set(head.hrmeD_Id, 0));
+
+        const result = {
+            grossSalary: 0,
+            grossEarning: 0,
+            grossDeduction: 0,
+            netPay: 0
+        };
+
+        if (Array.isArray(reportData)) {
+            reportData.forEach((row: any) => {
+                result.grossSalary += toAmount(row.empGrossSal);
+                result.grossEarning += toAmount(row.grossEarning);
+                result.grossDeduction += toAmount(row.grossDeduction);
+                result.netPay += row.netSalary == null ? toAmount(row.grossEarning) - toAmount(row.grossDeduction) : toAmount(row.netSalary);
+
+                (row.earningresult || []).forEach((item: any) => {
+                    const id = Number(item.hrmeD_Id);
+                    if (earningHeadTotals.has(id)) {
+                        earningHeadTotals.set(id, (earningHeadTotals.get(id) || 0) + toAmount(item.hresD_Amount));
+                    }
+                });
+                (row.deductionresult || []).forEach((item: any) => {
+                    const id = Number(item.hrmeD_Id);
+                    if (deductionHeadTotals.has(id)) {
+                        deductionHeadTotals.set(id, (deductionHeadTotals.get(id) || 0) + toAmount(item.hresD_Amount));
+                    }
+                });
+            });
+        }
+
+        return { ...result, earningHeadTotals, deductionHeadTotals };
+    }, [reportData, salaryHeads]);
 
     return (
         <div className='container min-h-screen space-y-4 p-2'>
@@ -497,16 +425,146 @@ function CumulativeSalaryReportContent() {
                             </Button>
                         </div>
                     }>
-                    <div className='h-[500px] overflow-y-auto print:hidden'>
-                        <GenericDataTable
-                            data={processedGridData}
-                            columns={columns}
-                            totalItems={processedGridData.length}
-                            isPaginationRequired={false}
-                            isSearchRequired={false}
-                            showSearchColumns={false}
-                            isLoading={reportLoading}
-                        />
+                    <div className='max-h-[500px] overflow-auto print:hidden'>
+                        <table className='w-max min-w-full border-collapse text-sm'>
+                            <thead className='sticky top-0 z-20 bg-muted/50 text-left'>
+                                <tr>
+                                    <th rowSpan={2} className='border px-3 py-2 font-medium'>
+                                        SL.No
+                                    </th>
+                                    <th rowSpan={2} className='min-w-32 border px-3 py-2 font-medium'>
+                                        Employee Code
+                                    </th>
+                                    <th rowSpan={2} className='min-w-44 border px-3 py-2 font-medium'>
+                                        Employee Name
+                                    </th>
+                                    <th rowSpan={2} className='min-w-36 border px-3 py-2 font-medium'>
+                                        Designation
+                                    </th>
+                                    <th rowSpan={2} className='whitespace-nowrap border px-3 py-2 text-right font-medium'>
+                                        Working Days
+                                    </th>
+                                    <th rowSpan={2} className='whitespace-nowrap border px-3 py-2 text-right font-medium'>
+                                        LOP Amount
+                                    </th>
+                                    <th rowSpan={2} className='whitespace-nowrap border px-3 py-2 text-right font-medium'>
+                                        Gross Salary
+                                    </th>
+                                    {salaryHeads.earnings.length > 0 && (
+                                        <th
+                                            colSpan={salaryHeads.earnings.length}
+                                            className='border px-3 py-2 text-center font-medium text-muted-foreground'>
+                                            Earnings
+                                        </th>
+                                    )}
+                                    <th rowSpan={2} className='whitespace-nowrap border px-3 py-2 text-right font-medium'>
+                                        Gross Earning
+                                    </th>
+                                    {salaryHeads.deductions.length > 0 && (
+                                        <th
+                                            colSpan={salaryHeads.deductions.length}
+                                            className='border px-3 py-2 text-center font-medium text-muted-foreground'>
+                                            Deductions
+                                        </th>
+                                    )}
+                                    <th rowSpan={2} className='whitespace-nowrap border px-3 py-2 text-right font-medium'>
+                                        Gross Deduction
+                                    </th>
+                                    <th
+                                        rowSpan={2}
+                                        className='whitespace-nowrap border px-3 py-2 text-right font-medium'
+                                        style={{ boxShadow: 'inset -1px 0 0 #9ca3af' }}>
+                                        Net Pay
+                                    </th>
+                                </tr>
+                                <tr>
+                                    {salaryHeads.earnings.map((head: any) => (
+                                        <th key={`earning-head-${head.hrmeD_Id}`} className='whitespace-nowrap border px-3 py-2 font-medium'>
+                                            {head.hrmeD_Name}
+                                        </th>
+                                    ))}
+                                    {salaryHeads.deductions.map((head: any) => (
+                                        <th key={`deduction-head-${head.hrmeD_Id}`} className='whitespace-nowrap border px-3 py-2 font-medium'>
+                                            {head.hrmeD_Name}
+                                        </th>
+                                    ))}
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {reportData.map((row: any, index: number) => (
+                                    <tr key={row.hrmE_Id ?? row.HRME_Id ?? index} className='border-b transition-colors hover:bg-muted/50'>
+                                        <td className='border px-3 py-2'>{index + 1}</td>
+                                        <td className='border px-3 py-2'>{row.hrmE_EmployeeCode || row.HRME_EmployeeCode}</td>
+                                        <td className='border px-3 py-2'>
+                                            {row.employeeName ||
+                                                [
+                                                    row.hrmE_EmployeeFirstName || row.HRME_EmployeeFirstName,
+                                                    row.hrmE_EmployeeMiddleName || row.HRME_EmployeeMiddleName,
+                                                    row.hrmE_EmployeeLastName || row.HRME_EmployeeLastName
+                                                ]
+                                                    .filter(Boolean)
+                                                    .join(' ')}
+                                        </td>
+                                        <td className='border px-3 py-2'>{row.hrmdeS_DesignationName || row.HRMDES_DesignationName}</td>
+                                        <td className='border px-3 py-2 text-right'>{formatAmount(row.hreS_WorkingDays)}</td>
+                                        <td className='border px-3 py-2 text-right'>{formatAmount(row.lopAmount)}</td>
+                                        <td className='border px-3 py-2 text-right'>{formatAmount(row.empGrossSal)}</td>
+                                        {salaryHeads.earnings.map((head: any) => {
+                                            const amount = row.earningresult?.find((item: any) => Number(item.hrmeD_Id) === head.hrmeD_Id)
+                                                ?.hresD_Amount;
+                                            return (
+                                                <td key={`earning-${row.HRME_Id ?? index}-${head.hrmeD_Id}`} className='border px-3 py-2 text-right'>
+                                                    {formatAmount(amount)}
+                                                </td>
+                                            );
+                                        })}
+                                        <td className='border px-3 py-2 text-right font-medium'>{formatAmount(row.grossEarning)}</td>
+                                        {salaryHeads.deductions.map((head: any) => {
+                                            const amount = row.deductionresult?.find((item: any) => Number(item.hrmeD_Id) === head.hrmeD_Id)
+                                                ?.hresD_Amount;
+                                            return (
+                                                <td
+                                                    key={`deduction-${row.HRME_Id ?? index}-${head.hrmeD_Id}`}
+                                                    className='border px-3 py-2 text-right'>
+                                                    {formatAmount(amount)}
+                                                </td>
+                                            );
+                                        })}
+                                        <td className='border px-3 py-2 text-right font-medium'>{formatAmount(row.grossDeduction)}</td>
+                                        <td
+                                            className='border px-3 py-2 text-right font-semibold'
+                                            style={{ boxShadow: 'inset -1px 0 0 #9ca3af' }}>
+                                            {formatAmount(
+                                                row.netSalary ?? toAmount(row.grossEarning) - toAmount(row.grossDeduction)
+                                            )}
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                            <tfoot className='sticky bottom-0 z-10 bg-muted font-semibold'>
+                                <tr>
+                                    <td colSpan={6} className='border px-3 py-2'>
+                                        Total
+                                    </td>
+                                    <td className='border px-3 py-2 text-right'>{formatAmount(totals.grossSalary)}</td>
+                                    {salaryHeads.earnings.map((head: any) => (
+                                        <td key={`earning-total-${head.hrmeD_Id}`} className='border px-3 py-2 text-right'>
+                                            {formatAmount(totals.earningHeadTotals.get(head.hrmeD_Id))}
+                                        </td>
+                                    ))}
+                                    <td className='border px-3 py-2 text-right'>{formatAmount(totals.grossEarning)}</td>
+                                    {salaryHeads.deductions.map((head: any) => (
+                                        <td key={`deduction-total-${head.hrmeD_Id}`} className='border px-3 py-2 text-right'>
+                                            {formatAmount(totals.deductionHeadTotals.get(head.hrmeD_Id))}
+                                        </td>
+                                    ))}
+                                    <td className='border px-3 py-2 text-right'>{formatAmount(totals.grossDeduction)}</td>
+                                    <td className='border px-3 py-2 text-right' style={{ boxShadow: 'inset -1px 0 0 #9ca3af' }}>
+                                        {formatAmount(totals.netPay)}
+                                    </td>
+                                </tr>
+                            </tfoot>
+                        </table>
                     </div>
                 </CollapsibleSection>
             )}

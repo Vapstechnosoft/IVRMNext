@@ -7,10 +7,13 @@ import { FormProvider, useFormContext } from '@/components/ui/form/form-provider
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useFeeDefaulterReport } from '@/hooks/fees/useReports';
 import { useFeeTransactionList } from '@/hooks/fees/useTrasactions';
+import { tableSearchVariables } from '@/lib/data-table.config';
+import type { ApiSearchparams } from '@/types';
 import type { IFeeAcademicYearDropdownList } from '@/types/fees/reports/reports';
 import type { Ifeetransaction } from '@/types/fees/transactions/transactions';
 import { Plus, X } from 'lucide-react';
-import { use, useEffect, useState } from 'react';
+import { parseAsString, useQueryState } from 'nuqs';
+import { use, useEffect, useMemo, useState } from 'react';
 import StudentFeeTransaction from './_components/add-form';
 import { feeTransactionColumns } from './_components/columns';
 import DeleteFeeTransactionForm from './_components/delete-form';
@@ -21,10 +24,40 @@ type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
 
 export default function FeeTransactionPage(props: { searchParams: SearchParams }) {
     const searchParams = use(props.searchParams);
+    const [searchQuery] = useQueryState(tableSearchVariables.search, parseAsString.withOptions({ shallow: false }).withDefault(''));
+    const trimmedSearchQuery = searchQuery.trim();
+    const [knownTotal, setKnownTotal] = useState<number>(0);
+
+    const effectiveSearchParams = useMemo<ApiSearchparams>(() => {
+        const {
+            [tableSearchVariables.search]: _sq,
+            [tableSearchVariables.search_columns]: _scs,
+            search_column: _sc,
+            ...rest
+        } = searchParams ?? {};
+
+        if (trimmedSearchQuery) {
+            const { [tableSearchVariables.sort_column]: _sortCol, [tableSearchVariables.sort_direction]: _sortDir, ...withoutSort } = rest;
+            return {
+                ...withoutSort,
+                [tableSearchVariables.page]: '1',
+                [tableSearchVariables.page_size]: String(Math.max(knownTotal, 1000))
+            } as ApiSearchparams;
+        }
+
+        return rest as ApiSearchparams;
+    }, [searchParams, trimmedSearchQuery, knownTotal]);
+
     const [selectedAsmayId, setSelectedAsmayId] = useState<number | null>(null);
     const [selectedAcademicYear, setSelectedAcademicYear] = useState('');
     const { data: academicYearData, isLoading: loadingYears } = useFeeDefaulterReport();
-    const { data: response, isLoading, error } = useFeeTransactionList(selectedAsmayId ?? 0, searchParams);
+    const { data: response, isLoading, error } = useFeeTransactionList(selectedAsmayId ?? 0, effectiveSearchParams);
+
+    useEffect(() => {
+        if (!trimmedSearchQuery && typeof (response as any)?.total === 'number' && (response as any).total > 0) {
+            setKnownTotal((response as any).total);
+        }
+    }, [response, trimmedSearchQuery]);
 
     useEffect(() => {
         if (!loadingYears && academicYearData?.data && academicYearData.data.length > 0) {
@@ -42,7 +75,10 @@ export default function FeeTransactionPage(props: { searchParams: SearchParams }
         <FormProvider<Ifeetransaction>>
             <FeeTransactionContent
                 selectedAsmayId={selectedAsmayId}
-                setSelectedAsmayId={setSelectedAsmayId}
+                setSelectedAsmayId={(id) => {
+                    setSelectedAsmayId(id);
+                    setKnownTotal(0);
+                }}
                 setSelectedAcademicYear={setSelectedAcademicYear}
                 academicYearData={academicYearData}
                 loadingYears={loadingYears}
@@ -50,6 +86,7 @@ export default function FeeTransactionPage(props: { searchParams: SearchParams }
                 response={response}
                 error={error}
                 selectedasmayYear={selectedAcademicYear}
+                searchQuery={trimmedSearchQuery}
             />
         </FormProvider>
     );
@@ -64,7 +101,8 @@ function FeeTransactionContent({
     setSelectedAsmayId,
     setSelectedAcademicYear,
     loadingYears,
-    academicYearData
+    academicYearData,
+    searchQuery
 }: {
     selectedasmayYear: string;
     selectedAsmayId: number | null;
@@ -75,9 +113,48 @@ function FeeTransactionContent({
     error: any;
     loadingYears: boolean;
     academicYearData: any;
+    searchQuery: string;
 }) {
     const { openAddForm } = useFormContext<Ifeetransaction>();
     const tableProps = useDataTableProps(response);
+
+    const filteredTableProps = useMemo(() => {
+        if (!searchQuery) return tableProps;
+        const query = searchQuery.toLowerCase();
+        const filteredData = (tableProps.data || []).filter((row: Ifeetransaction) => {
+            const fullName = `${row.amsT_FirstName || ''} ${row.amsT_MiddleName || ''} ${row.amsT_LastName || ''}`
+                .replace(/\s+/g, ' ')
+                .trim();
+            const formattedDate = row.fyP_Date
+                ? new Date(row.fyP_Date).toLocaleDateString('en-GB', {
+                      day: '2-digit',
+                      month: '2-digit',
+                      year: 'numeric'
+                  })
+                : '';
+
+            return [
+                fullName,
+                row.amsT_FirstName,
+                row.amsT_MiddleName,
+                row.amsT_LastName,
+                row.classname,
+                row.sectionname,
+                row.amsT_AdmNo,
+                row.fyP_Receipt_No,
+                formattedDate,
+                row.fyP_Date,
+                row.fyP_Tot_Amount,
+                row.fyP_Bank_Or_Cash
+            ].some((val) => val != null && String(val).toLowerCase().includes(query));
+        });
+
+        return {
+            ...tableProps,
+            data: filteredData,
+            totalItems: filteredData.length
+        };
+    }, [tableProps, searchQuery]);
 
     return (
         <div className='min-h-screen'>
@@ -128,10 +205,14 @@ function FeeTransactionContent({
                     size='lg'
                     className='shadow-lg transition-shadow duration-300 hover:shadow-xl'>
                     <GenericDataTable<Ifeetransaction>
-                        {...tableProps}
+                        {...filteredTableProps}
                         columns={feeTransactionColumns}
                         isLoading={isLoading}
                         error={error}
+                        searchQuery={searchQuery}
+                        manualFiltering={searchQuery ? true : undefined}
+                        manualPagination={searchQuery ? false : undefined}
+                        manualSorting={searchQuery ? false : undefined}
                         columnPinning={{ right: ['actions'] }}
                         loadingMessage='Loading Fee Transactions...'
                         noDataTitle='No Fee Transactions Found'

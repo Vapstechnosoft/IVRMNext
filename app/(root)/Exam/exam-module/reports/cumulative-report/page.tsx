@@ -1184,7 +1184,11 @@ export default function CumulativeReportPage() {
                 classrank: payload.classrank === true || payload.classrank === '1',
                 sectionrank: payload.sectionrank === true || payload.sectionrank === '1',
                 attendancedispaly: payload.attendancedispaly === true || payload.attendancedispaly === '1',
-                applicable: payload.applicableFlag === '1' || payload.applicableFlag === true || payload.applicableFlag === undefined,
+                applicable:
+                    payload.applicableFlag === 1 ||
+                    payload.applicableFlag === '1' ||
+                    payload.applicableFlag === true ||
+                    payload.applicableFlag === undefined,
                 nonapplicable:
                     payload.nonApplicableFlag === '2' ||
                     payload.nonApplicableFlag === 2 ||

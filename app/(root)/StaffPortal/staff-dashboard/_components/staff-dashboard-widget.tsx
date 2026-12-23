@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils';
 import { ArrowUpRight } from 'lucide-react';
 
 interface StaffDashboardWidgetProps {
-    title: string;
+    title?: string;
     icon: React.ReactNode;
     colorClass: string; // e.g. "bg-primary", "bg-secondary", "bg-[#00c0ef]"
     children?: React.ReactNode;

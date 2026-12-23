@@ -70,6 +70,21 @@ export async function getfeedefaluerreport(payload: any) {
     return await api.post<any[]>('fees', url, payload);
 }
 
+export interface FeeDefaulterReportStthomasRequestDTO {
+    ASMAY_Id: number;
+    fillclasflg?: number | null;
+    fillseccls?: number | null;
+    FMT_Ids: number[];
+    typeofrpt?: string | null;
+    Amst_Id: number;
+}
+
+export async function getFeeDefaulterReportStthomas(payload: FeeDefaulterReportStthomasRequestDTO) {
+    const url = '/FeeDefaulterReportStthomas/getreport';
+    console.info('getFeeDefaulterReportStthomas url:', url);
+    return await api.post<any>('fees', url, payload);
+}
+
 export async function mastersettinglist() {
     const url = '/FeesCommon/master-setting-list';
     return await api.get<any[]>('fees', url);

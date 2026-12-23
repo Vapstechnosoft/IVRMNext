@@ -335,8 +335,8 @@ const baseEmployeeRegisterSchema = z.object({
         .array(
             z.object({
                 hrmeB_Id: z.number().optional(), // ID for updates
-                employerBankName: requiredStringSchema('Bank Name'),
-                bankAccountNo: requiredStringSchema('Account No.'),
+                employerBankName: z.string().optional(),
+                bankAccountNo: z.string().optional(),
                 accountType: z.string().optional()
             })
         )
@@ -486,7 +486,29 @@ const applyCommonRefinements = <T extends z.ZodObject<any, any, any>>(schema: T)
                 message: 'Bank Details are required when Mode of Payment is Bank',
                 path: ['bankDetails']
             }
-        );
+        )
+        .superRefine((data, context) => {
+            if (data.modeOfPayment !== 'Bank') return;
+
+            data.bankDetails?.forEach(
+                (bank: { employerBankName?: string; bankAccountNo?: string }, index: number) => {
+                    if (!bank.employerBankName?.trim()) {
+                        context.addIssue({
+                            code: z.ZodIssueCode.custom,
+                            message: 'Bank Name is required',
+                            path: ['bankDetails', index, 'employerBankName']
+                        });
+                    }
+                    if (!bank.bankAccountNo?.trim()) {
+                        context.addIssue({
+                            code: z.ZodIssueCode.custom,
+                            message: 'Account No. is required',
+                            path: ['bankDetails', index, 'bankAccountNo']
+                        });
+                    }
+                }
+            );
+        });
 };
 
 // Main employee register form schema (for adding new employee)

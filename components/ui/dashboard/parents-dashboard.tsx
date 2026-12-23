@@ -1,20 +1,18 @@
 'use client';
 
+import { ApplicationFormCell } from '@/app/(root)/admission/preadmission/transactions/document-view/_components/columns';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { AdaptiveBody, AdaptiveDialog } from '@/components/ui/extension/adaptive-dialog';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Spinner } from '@/components/ui/spinner';
 import { useParentDashboard } from '@/hooks/admission/preadmission/useReports';
-import { useActivePreadmissionDetails, useDocumentDownload } from '@/hooks/admission/preadmission/useTransactions';
+import { useActivePreadmissionDetails } from '@/hooks/admission/preadmission/useTransactions';
 import { applicationFormInitiatePayment } from '@/server/admission/preadmission/transactions/application_form';
 import type { IParentsDashboardStudentResponse } from '@/types/admission/preadmission/reports';
 import type { IInitiatePaymentResponse } from '@/types/admission/preadmission/transactions';
-import { ArrowUpRight, CreditCard, Edit, Eye, Hash, IndianRupee, Loader2, Mail, Phone, ReceiptIndianRupee, User } from 'lucide-react';
+import { ArrowUpRight, CreditCard, Hash, IndianRupee, Loader2, Mail, Phone, ReceiptIndianRupee, User } from 'lucide-react';
 import Image from 'next/image';
-import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
@@ -23,13 +21,6 @@ export default function ParentsDashboard({ className }: { className?: string } =
     const asmayId = activePreadmission?.data?.asmaY_Id ?? 0;
     const { data: parentDashboard, isLoading: parentDashboardLoading, refetchAll: refetchAllParentDashboard } = useParentDashboard(asmayId);
 
-    // Document / PDF Modal State
-    const [appId, setAppId] = useState(0);
-    const [showPdfModal, setShowPdfModal] = useState(false);
-    const { mutate: downloadDocument, isPending: isPdfLoading } = useDocumentDownload();
-    const [iframeLoading, setIframeLoading] = useState(false);
-    const [pdfBase64, setPdfBase64] = useState<string | null>(null);
-
     // Payment Dialog State
     const [selectedPaymentStudent, setSelectedPaymentStudent] = useState<IParentsDashboardStudentResponse | null>(null);
     const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
@@ -37,38 +28,6 @@ export default function ParentsDashboard({ className }: { className?: string } =
     const [isPaymentLoading, setIsPaymentLoading] = useState(false);
     const [isPaymentProcessing, setIsPaymentProcessing] = useState(false);
     const formContainerRef = useRef<HTMLDivElement>(null);
-
-    useEffect(() => {
-        if (showPdfModal && pdfBase64 && appId > 0) {
-            setIframeLoading(true);
-        }
-        if (!showPdfModal) setIframeLoading(false);
-    }, [showPdfModal, pdfBase64, appId]);
-
-    useEffect(() => {
-        // Trigger download when modal opens and user is authorized
-        if (showPdfModal && !pdfBase64 && appId > 0) {
-            downloadDocument(appId, {
-                onSuccess: (data) => {
-    const payload = data?.data;
-
-    const base64 =
-        typeof payload === 'string'
-            ? payload
-            : Array.isArray(payload)
-              ? ((payload[0] as unknown as string) ?? null)
-              : ((payload as unknown as { pdfbase64?: string } | undefined)?.pdfbase64 ?? null);
-
-    setPdfBase64(base64);
-},
-                onError: (error) => {
-                    console.error('Failed to load document:', error);
-                    toast.error('Failed to load document');
-                    setPdfBase64(null);
-                }
-            });
-        }
-    }, [showPdfModal, pdfBase64, appId, downloadDocument]);
 
     useEffect(() => {
         if (isPaymentDialogOpen && selectedPaymentStudent) {
@@ -151,11 +110,6 @@ export default function ParentsDashboard({ className }: { className?: string } =
             default:
                 return 'text-muted-foreground font-semibold';
         }
-    };
-
-    const handleViewAdmissionForm = (pasrId: number) => {
-        setAppId(pasrId);
-        setShowPdfModal(true);
     };
 
     const handleInitiatePayment = (student: IParentsDashboardStudentResponse) => {
@@ -314,12 +268,29 @@ export default function ParentsDashboard({ className }: { className?: string } =
                                                 </Button>
                                             ) : (
                                                 <>
-                                                    <Button
-                                                        onClick={() => handleViewAdmissionForm(application.pasr_id)}
-                                                        className='flex w-fit items-center gap-2 bg-primary font-semibold text-white hover:bg-primary/90'>
-                                                        <Eye className='h-4 w-4' />
-                                                        View Application Form
-                                                    </Button>
+                                                    <ApplicationFormCell
+                                                        pasrId={application.pasr_id}
+                                                        rowData={{
+                                                            document_download: '',
+                                                            student_photo: application.student_photo,
+                                                            asmaY_Id: 0,
+                                                            asmcl_id: 0,
+                                                            academic_year: '',
+                                                            class_name: application.applied_class_name,
+                                                            pasr_id: application.pasr_id,
+                                                            student_name: application.student_name,
+                                                            pasR_RegistrationNo: application.registration_number,
+                                                            pasR_DOB: application.date_of_birth,
+                                                            pasR_MobileNo: application.mobile_no,
+                                                            pasR_emailId: application.email_id,
+                                                            applied_class_name: application.applied_class_name,
+                                                            section_name: ''
+                                                        }}
+                                                        buttonClassName='flex w-fit items-center gap-2 bg-primary font-semibold text-white hover:bg-primary/90'
+                                                        buttonLabel='View Application Form'
+                                                        buttonVariant='default'
+                                                        showEyeIcon
+                                                    />
                                                     {application.is_fee_applicable === 1 && Number(application.payment_status) === 1 && (
                                                         <Badge className='flex items-center gap-1.5 bg-green-600 px-3 py-1.5 font-bold text-white'>
                                                             <ReceiptIndianRupee className='h-3.5 w-3.5' /> Paid
@@ -356,62 +327,6 @@ export default function ParentsDashboard({ className }: { className?: string } =
                         </div>
                     </Card>
                 ))}
-
-                {/* PDF Viewer Dialog */}
-                {showPdfModal && (
-                    <Dialog
-                        open={showPdfModal}
-                        onOpenChange={(open) => {
-                            setShowPdfModal(open);
-                            if (!open) {
-                                setPdfBase64(null); // Clear PDF when closing
-                                setAppId(0);
-                            }
-                        }}>
-                        <DialogContent
-                            className='flex h-[90vh] max-w-5xl flex-col p-0'
-                            onInteractOutside={(e) => {
-                                e.preventDefault(); // Prevents closing when clicking outside
-                            }}>
-                            <DialogHeader className='p-0'>
-                                <DialogTitle className='pt-3 text-center font-semibold text-lg'>Preadmission Application Form</DialogTitle>
-                            </DialogHeader>
-                            <div className='relative min-h-0 flex-1 overflow-hidden'>
-                                {/* Spinner while loading PDF */}
-                                {(isPdfLoading || iframeLoading) && (
-                                    <div className='absolute inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-sm'>
-                                        <div className='transition-all'>
-                                            <div className='flex flex-col items-center'>
-                                                <Spinner size='lg' className='text-primary' />
-                                                <p className='mt-3 font-medium text-gray-700 text-sm'>Loading document...</p>
-                                            </div>
-                                        </div>
-                                    </div>
-                                )}
-                                {/* PDF Viewer replaces iframe */}
-                                <div className='relative h-full min-h-0 w-full'>
-                                    {typeof pdfBase64 === 'string' && pdfBase64 ? (
-                                        <iframe
-                                            src={
-                                                pdfBase64.startsWith('data:') || pdfBase64.startsWith('http')
-                                                    ? pdfBase64
-                                                    : `data:application/pdf;base64,${pdfBase64}`
-                                            }
-                                            title='Pre Admission Application Form'
-                                            className='h-full min-h-0 w-full border-0'
-                                            style={{ display: iframeLoading ? 'none' : 'block' }}
-                                            onLoad={() => setIframeLoading(false)}
-                                        />
-                                    ) : (
-                                        <div className='flex h-full items-center justify-center'>
-                                            <div className='text-gray-500 text-sm'>No document available</div>
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
-                        </DialogContent>
-                    </Dialog>
-                )}
 
                 {/* Payment Dialog */}
                 {selectedPaymentStudent && (

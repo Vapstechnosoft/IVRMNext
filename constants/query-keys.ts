@@ -617,11 +617,13 @@ export const PORTAL_QUERY_KEYS = {
     GET_TERMS_FOR_NOTICE_BOARD: 'get_terms_for_notice_board',
     EXAM_STUDENT_REPORT_YEAR_DROP_DOWN: 'exam_student_report_year_drop_down',
     EXAM_STUDENT_COMPLIANTS_YEAR_DROP_DOWN: 'exam_student_compliants_year_drop_down',
-    ONLINE_PAYMENT_DETAILS: 'online_payment_details'
+    ONLINE_PAYMENT_DETAILS: 'online_payment_details',
+    ATTENDANCE_DETAILS: 'student_portal_attendance_details'
 };
 
 export const STAFF_PORTAL_QUERY_KEYS = {
     STAFF_DASHBOARD: 'staff_dashboard',
+    STAFF_DASHBOARD_PARTONE: 'staff_dashboard_partone',
     STAFF_NOTICE_BOARD: 'staff_notice_board',
     STAFF_EVENTS: 'staff_events',
     STAFF_ASSETS: 'staff_assets',

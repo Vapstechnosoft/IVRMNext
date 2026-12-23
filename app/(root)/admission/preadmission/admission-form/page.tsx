@@ -12,7 +12,7 @@ import { useSession } from 'next-auth/react';
 import { useQueryState } from 'nuqs';
 import React, { useEffect, useMemo, useState } from 'react';
 import AddStudentAdmissionForm from './_components/add-form';
-import { buildAcademicYearOrderMap, sortAcademicYearsDesc } from './_components/application-form-helper';
+import { buildAcademicYearOrderMap, extractAcademicYears, sortAcademicYearsDesc } from './_components/application-form-helper';
 import { studentApplicationColumns } from './_components/columns';
 import ApplicationFormSuccessDialog from './_components/success-dialog';
 
@@ -26,6 +26,7 @@ export default function StudentApplicationPage(props: {
     const [hasUserSelectedYear, setHasUserSelectedYear] = useState(false);
     // const { data: activePreadmission } = useGetAllAdmissionLists();
     const { data: academicYearData, isLoading: loadingYears } = useFeeDefaulterReport();
+    const { data: admissionDetails, isLoading: loadingAdmissionDetails } = useAdmissionFormDetails();
     const { data: setOrderData, isLoading: loadingSetOrder } = usePreAdmissionAcademicYearSetOrder();
     const { data: response, isLoading, error, refetch } = useGetAllAdmissionLists(Number(selectedAsmayId), searchParams);
     const { data: masterConfig } = useAcademicYearMasterConfiguration(0);
@@ -39,24 +40,50 @@ export default function StudentApplicationPage(props: {
     }, [setOrderData]);
 
     const sortedAcademicYears = useMemo(() => {
-        const list = academicYearData?.data;
-        if (!Array.isArray(list) || list.length === 0) return [];
-        const enrichedList = list.map((item: any) => {
-            const id = Number(item?.asmaY_Id ?? 0);
-            const orderFromSetOrder = academicYearOrderMap.get(id);
-            return orderFromSetOrder !== undefined ? { ...item, asmaY_Order: orderFromSetOrder } : item;
-        });
+        const rawFees = academicYearData?.data as any;
+        const feesList = Array.isArray(rawFees)
+            ? rawFees
+            : Array.isArray(rawFees?.$values)
+                ? rawFees.$values
+                : [];
+
+        const detailList = extractAcademicYears(admissionDetails);
+
+        const rawOrder = setOrderData?.data as any;
+        const orderList = Array.isArray(rawOrder)
+            ? rawOrder
+            : rawOrder?.academic_year_order_list || rawOrder?.records || [];
+
+        const baseList = feesList.length > 0 ? feesList : detailList.length > 0 ? detailList : orderList;
+        if (!Array.isArray(baseList) || baseList.length === 0) return [];
+
+        const enrichedList = baseList
+            .map((item: any) => {
+                const id = Number(item?.asmaY_Id ?? item?.ASMAY_Id ?? 0);
+                const year = String(item?.asmaY_Year ?? item?.ASMAY_Year ?? '').trim();
+                const orderFromSetOrder = academicYearOrderMap.get(id);
+                return {
+                    ...item,
+                    asmaY_Id: id,
+                    asmaY_Year: year,
+                    ...(orderFromSetOrder !== undefined ? { asmaY_Order: orderFromSetOrder } : {})
+                };
+            })
+            .filter((item: any) => item.asmaY_Id > 0 && item.asmaY_Year !== '');
+
         return sortAcademicYearsDesc(enrichedList, academicYearOrderMap);
-    }, [academicYearData?.data, academicYearOrderMap]);
+    }, [academicYearData?.data, admissionDetails, setOrderData?.data, academicYearOrderMap]);
+
+    const isAcademicYearsLoading = sortedAcademicYears.length === 0 && (loadingYears || loadingAdmissionDetails || loadingSetOrder);
 
     useEffect(() => {
-        if (!loadingYears && !loadingSetOrder && sortedAcademicYears.length > 0) {
+        if (!loadingSetOrder && sortedAcademicYears.length > 0 && !(loadingYears && loadingAdmissionDetails)) {
             const firstItem = sortedAcademicYears[0];
             if (!hasUserSelectedYear && selectedAsmayId !== firstItem.asmaY_Id) {
                 setSelectedAsmayId(firstItem.asmaY_Id);
             }
         }
-    }, [loadingYears, loadingSetOrder, sortedAcademicYears, hasUserSelectedYear, selectedAsmayId]);
+    }, [loadingYears, loadingAdmissionDetails, loadingSetOrder, sortedAcademicYears, hasUserSelectedYear, selectedAsmayId]);
     return (
         <FormProvider<IadmissionStudentApplicationList>>
             <StudentApplicationPageContent
@@ -69,7 +96,7 @@ export default function StudentApplicationPage(props: {
                 setSelectedAsmayId={setSelectedAsmayId}
                 setHasUserSelectedYear={setHasUserSelectedYear}
                 sortedAcademicYears={sortedAcademicYears}
-                loadingYears={loadingYears || loadingSetOrder}
+                loadingYears={isAcademicYearsLoading}
             />
         </FormProvider>
     );
@@ -207,7 +234,7 @@ function StudentApplicationPageContent({
 
 import { useQueryClient } from '@tanstack/react-query';
 import { ADMISSION_QUERY_KEYS } from '@/constants/query-keys';
-import { useGetAllAdmissionLists } from '@/hooks/admission/admissionForm';
+import { useAdmissionFormDetails, useGetAllAdmissionLists } from '@/hooks/admission/admissionForm';
 import { useAcademicYearMasterConfiguration, usePreAdmissionAcademicYearSetOrder } from '@/hooks/admission/preadmission/useConfigurations';
 import UpdateStudentAdmissionForm from './_components/update-form';
 import { useFeeDefaulterReport } from '@/hooks/fees/useReports';
