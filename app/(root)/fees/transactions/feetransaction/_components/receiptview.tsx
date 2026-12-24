@@ -190,6 +190,17 @@ function lookupScopeValue(scope: Record<string, any>, rawPath: string): any {
         case 'mother_name':
         case 'mother':
             return scope.mother_name ?? scope.AMST_MotherName;
+        case 'amst_dob':
+        case 'studentdob':
+        case 'dob':
+            return scope.amsT_DOB ?? scope.AMST_DOB ?? scope.studentdob;
+        case 'amst_mobile':
+        case 'amst_mobileno':
+        case 'mobile':
+        case 'mobileno':
+            return scope.amst_mobile ?? scope.amsT_MobileNo;
+        case 'balamnt':
+            return scope.balamnt ?? scope.due_amount;
         case 'imgname':
         case 'logo':
         case 'institute_logo':
@@ -917,6 +928,18 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
         'amst_mother_name',
         'mother'
     ]);
+    const raw_dob = pickFirstNonEmptyString(parentNameSources, ['amsT_DOB', 'AMST_DOB', 'amst_dob', 'studentdob', 'dob']);
+    const student_dob = raw_dob ? formatAngularDate(raw_dob, 'dd-MM-yyyy') : '';
+    const student_mobile = (() => {
+        const fromStr = pickFirstNonEmptyString(parentNameSources, ['amsT_MobileNo', 'amst_mobile', 'AMST_MobileNo', 'mobileNo', 'mobile']);
+        if (fromStr) return fromStr;
+        for (const src of parentNameSources) {
+            if (!src || typeof src !== 'object') continue;
+            const val = getCaseInsensitiveProp(src, 'amsT_MobileNo') ?? getCaseInsensitiveProp(src, 'amst_mobile');
+            if (val !== undefined && val !== null && String(val).trim() !== '') return String(val).trim();
+        }
+        return '';
+    })();
     const concession_name = studentMeta?.fmcC_ConcessionName || (rowData as any).fmcC_ConcessionName || '';
 
     const currentPaidAmount =
@@ -1076,6 +1099,15 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
         const ddChequeDate = studentMeta?.fyP_DD_Cheque_Date || firstPayment?.fyP_DD_Cheque_Date || firstPayment?.fyppM_DDChequeDate || '';
         const rawPaymentDate = studentMeta?.fyP_Date || firstPayment?.fyP_Date || transaction_date || '';
 
+        const printTermDueAmt =
+            rawPrintResponse?.printtermDTOs?.dueamount ??
+            rawPrintResponse?.data?.printtermDTOs?.dueamount ??
+            rawPrintResponse?.printtermDTOs?.pendingamount ??
+            rawPrintResponse?.data?.printtermDTOs?.pendingamount;
+        const rawBalAmnt = getCaseInsensitiveProp(dynamicScope, 'balamnt');
+        const resolvedBalAmnt =
+            rawBalAmnt !== undefined && rawBalAmnt !== null && Number(rawBalAmnt) !== 0 ? rawBalAmnt : (printTermDueAmt ?? dueAmount);
+
         const scopeData: Record<string, any> = {
             ...dynamicScope,
             Bank_Name: bankInfo?.bank_Name || getCaseInsensitiveProp(dynamicScope, 'Bank_Name') || '',
@@ -1103,6 +1135,12 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
             AMST_MotherName: mother_name,
             mothername: mother_name,
             mother_name: mother_name,
+            amsT_DOB: student_dob,
+            AMST_DOB: student_dob,
+            studentdob: student_dob,
+            dob: student_dob,
+            amst_mobile: student_mobile,
+            amsT_MobileNo: student_mobile,
             FMCC_ConcessionName: concession_name,
             fmcC_ConcessionName: concession_name,
             concessionName: concession_name,
@@ -1122,6 +1160,7 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
             totchar: pickNonZeroOrFallback(getCaseInsensitiveProp(dynamicScope, 'totchar'), totalChargesSum),
             totalchargessss: pickNonZeroOrFallback(getCaseInsensitiveProp(dynamicScope, 'totalchargessss'), fmaChargesSum),
             totbal: dueAmount,
+            balamnt: resolvedBalAmnt,
             due_amount: dueAmount,
             dueamount: dueAmount,
             pendingamount: dueAmount,
@@ -1166,6 +1205,8 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
         section_name,
         father_name,
         mother_name,
+        student_dob,
+        student_mobile,
         concession_name,
         institute.institute_logo,
         currentPaidAmount,
@@ -1397,6 +1438,19 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
                                                 <span className='font-bold text-gray-600'>Reg No.</span>
                                                 <span className='font-semibold text-gray-900'>: {reg_no}</span>
                                             </div>
+
+                                            {student_dob && (
+                                                <div className='col-span-7 flex justify-between'>
+                                                    <span className='font-bold text-gray-600'>DOB</span>
+                                                    <span className='font-semibold text-gray-900'>: {student_dob}</span>
+                                                </div>
+                                            )}
+                                            {student_mobile && (
+                                                <div className='col-span-5 flex justify-between'>
+                                                    <span className='font-bold text-gray-600'>Mobile No</span>
+                                                    <span className='font-semibold text-gray-900'>: {student_mobile}</span>
+                                                </div>
+                                            )}
                                         </div>
 
                                         {/* Fee Breakdown Table */}
