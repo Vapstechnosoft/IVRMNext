@@ -31,12 +31,24 @@ export interface IEmployeeDashboardResponse {
 export interface IAcademicYear {
     asmaY_Id: number;
     asmaY_Year: string;
+    asmaY_From_Date?: string;
+    asmaY_To_Date?: string;
+}
+
+export interface IEmployeeDashboardPart1Response {
+    yearlist: IAcademicYear[];
+    hrmE_Id: number;
+    hrmE_TechNonTeachingFlg: string;
+    assetlist?: IAsset[];
+    purchaselist?: IPurchase[];
+    bookList?: IBook[];
 }
 
 export interface IEmployeeProfile {
     hrmE_Id: number;
     hrmereqreQ_ConformFlg: number | null;
     hrmereqreQ_ReqStatus: string;
+    hrmereQ_Photo?: string | null;
 }
 
 export interface IEmployeeBasicDetails {
@@ -51,8 +63,9 @@ export interface IEmployeeBasicDetails {
 }
 
 export interface IEvent {
-    eventName: string;
-    coemE_EventName: string;
+    eventName?: string;
+    eventDesc?: string;
+    coemE_EventName?: string;
     coeE_EStartDate: string;
     coeE_EEndDate: string;
     title?: string;

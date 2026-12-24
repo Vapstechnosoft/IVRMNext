@@ -2,9 +2,9 @@
 
 import { PayrollTab } from '@/app/(root)/hrms/employee/_components/payroll-tab';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { CollapsibleSection } from '@/components/ui/form/collapsible-section';
 import { Label } from '@/components/ui/label';
+import { MultiSelect } from '@/components/ui/multi-select';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
     useReportDepartments,
@@ -13,7 +13,7 @@ import {
     useReportGroupTypes
 } from '@/hooks/hrms/useReports';
 import { Search, X } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
 interface FilterOption {
@@ -46,47 +46,23 @@ interface AppliedFilters {
 const EMPTY_IDS: number[] = [];
 
 function SelectionFilter({ title, options, selectedIds, onChange, disabled = false, isLoading = false, error }: SelectionFilterProps) {
-    const allSelected = options.length > 0 && selectedIds.length === options.length;
-
     return (
         <div className='space-y-2'>
-            <div className='flex items-center gap-2'>
-                <Label className='font-medium text-sm'>
-                    {title}:<span className='text-red-500'>*</span>
-                </Label>
-                <Checkbox
-                    checked={allSelected}
-                    disabled={disabled || isLoading || options.length === 0}
-                    onCheckedChange={(checked) => onChange(checked ? options.map((option) => option.id) : [])}
-                    aria-label={`Select all ${title.toLowerCase()}s`}
-                />
-                <span className='text-sm'>All</span>
-            </div>
-            <div className='h-36 overflow-y-auto border border-blue-400 p-2'>
-                {isLoading ? (
-                    <p className='text-muted-foreground text-sm'>Loading...</p>
-                ) : options.length > 0 ? (
-                    <div className='space-y-1'>
-                        {options.map((option) => (
-                            <div key={option.id} className='flex items-center gap-2 text-sm'>
-                                <Checkbox
-                                    id={`${title.toLowerCase().replaceAll(' ', '-')}-${option.id}`}
-                                    checked={selectedIds.includes(option.id)}
-                                    disabled={disabled}
-                                    onCheckedChange={(checked) =>
-                                        onChange(checked ? [...selectedIds, option.id] : selectedIds.filter((id) => id !== option.id))
-                                    }
-                                />
-                                <Label htmlFor={`${title.toLowerCase().replaceAll(' ', '-')}-${option.id}`} className='cursor-pointer'>
-                                    {option.label}
-                                </Label>
-                            </div>
-                        ))}
-                    </div>
-                ) : (
-                    <p className='text-muted-foreground text-sm'>No options available</p>
-                )}
-            </div>
+            <Label className='font-medium text-sm'>
+                {title}:<span className='text-red-500'>*</span>
+            </Label>
+            <MultiSelect
+                options={options.map((option) => ({
+                    label: option.label,
+                    value: option.id.toString()
+                }))}
+                defaultValue={selectedIds.map((id) => id.toString())}
+                onValueChange={(values) => onChange(values.map((value) => Number.parseInt(value, 10)))}
+                placeholder={isLoading ? 'Loading...' : `Select ${title}s`}
+                className='w-full'
+                maxHeight={240}
+                disabled={disabled || isLoading || options.length === 0}
+            />
             {error && <p className='text-destructive text-sm'>{error}</p>}
         </div>
     );
@@ -137,9 +113,9 @@ function getEmployees(data: any): EmployeeOption[] {
 }
 
 export default function EmployeeSalaryDetailsReportPage() {
-    const [selectedGroupTypeIds, setSelectedGroupTypeIds] = useState<number[] | null>(null);
-    const [selectedDepartmentIds, setSelectedDepartmentIds] = useState<number[] | null>(null);
-    const [selectedDesignationIds, setSelectedDesignationIds] = useState<number[] | null>(null);
+    const [selectedGroupTypeIds, setSelectedGroupTypeIds] = useState<number[]>([]);
+    const [selectedDepartmentIds, setSelectedDepartmentIds] = useState<number[]>([]);
+    const [selectedDesignationIds, setSelectedDesignationIds] = useState<number[]>([]);
     const [appliedFilters, setAppliedFilters] = useState<AppliedFilters | null>(null);
     const [selectedEmployeeId, setSelectedEmployeeId] = useState('');
 
@@ -153,7 +129,7 @@ export default function EmployeeSalaryDetailsReportPage() {
         () => getOptions(groupTypesData, ['key', 'hrmgT_Id', 'id'], ['value', 'hrmgT_EmployeeGroupType', 'name']),
         [groupTypesData]
     );
-    const groupTypeIds = selectedGroupTypeIds ?? EMPTY_IDS;
+    const groupTypeIds = selectedGroupTypeIds;
     const groupTypeIdsKey = groupTypeIds.join(',');
 
     const {
@@ -171,7 +147,7 @@ export default function EmployeeSalaryDetailsReportPage() {
             ),
         [departmentsData]
     );
-    const departmentIds = selectedDepartmentIds ?? EMPTY_IDS;
+    const departmentIds = selectedDepartmentIds;
     const departmentIdsKey = departmentIds.join(',');
 
     const {
@@ -189,43 +165,7 @@ export default function EmployeeSalaryDetailsReportPage() {
             ),
         [designationsData]
     );
-    const designationIds = selectedDesignationIds ?? EMPTY_IDS;
-
-    useEffect(() => {
-        if (selectedGroupTypeIds === null && groupTypeOptions.length > 0) {
-            setSelectedGroupTypeIds(groupTypeOptions.map((option) => option.id));
-        }
-    }, [groupTypeOptions, selectedGroupTypeIds]);
-
-    useEffect(() => {
-        if (selectedDepartmentIds !== null || selectedGroupTypeIds === null) return;
-        if (groupTypeIds.length === 0) {
-            setSelectedDepartmentIds([]);
-            return;
-        }
-        if (!isLoadingDepartments && departmentsData) {
-            setSelectedDepartmentIds(departmentOptions.map((option) => option.id));
-        }
-    }, [departmentOptions, departmentsData, groupTypeIds.length, isLoadingDepartments, selectedDepartmentIds, selectedGroupTypeIds]);
-
-    useEffect(() => {
-        if (selectedDesignationIds !== null || selectedDepartmentIds === null) return;
-        if (groupTypeIds.length === 0 || departmentIds.length === 0) {
-            setSelectedDesignationIds([]);
-            return;
-        }
-        if (!isLoadingDesignations && designationsData) {
-            setSelectedDesignationIds(designationOptions.map((option) => option.id));
-        }
-    }, [
-        departmentIds.length,
-        designationOptions,
-        designationsData,
-        groupTypeIds.length,
-        isLoadingDesignations,
-        selectedDepartmentIds,
-        selectedDesignationIds
-    ]);
+    const designationIds = selectedDesignationIds;
 
     const {
         data: employeeSearchData,
@@ -247,14 +187,14 @@ export default function EmployeeSalaryDetailsReportPage() {
 
     const handleGroupTypeChange = (ids: number[]) => {
         setSelectedGroupTypeIds(ids);
-        setSelectedDepartmentIds(null);
-        setSelectedDesignationIds(null);
+        setSelectedDepartmentIds([]);
+        setSelectedDesignationIds([]);
         clearSearchResults();
     };
 
     const handleDepartmentChange = (ids: number[]) => {
         setSelectedDepartmentIds(ids);
-        setSelectedDesignationIds(null);
+        setSelectedDesignationIds([]);
         clearSearchResults();
     };
 
@@ -278,9 +218,9 @@ export default function EmployeeSalaryDetailsReportPage() {
     };
 
     const handleClear = () => {
-        setSelectedGroupTypeIds(null);
-        setSelectedDepartmentIds(null);
-        setSelectedDesignationIds(null);
+        setSelectedGroupTypeIds([]);
+        setSelectedDepartmentIds([]);
+        setSelectedDesignationIds([]);
         clearSearchResults();
     };
 
