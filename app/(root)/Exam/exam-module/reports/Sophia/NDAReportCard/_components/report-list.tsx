@@ -2,6 +2,8 @@
 
 export default function NDAReportCardView({ data }: { data: any }) {
     const toRows = (value: any) => (Array.isArray(value) ? value : Array.isArray(value?.$values) ? value.$values : []);
+    const getStudentId = (student: any) =>
+        student?.AMST_Id ?? student?.AMST_ID ?? student?.amsT_Id ?? student?.amsT_ID ?? student?.studentId;
     const report_list: any[] = [];
     const studentSource =
         [
@@ -17,7 +19,8 @@ export default function NDAReportCardView({ data }: { data: any }) {
 
     if (studentSource && studentSource.length > 0) {
         studentSource.forEach((dev: any) => {
-            if (!report_list.some((emp) => String(emp.AMST_Id ?? emp.amsT_Id) === String(dev.AMST_Id ?? dev.amsT_Id))) {
+            const studentId = getStudentId(dev);
+            if (studentId == null || !report_list.some((emp) => String(getStudentId(emp)) === String(studentId))) {
                 report_list.push(dev);
             }
         });
@@ -46,8 +49,8 @@ export default function NDAReportCardView({ data }: { data: any }) {
 
     if (report_list.length === 0) return null;
 
-    const examInfo = toRows(data?.examwisemarksprocess)[0] || {};
-    const institution = toRows(data?.getinstitution)[0] || {};
+    const examInfo = toRows(data?.examwisemarksprocess)[0] || studentSource[0] || {};
+    const institution = toRows(data?.getinstitution)[0] || studentSource[0] || {};
     const examName = data?.selectedExamName || examInfo.emE_ExamName || examInfo.EME_ExamName || '';
     const classStrength = examInfo.classstrength || examInfo.ClassStrength || '';
     const Sectionstrength = examInfo.Sectionstrength || examInfo.sectionstrength || '';
@@ -61,6 +64,7 @@ export default function NDAReportCardView({ data }: { data: any }) {
             .map(toRows)
             .find((rows) => rows.length > 0) || [];
     const performanceData = toRows(data?.examwisemarksprocess1);
+    const attendanceRows = toRows(data?.workAttendance);
     const fieldValue = (item: any, ...keys: string[]) => {
         for (const key of keys) {
             if (item?.[key] !== undefined && item?.[key] !== null && item?.[key] !== '') return item[key];
@@ -68,9 +72,9 @@ export default function NDAReportCardView({ data }: { data: any }) {
         return '';
     };
     const getStudentRows = (rows: any[], student: any) => {
-        const studentId = student.AMST_Id ?? student.amsT_Id;
+        const studentId = getStudentId(student);
         return rows.filter((row) => {
-            const rowStudentId = row.AMST_Id ?? row.amsT_Id;
+            const rowStudentId = getStudentId(row);
             return rowStudentId == null ? report_list.length === 1 : String(rowStudentId) === String(studentId);
         });
     };
@@ -306,9 +310,11 @@ export default function NDAReportCardView({ data }: { data: any }) {
 
             <div id='nda-print-area'>
                 {report_list.map((report, index) => {
-                    const studentId = report.AMST_Id ?? report.amsT_Id;
+                    const studentId = getStudentId(report);
                     const studentMarks = getStudentMarks(report);
                     const studentPerformance = getStudentPerformance(report);
+                    const studentAttendance =
+                        attendanceRows.find((row: any) => String(getStudentId(row)) === String(studentId)) || {};
                     const performanceRows =
                         studentPerformance.length > 0
                             ? studentPerformance
@@ -327,23 +333,46 @@ export default function NDAReportCardView({ data }: { data: any }) {
                         new Set(performanceRows.map((row: any) => fieldValue(row, 'EME_ExamName', 'emE_ExamName')).filter(Boolean))
                     );
                     const totalSummary =
-                        toRows(data?.studentwise_total).find((row: any) => String(row.AMST_Id ?? row.amsT_Id) === String(studentId)) || {};
-                    const countableMarks = studentMarks.filter(
-                        (mark: any) => mark.SUBJECTGROUP !== 'GROUPNAME' && mark.SUBJECTGROUP !== 'AVERAGE'
-                    );
+                        toRows(data?.studentwise_total).find((row: any) => String(getStudentId(row)) === String(studentId)) || {};
+                    const countableMarks = studentMarks.filter((mark: any) => {
+                        const subjectGroup = String(fieldValue(mark, 'SUBJECTGROUP', 'subjectgroup', 'subjectGroupName')).toUpperCase();
+                        return subjectGroup !== 'GROUPNAME' && subjectGroup !== 'AVERAGE';
+                    });
                     const totalMax =
-                        fieldValue(totalSummary, 'MaxMarks_Total') ||
-                        countableMarks.reduce((sum: number, mark: any) => sum + Number(mark.EYCES_MaxMarks || 0), 0);
+                        fieldValue(totalSummary, 'MaxMarks_Total', 'maxMarks_Total') ||
+                        fieldValue(report, 'estmP_TotalMaxMarks') ||
+                        countableMarks.reduce(
+                            (sum: number, mark: any) => sum + Number(fieldValue(mark, 'EYCES_MaxMarks', 'eyceS_MaxMarks') || 0),
+                            0
+                        );
                     const totalMin =
-                        fieldValue(totalSummary, 'MinMarks_Total') ||
-                        countableMarks.reduce((sum: number, mark: any) => sum + Number(mark.EYCES_MinMarks || 0), 0);
+                        fieldValue(totalSummary, 'MinMarks_Total', 'minMarks_Total') ||
+                        fieldValue(report, 'stu_Grandmin_Marks', 'estmpS_Marks_Min') ||
+                        countableMarks.reduce((sum: number, mark: any) => sum + Number(fieldValue(mark, 'EYCES_MinMarks', 'eyceS_MinMarks') || 0), 0);
                     const totalObtained =
-                        fieldValue(totalSummary, 'ObtainedMarks_Total') ||
-                        countableMarks.reduce((sum: number, mark: any) => sum + Number(mark.ESTMPS_ObtainedMarks || 0), 0);
+                        fieldValue(totalSummary, 'ObtainedMarks_Total', 'obtainedMarks_Total') ||
+                        fieldValue(report, 'estmP_TotalObtMarks', 'estmpS_Marks_Total') ||
+                        countableMarks.reduce(
+                            (sum: number, mark: any) => sum + Number(fieldValue(mark, 'ESTMPS_ObtainedMarks', 'estmpS_ObtainedMarks') || 0),
+                            0
+                        );
                     const percentage =
-                        fieldValue(totalSummary, 'Percentage') ||
+                        fieldValue(totalSummary, 'Percentage', 'percentage') ||
+                        fieldValue(report, 'estmP_Percentage') ||
                         fieldValue(report, 'Total_Percentage', 'Percentage') ||
                         (Number(totalMax) > 0 ? Math.round((Number(totalObtained) / Number(totalMax)) * 100) : '');
+                    const attendanceDays =
+                        fieldValue(studentAttendance, 'totalWorkingDays', 'TotalWorkingDays') ||
+                        fieldValue(report, 'TotalWorkingDays', 'totalWorkingDays', 'asA_Class_Attended') ||
+                        '0';
+                    const schoolDays =
+                        fieldValue(studentAttendance, 'totalSchoolDays', 'TotalSchoolDays') ||
+                        fieldValue(report, 'TotalSchoolDays', 'totalSchoolDays', 'asA_ClassHeld') ||
+                        '0';
+                    const attendancePercentage =
+                        fieldValue(studentAttendance, 'total_Percentage', 'Total_Percentage', 'attendancePercentage') ||
+                        fieldValue(report, 'Total_Percentage', 'attendancePercentage') ||
+                        '0';
                     return (
                         <div
                             key={studentId || index}
@@ -403,7 +432,13 @@ export default function NDAReportCardView({ data }: { data: any }) {
                                             :{' '}
                                             <span className='text-bold'>
                                                 {fieldValue(report, 'studentName', 'StudentName') ||
-                                                    `${fieldValue(report, 'AMST_FirstName', 'amsT_FirstName')} ${fieldValue(report, 'AMST_LastName', 'amsT_LastName')}`}
+                                                    [
+                                                        fieldValue(report, 'AMST_FirstName', 'amsT_FirstName'),
+                                                        fieldValue(report, 'AMST_MiddleName', 'amsT_MiddleName'),
+                                                        fieldValue(report, 'AMST_LastName', 'amsT_LastName')
+                                                    ]
+                                                        .filter(Boolean)
+                                                        .join(' ')}
                                             </span>
                                         </td>
                                         <td style={{ width: '150px' }}>Standard Strength</td>
@@ -434,18 +469,15 @@ export default function NDAReportCardView({ data }: { data: any }) {
                                             </span>
                                         </td>
                                         <td>Attendance</td>
-                                        <td>
-                                            : {fieldValue(report, 'TotalWorkingDays', 'totalWorkingDays') || '0'}/
-                                            {fieldValue(report, 'TotalSchoolDays', 'totalSchoolDays') || '0'}
-                                        </td>
+                                        <td>: {attendanceDays}/{schoolDays}</td>
                                     </tr>
                                     <tr>
                                         <td>Student House</td>
                                         <td>
-                                            : <span className='text-bold'>{fieldValue(report, 'SPCCMH_HouseName', 'houseName')}</span>
+                                            : <span className='text-bold'>{fieldValue(report, 'SPCCMH_HouseName', 'spccmH_HouseName', 'houseName')}</span>
                                         </td>
                                         <td>Attendance %</td>
-                                        <td>: {fieldValue(report, 'Total_Percentage', 'attendancePercentage') || percentage || '0'}</td>
+                                        <td>: {attendancePercentage}</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -485,21 +517,21 @@ export default function NDAReportCardView({ data }: { data: any }) {
                                 <tbody>
                                     {studentMarks.map((m, i) => (
                                         <tr key={i} style={{ height: '22px' }}>
-                                            <td className='text-bold'>{fieldValue(m, 'ROWNUMBER', 'rowNo1') || i + 1}</td>
+                                            <td className='text-bold'>{fieldValue(m, 'ROWNUMBER', 'rownumber', 'rownumbeR1', 'rowNo1') || i + 1}</td>
                                             <td className='text-left text-bold' style={{ fontSize: '11px' }}>
                                                 {fieldValue(m, 'ISMS_SubjectName', 'ismS_SubjectName', 'subjectName')}
                                             </td>
                                             <td>{fieldValue(m, 'EYCES_MaxMarks', 'eyceS_MaxMarks')}</td>
                                             <td>{fieldValue(m, 'EYCES_MinMarks', 'eyceS_MinMarks')}</td>
                                             <td className='text-bold'>{fieldValue(m, 'ESTMPS_ObtainedMarks', 'estmpS_ObtainedMarks')}</td>
-                                            <td>{fieldValue(m, 'ESTMPS_ClassHighest', 'classHighest')}</td>
-                                            <td>{fieldValue(m, 'ESTMPS_SectionHighest', 'sectionHighest')}</td>
-                                            <td>{fieldValue(m, 'ESTMPS_ClassAverage', 'classAverage')}</td>
-                                            <td>{fieldValue(m, 'ESTMPS_SectionAverage', 'sectionAverage')}</td>
-                                            <td>{fieldValue(m, 'ESTMPS_ClassRank', 'ESTMP_ClassRank')}</td>
-                                            <td>{fieldValue(m, 'ESTMPS_SectionRank', 'ESTMP_SectionRank')}</td>
+                                            <td>{fieldValue(m, 'ESTMPS_ClassHighest', 'estmpS_ClassHighest', 'classHighest')}</td>
+                                            <td>{fieldValue(m, 'ESTMPS_SectionHighest', 'estmpS_SectionHighest', 'sectionHighest')}</td>
+                                            <td>{fieldValue(m, 'ESTMPS_ClassAverage', 'estmpS_ClassAverage', 'classAverage')}</td>
+                                            <td>{fieldValue(m, 'ESTMPS_SectionAverage', 'estmpS_SectionAverage', 'sectionAverage')}</td>
+                                            <td>{fieldValue(m, 'ESTMPS_ClassRank', 'estmpS_ClassRank', 'ESTMP_ClassRank')}</td>
+                                            <td>{fieldValue(m, 'ESTMPS_SectionRank', 'estmpS_SectionRank', 'ESTMP_SectionRank')}</td>
                                             <td>{fieldValue(m, 'Percentile', 'percentile')}</td>
-                                            <td />
+                                            <td>{fieldValue(m, 'emgD_Remarks', 'emgD_Remarks1')}</td>
                                         </tr>
                                     ))}
                                     <tr className='text-bold' style={{ height: '30px' }}>
@@ -511,11 +543,11 @@ export default function NDAReportCardView({ data }: { data: any }) {
                                         <td className='text-bold'>{totalObtained}</td>
                                         <td colSpan={8} className='text-left' style={{ paddingLeft: '20px' }}>
                                             Percentage : {percentage} &emsp;&emsp;&emsp; Std.Position :{' '}
-                                            {fieldValue(totalSummary, 'ClassRank', 'ESTMP_ClassRank') ||
-                                                fieldValue(countableMarks[0], 'ESTMP_ClassRank', 'ESTMPS_ClassRank')}
+                                            {fieldValue(totalSummary, 'ClassRank', 'ESTMP_ClassRank', 'estmP_ClassRank') ||
+                                                fieldValue(countableMarks[0], 'estmP_ClassRank', 'ESTMP_ClassRank', 'ESTMPS_ClassRank')}
                                             &emsp;&emsp;&emsp; Div.Position :{' '}
-                                            {fieldValue(totalSummary, 'SectionRank', 'ESTMP_SectionRank') ||
-                                                fieldValue(countableMarks[0], 'ESTMP_SectionRank', 'ESTMPS_SectionRank')}
+                                            {fieldValue(totalSummary, 'SectionRank', 'ESTMP_SectionRank', 'estmP_SectionRank') ||
+                                                fieldValue(countableMarks[0], 'estmP_SectionRank', 'ESTMP_SectionRank', 'ESTMPS_SectionRank')}
                                         </td>
                                     </tr>
                                     {/* Bottom blank area within table - spanned to remove internal lines */}
@@ -567,7 +599,7 @@ export default function NDAReportCardView({ data }: { data: any }) {
                                                 return (
                                                     <td key={j} style={{ fontSize: '9px' }}>
                                                         {mark
-                                                            ? `${fieldValue(mark, 'ESTMPS_ObtainedMarks', 'estmpS_ObtainedMarks')}/${fieldValue(mark, 'ESTMPS_MaxMarks', 'EYCES_MaxMarks')}`
+                                                            ? `${fieldValue(mark, 'ESTMPS_ObtainedMarks', 'estmpS_ObtainedMarks')}/${fieldValue(mark, 'ESTMPS_MaxMarks', 'estmpS_MaxMarks', 'EYCES_MaxMarks', 'eyceS_MaxMarks')}`
                                                             : ''}
                                                     </td>
                                                 );
