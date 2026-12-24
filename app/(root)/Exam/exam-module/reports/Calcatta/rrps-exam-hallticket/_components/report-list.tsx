@@ -1,5 +1,6 @@
 'use client';
 
+import Logo from '@/components/layout/navigation/logo';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { format } from 'date-fns';
@@ -16,10 +17,7 @@ export const ReportList = ({ data, params }: ReportListProps) => {
     const printRef = useRef<HTMLDivElement>(null);
     const { reportFormat, accyear, examname } = params ?? {};
 
-    const { datareport: mainList = [], subarray: subList = [], institute = [] } = data ?? {};
-
-    // Get logo path from institute data
-    const imgname = (institute || []).length > 0 ? institute[0].mI_Logo : '';
+    const { datareport: mainList = [], subarray: subList = [] } = data ?? {};
 
     // ── Print ─────────────────────────────────────────────────────────────────
     const handlePrint = useReactToPrint({
@@ -47,10 +45,7 @@ export const ReportList = ({ data, params }: ReportListProps) => {
         <div className='bg-white p-4'>
             {/* School logo */}
             <div className='mb-4 text-center'>
-                {imgname && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={imgname} alt='School Logo' className='mx-auto max-w-[400px]' />
-                )}
+                <Logo className='mx-auto justify-center' />
                 <h3 className='mt-2 font-bold text-2xl'>Hall Ticket Report {accyear}</h3>
             </div>
 
@@ -84,65 +79,62 @@ export const ReportList = ({ data, params }: ReportListProps) => {
 
     // ── Format 2 / Format 3 – ADMIT CARD ─────────────────────────────────────
     // Matches: ng-show="dailybtedates == 'btwdates'" and "dailybtedates == 'format3'"
-    // Both formats have identical layout in RRPS:
-    //   logo (imgname, 60% width) → examname/accyear → ADMIT CARD
-    //   → student details + photo → subjects table (Timings merged) → NOTE → signatures
-    const renderAdmitCard = (user: any) => {
+    // Both formats use the same two-column card layout with the selected students' details.
+    const renderAdmitCard = (user: any, index: number) => {
         const studentSubjects = getStudentSubjects(user.amsT_Id);
 
         return (
-            <section className='rrpshallticket mb-8 bg-white' style={{ fontFamily: 'serif' }}>
+            <section key={user.amsT_Id ?? index} className='rrpshallticket bg-white p-3' style={{ fontFamily: 'serif' }}>
                 {/* ── Header table with logo + student info ── */}
-                <table className='w-full border-collapse border border-black'>
+                <table className='w-full border-collapse'>
                     <tbody>
                         <tr>
-                            <td className='p-4'>
-                                {/* School logo – 60% width centered */}
-                                <div style={{ width: '60%', margin: 'auto' }}>
-                                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                                    <img src={imgname} alt='School Logo' className='h-auto max-w-full' />
+                            <td>
+                                {/* School logo centered */}
+                                <div style={{ margin: '0 auto 6px' }}>
+                                    <Logo className='mx-auto justify-center' />
                                 </div>
 
-                                <h4 className='text-center font-bold text-xl' style={{ margin: 0, padding: 0 }}>
+                                <h4 className='text-center font-bold text-base' style={{ margin: 0, padding: 0 }}>
                                     {examname} - {accyear}
                                 </h4>
-                                <h4 className='text-center font-bold text-xl uppercase' style={{ margin: 0, padding: 0 }}>
+                                <h4 className='text-center font-bold text-base uppercase' style={{ margin: 0, padding: 0 }}>
                                     ADMIT CARD
                                 </h4>
 
                                 {/* Student details + photo */}
-                                <div className='mt-4 flex items-start gap-4'>
+                                <div className='mt-2 flex items-start gap-2'>
                                     {/* Left: student info (col-sm-10) */}
                                     <div className='flex-1'>
                                         <table className='w-full'>
                                             <tbody>
                                                 <tr>
-                                                    <td style={{ fontSize: '18px', width: '150px' }}>Adm No.</td>
-                                                    <td style={{ fontSize: '18px' }}>: &nbsp;&nbsp;{user.amsT_AdmNo}</td>
+                                                    <td style={{ fontSize: '12px', width: '100px' }}>Adm No.</td>
+                                                    <td style={{ fontSize: '12px' }}>: &nbsp;&nbsp;{user.amsT_AdmNo}</td>
                                                 </tr>
                                             </tbody>
                                         </table>
-                                        <table className='mt-2 w-full'>
+                                        <table className='mt-1 w-full'>
                                             <tbody>
                                                 <tr>
-                                                    <td style={{ fontSize: '18px', width: '150px' }}>Student Name</td>
-                                                    <td style={{ fontSize: '18px' }}>: &nbsp;&nbsp;{user.amsT_FirstName}</td>
+                                                    <td style={{ fontSize: '12px', width: '100px' }}>Student Name</td>
+                                                    <td style={{ fontSize: '12px' }}>: &nbsp;&nbsp;{user.amsT_FirstName}</td>
                                                 </tr>
                                             </tbody>
                                         </table>
-                                        <table className='mt-2 w-full'>
+                                        <table className='mt-1 w-full'>
                                             <tbody>
                                                 <tr>
-                                                    <td style={{ fontSize: '18px', width: '150px' }}>Father Name</td>
-                                                    <td style={{ fontSize: '18px' }}>: &nbsp;&nbsp;{user.amsT_FatherName}</td>
+                                                    <td style={{ fontSize: '12px', width: '100px' }}>Father Name</td>
+                                                    <td style={{ fontSize: '12px' }}>: &nbsp;&nbsp;{user.amsT_FatherName}</td>
                                                 </tr>
                                             </tbody>
                                         </table>
-                                        <table className='mt-2 w-full'>
+                                        <table className='mt-1 w-full'>
                                             <tbody>
                                                 <tr>
-                                                    <td style={{ fontSize: '18px', width: '150px' }}>Class/Section</td>
-                                                    <td style={{ fontSize: '18px' }}>: &nbsp;&nbsp;{user.asmC_SectionName}</td>
+                                                    <td style={{ fontSize: '12px', width: '100px' }}>Class/Section</td>
+                                                    <td style={{ fontSize: '12px' }}>: &nbsp;&nbsp;{user.asmC_SectionName}</td>
                                                 </tr>
                                             </tbody>
                                         </table>
@@ -155,7 +147,7 @@ export const ReportList = ({ data, params }: ReportListProps) => {
                                             <img
                                                 src={user.amsT_Photoname}
                                                 alt='Student'
-                                                style={{ height: '120px' }}
+                                                style={{ height: '80px' }}
                                                 className='max-w-full'
                                             />
                                         </div>
@@ -167,54 +159,54 @@ export const ReportList = ({ data, params }: ReportListProps) => {
                 </table>
 
                 {/* ── Subjects table ── */}
-                <table className='mt-2 w-full border-collapse border border-black'>
+                <table className='mt-2 w-full table-fixed border-collapse' style={{ fontSize: '10px' }}>
                     <thead>
                         <tr>
-                            <th className='border border-black p-2 text-center' style={{ fontSize: '18px' }}>
+                            <th className='border border-black p-1 text-center'>
                                 Subjects
                             </th>
-                            <th className='border border-black p-2 text-center' style={{ fontSize: '18px' }}>
+                            <th className='border border-black p-1 text-center'>
                                 Date
                             </th>
-                            <th className='border border-black p-2 text-center' style={{ fontSize: '18px' }} colSpan={2}>
+                            <th className='border border-black p-1 text-center' colSpan={2}>
                                 Timings
                             </th>
-                            <th className='border border-black p-2 text-center' style={{ fontSize: '18px' }} colSpan={2}>
+                            <th className='border border-black p-1 text-center' colSpan={2}>
                                 Invigilator&apos;s Signature
                             </th>
                         </tr>
                     </thead>
                     <tbody>
                         {studentSubjects.map((exm: any, i: number) => (
-                            <tr key={i} style={{ fontSize: '18px' }}>
-                                <td className='border border-black p-2 text-center'>{exm.ismS_SubjectName}</td>
-                                <td className='border border-black p-2 text-center'>
+                            <tr key={i}>
+                                <td className='border border-black p-1 text-center'>{exm.ismS_SubjectName}</td>
+                                <td className='border border-black p-1 text-center'>
                                     {exm.exttS_Date ? format(new Date(exm.exttS_Date), 'dd-MM-yyyy') : ''}
                                 </td>
-                                <td className='border border-black p-2 text-center' colSpan={2}>
+                                <td className='border border-black p-1 text-center' colSpan={2}>
                                     {exm.ettS_StartTime} TO {exm.ettS_EndTime}
                                 </td>
-                                <td className='border border-black p-2' colSpan={2}></td>
+                                <td className='border border-black p-1' colSpan={2} />
                             </tr>
                         ))}
                     </tbody>
                 </table>
 
                 {/* ── Note ── */}
-                <div className='mt-4 text-center'>
-                    <p style={{ fontSize: '20px' }}>
+                <div className='mt-2 text-center'>
+                    <p style={{ fontSize: '11px' }}>
                         <strong>NOTE : * You must carry this to the examination hall without fail.</strong>
                     </p>
                 </div>
 
                 {/* ── Signatures ── */}
-                <div className='mt-16 flex items-end justify-between px-4' style={{ fontSize: '20px' }}>
+                <div className='mt-6 flex items-end justify-between px-2' style={{ fontSize: '11px' }}>
                     <div className='text-center'>
                         <p style={{ margin: 0 }}>(Dr.Suresh C.T)</p>
                         <p style={{ margin: 0 }}>Founder President &amp; Managing Trustee</p>
                     </div>
                     <div className='text-center'>
-                        <div style={{ height: '48px' }}></div>
+                        <div style={{ height: '28px' }} />
                         <p style={{ margin: 0 }}>Principal</p>
                     </div>
                 </div>
@@ -235,35 +227,50 @@ export const ReportList = ({ data, params }: ReportListProps) => {
             </div>
 
             <CardContent className='overflow-auto p-6'>
-                <div ref={printRef} className='print-container bg-white p-4'>
+                <div ref={printRef} className='printable-content print-container bg-white p-4'>
                     {/* Format 1: Grid listing */}
                     {reportFormat === 'format1' && renderFormat1()}
 
                     {/* Format 2 & 3: ADMIT CARD per student */}
                     {(reportFormat === 'format2' || reportFormat === 'format3') &&
-                        mainList.map((user: any, index: number) => (
-                            <div key={index}>
-                                {renderAdmitCard(user)}
-                                {index < mainList.length - 1 && <div className='page-break' />}
-                            </div>
-                        ))}
+                        <div className='rrpshallticket-grid'>
+                            {mainList.map((user: any, index: number) => renderAdmitCard(user, index))}
+                        </div>}
                 </div>
             </CardContent>
 
             <style jsx global>{`
+                .rrpshallticket-grid {
+                    display: grid;
+                    grid-template-columns: repeat(2, minmax(0, 1fr));
+                    max-width: 960px;
+                    margin: 0 auto;
+                    gap: 60px 80px;
+                }
+                .rrpshallticket {
+                    border: 1px solid #000;
+                    break-inside: avoid;
+                    page-break-inside: avoid;
+                }
+                @media screen and (max-width: 767px) {
+                    .rrpshallticket-grid {
+                        grid-template-columns: 1fr;
+                    }
+                }
                 @media print {
                     .no-print {
                         display: none !important;
                     }
-                    .page-break {
-                        display: block;
-                        page-break-before: always;
+                    .rrpshallticket-grid {
+                        grid-template-columns: repeat(2, minmax(0, 1fr));
+                        gap: 8mm 20mm;
                     }
                     .rrpshallticket {
+                        margin: 0 !important;
                         page-break-inside: avoid;
                     }
                     @page {
-                        size: portrait;
+                        size: landscape;
                         margin: 10mm;
                     }
                     body {
