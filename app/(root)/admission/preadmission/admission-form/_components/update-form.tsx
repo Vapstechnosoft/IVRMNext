@@ -6227,9 +6227,7 @@ export default function UpdateStudentAdmissionForm({
                                                                                 const raw = valueOrEvent?.target?.value ?? valueOrEvent;
                                                                                 const str =
                                                                                     raw == null ? '' : String(raw).replace(/\D/g, '');
-                                                                                const truncated = conZipLength
-                                                                                    ? str.slice(0, conZipLength)
-                                                                                    : str;
+                                                                                const truncated = str.slice(0, conZipLength || 6);
                                                                                 field.onChange(truncated);
                                                                                 // Set/clear a manual validation error so message appears immediately
                                                                                 if (
@@ -6248,7 +6246,7 @@ export default function UpdateStudentAdmissionForm({
                                                                                 trigger('amsT_ConPincode');
                                                                             }}
                                                                             minLength={conZipLength}
-                                                                            maxLength={conZipLength}
+                                                                            maxLength={conZipLength || 6}
                                                                             type='number'
                                                                             showSpinner={false}
                                                                         />
@@ -6433,9 +6431,7 @@ export default function UpdateStudentAdmissionForm({
                                                                                 const raw = valueOrEvent?.target?.value ?? valueOrEvent;
                                                                                 const str =
                                                                                     raw == null ? '' : String(raw).replace(/\D/g, '');
-                                                                                const truncated = perZipLength
-                                                                                    ? str.slice(0, perZipLength)
-                                                                                    : str;
+                                                                                const truncated = str.slice(0, perZipLength || 6);
                                                                                 field.onChange(truncated);
                                                                                 // Set/clear a manual validation error so message appears immediately
                                                                                 if (
@@ -6454,7 +6450,7 @@ export default function UpdateStudentAdmissionForm({
                                                                                 trigger('amsT_PerPincode');
                                                                             }}
                                                                             minLength={perZipLength}
-                                                                            maxLength={perZipLength}
+                                                                            maxLength={perZipLength || 6}
                                                                             type='number'
                                                                             showSpinner={false}
                                                                             disabled={sameAsResidential}
@@ -6847,9 +6843,7 @@ export default function UpdateStudentAdmissionForm({
                                                                                             raw == null
                                                                                                 ? ''
                                                                                                 : String(raw).replace(/\D/g, '');
-                                                                                        const truncated = fatherZipLength
-                                                                                            ? str.slice(0, fatherZipLength)
-                                                                                            : str;
+                                                                                        const truncated = str.slice(0, fatherZipLength || 6);
                                                                                         field.onChange(truncated);
 
                                                                                         if (
@@ -6868,7 +6862,7 @@ export default function UpdateStudentAdmissionForm({
                                                                                         trigger('fatherPresentAddress.pincode');
                                                                                     }}
                                                                                     minLength={fatherZipLength}
-                                                                                    maxLength={fatherZipLength}
+                                                                                    maxLength={fatherZipLength || 6}
                                                                                     type='number'
                                                                                     showSpinner={false}
                                                                                 />
@@ -6997,9 +6991,7 @@ export default function UpdateStudentAdmissionForm({
                                                                                             raw == null
                                                                                                 ? ''
                                                                                                 : String(raw).replace(/\D/g, '');
-                                                                                        const truncated = fatherZipLength
-                                                                                            ? str.slice(0, fatherZipLength)
-                                                                                            : str;
+                                                                                        const truncated = str.slice(0, fatherZipLength || 6);
 
                                                                                         field.onChange(truncated);
 
@@ -7019,7 +7011,7 @@ export default function UpdateStudentAdmissionForm({
                                                                                         trigger('fatherPermanentAddress.pincode');
                                                                                     }}
                                                                                     minLength={fatherZipLength}
-                                                                                    maxLength={fatherZipLength}
+                                                                                    maxLength={fatherZipLength || 6}
                                                                                     type='number'
                                                                                     showSpinner={false}
                                                                                 />
@@ -7696,9 +7688,7 @@ export default function UpdateStudentAdmissionForm({
                                                                                             raw == null
                                                                                                 ? ''
                                                                                                 : String(raw).replace(/\D/g, '');
-                                                                                        const truncated = motherZipLength
-                                                                                            ? str.slice(0, motherZipLength)
-                                                                                            : str;
+                                                                                        const truncated = str.slice(0, motherZipLength || 6);
                                                                                         field.onChange(truncated);
 
                                                                                         if (
@@ -7717,7 +7707,7 @@ export default function UpdateStudentAdmissionForm({
                                                                                         trigger('motherPresentAddress.pincode');
                                                                                     }}
                                                                                     minLength={motherZipLength}
-                                                                                    maxLength={motherZipLength}
+                                                                                    maxLength={motherZipLength || 6}
                                                                                     type='number'
                                                                                     showSpinner={false}
                                                                                 />
@@ -7900,9 +7890,7 @@ export default function UpdateStudentAdmissionForm({
                                                                                             raw == null
                                                                                                 ? ''
                                                                                                 : String(raw).replace(/\D/g, '');
-                                                                                        const truncated = motherZipLength
-                                                                                            ? str.slice(0, motherZipLength)
-                                                                                            : str;
+                                                                                        const truncated = str.slice(0, motherZipLength || 6);
 
                                                                                         field.onChange(truncated);
 
@@ -7922,7 +7910,7 @@ export default function UpdateStudentAdmissionForm({
                                                                                         trigger('motherPermanentAddress.pincode');
                                                                                     }}
                                                                                     minLength={motherZipLength}
-                                                                                    maxLength={motherZipLength}
+                                                                                    maxLength={motherZipLength || 6}
                                                                                     type='number'
                                                                                     showSpinner={false}
                                                                                 />

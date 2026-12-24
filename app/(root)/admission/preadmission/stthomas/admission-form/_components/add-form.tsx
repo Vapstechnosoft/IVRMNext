@@ -1,5 +1,12 @@
 'use client';
 
+import {
+    buildAcademicYearOrderMap,
+    extractAcademicYears,
+    resolveAcademicYear,
+    sortAcademicYearsDesc
+} from './application-form-helper';
+
 import { Button } from '@/components/ui/button';
 import { CalendarYear } from '@/components/ui/calendar_year';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -47,6 +54,7 @@ type FormFields = z.infer<typeof studentAdmissionFormSchema.add>;
 interface AddStudentApplicationFormProps {
     onSuccess?: () => void;
     className?: string;
+    academicYearList?: any[];
 }
 
 const steps = [
@@ -88,7 +96,7 @@ const steps = [
     }
 ];
 
-export default function AddStudentAdmissionForm({ onSuccess, className = '' }: AddStudentApplicationFormProps) {
+export default function AddStudentAdmissionForm({ onSuccess, className = '', academicYearList = [] }: AddStudentApplicationFormProps) {
     const [currentStep, setCurrentStep] = useState(1);
     const [openPopover, setOpenPopover] = useState<string | null>(null);
     const [showStep3Errors, setShowStep3Errors] = useState(false);
@@ -283,14 +291,16 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
     const { data: categoryByClass } = useStudentCategoryByClass(Number(classIdForCategory) || 0, Number(asmaYId) || 0, 'adm');
 
     useEffect(() => {
-        const activeYear =
-            (admissionDetails as any)?.allAcademicYear?.[0] ||
-            (admissionDetails as any)?.academicYearOnLoad?.find((y: any) => y.asmaY_ActiveFlag === 1);
-        if (activeYear) {
-            setValue('asmaY_Year' as any, activeYear.asmaY_Year);
-            setValue('asmaY_Id' as any, activeYear.asmaY_Id);
+        const resolved = resolveAcademicYear({ academicYearList, admissionDetails });
+        if (resolved.id > 0) {
+            if (Number(getValues('asmaY_Id' as any) ?? 0) !== resolved.id) {
+                setValue('asmaY_Id' as any, resolved.id, { shouldValidate: true });
+            }
+            if (resolved.year && getValues('asmaY_Year' as any) !== resolved.year) {
+                setValue('asmaY_Year' as any, resolved.year);
+            }
         }
-    }, [admissionDetails, setValue]);
+    }, [academicYearList, admissionDetails, getValues, setValue]);
 
     const religion = useMemo(
         () => ({
@@ -335,7 +345,12 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
     );
     const source = useMemo(() => ({ data: (admissionDetails as any)?.allSources || [] }), [admissionDetails]);
     const reference = useMemo(() => ({ data: (admissionDetails as any)?.allReference || [] }), [admissionDetails]);
-    const academicYears = useMemo(() => ({ data: (admissionDetails as any)?.allAcademicYear || [] }), [admissionDetails]);
+    const academicYears = useMemo(() => {
+        const detailYears = extractAcademicYears(admissionDetails);
+        const orderMap = buildAcademicYearOrderMap(detailYears.length > 0 ? detailYears : academicYearList);
+        const years = detailYears.length > 0 ? detailYears : academicYearList;
+        return { data: sortAcademicYearsDesc(years, orderMap) };
+    }, [admissionDetails, academicYearList]);
 
     const genderOptions = (admissionDetails as any)?.allGender?.map((g: any) => ({
         id: g.ivrmmG_GenderName,
@@ -711,10 +726,7 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
             const trimmedRegNo = regNo.trim();
             const currentAmsTId = Number(getValues('amsT_Id' as any)) || savedAmsTId || 0;
 
-            const response = await getAllAdmissionLists({
-                search_query: trimmedRegNo,
-                search_columns: 'registrationNo'
-            });
+            const response = await getAllAdmissionLists(0);
 
             interface AdmissionData {
                 registrationNo?: string;
@@ -762,10 +774,7 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
             const trimmedAdmissionNo = admissionNo.trim();
             const currentAmsTId = Number(getValues('amsT_Id' as any)) || savedAmsTId || 0;
 
-            const response = await getAllAdmissionLists({
-                search_query: trimmedAdmissionNo,
-                search_columns: 'admissionNo'
-            });
+            const response = await getAllAdmissionLists(0);
 
             interface AdmissionData {
                 admissionNo?: string;
