@@ -15,6 +15,7 @@ import { ChevronDown, Mic, Play, Sparkles, Square, Upload, Volume2 } from 'lucid
 import Script from 'next/script';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { ChatMarkdownMessage } from './chat-markdown-message';
 import { TourDialog } from './virtual-tour-dialog';
 
 export function IntelligentAppsMenu() {
@@ -347,10 +348,16 @@ function ChatGPTDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
                     {messages.map((msg, index) => (
                         <div key={index} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                             <div
-                                className={`max-w-[80%] rounded-lg px-4 py-2 text-sm ${
-                                    msg.role === 'user' ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'
+                                className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm ${
+                                    msg.role === 'user'
+                                        ? 'bg-primary text-primary-foreground'
+                                        : 'border border-border/60 bg-muted/70 text-foreground'
                                 }`}>
-                                <p className='whitespace-pre-wrap'>{msg.content}</p>
+                                {msg.role === 'user' ? (
+                                    <p className='whitespace-pre-wrap'>{msg.content}</p>
+                                ) : (
+                                    <ChatMarkdownMessage content={msg.content} />
+                                )}
                             </div>
                         </div>
                     ))}
@@ -386,7 +393,7 @@ function ChatGPTDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
                                 onClick={isRecording ? stopRecording : startRecording}
                                 disabled={loading || isTranscribing}
                                 className={cn(
-                                    'absolute bottom-2.5 right-2.5 flex h-8 w-8 items-center justify-center rounded-lg transition-all duration-300',
+                                    'absolute right-2.5 bottom-2.5 flex h-8 w-8 items-center justify-center rounded-lg transition-all duration-300',
                                     isRecording
                                         ? 'z-10 scale-110 animate-bounce bg-purple-600 text-white shadow-[0_0_15px_rgba(139,92,246,0.6)]'
                                         : 'text-muted-foreground/60 hover:bg-purple-50 hover:text-purple-600 dark:hover:bg-zinc-700 dark:hover:text-purple-400'

@@ -94,6 +94,14 @@ const DEFAULT_AI_EDGE_MODULE = {
                             url: '/iframe/ai-career-guidance',
                             title: 'AI Career Guidance',
                             description: 'Explore personalized career paths, streams, entrance exams, and roadmaps using AI'
+                        },
+                        {
+                            id: 7,
+                            name: 'AI Revision Assistant',
+                            icon: 'Layers',
+                            url: '/iframe/ai-revision-assistant',
+                            title: 'AI Revision Assistant',
+                            description: 'Upload study material to extract key topics and generate revision flashcards'
                         }
                     ]
                 }
@@ -109,6 +117,15 @@ const AI_CAREER_GUIDANCE_PAGE = {
     url: '/iframe/ai-career-guidance',
     title: 'AI Career Guidance',
     description: 'Explore personalized career paths, streams, entrance exams, and roadmaps using AI'
+};
+
+const AI_REVISION_ASSISTANT_PAGE = {
+    id: 7,
+    name: 'AI Revision Assistant',
+    icon: 'Layers',
+    url: '/iframe/ai-revision-assistant',
+    title: 'AI Revision Assistant',
+    description: 'Upload study material to extract key topics and generate revision flashcards'
 };
 
 const STUDENT_PSYCHOMETRIC_PAGE = {
@@ -136,8 +153,7 @@ function resolveActiveModule(
     }
 
     const lowerPath = (currentPathname || '').toLowerCase();
-    const isStudentOrAdminPortal =
-        isStudentOrAdminSession || lowerPath.includes('/studentportal') || lowerPath.includes('/school-admin');
+    const isStudentOrAdminPortal = isStudentOrAdminSession || lowerPath.includes('/studentportal') || lowerPath.includes('/school-admin');
 
     // Ensure AI Career Guidance (all portals) and Psychometric Test (Student & Admin portals) are present in AI Edge
     return {
@@ -151,6 +167,9 @@ function resolveActiveModule(
                           let pages = sub.pages || [];
                           if (!pages.some((p: any) => p.url?.includes('ai-career-guidance'))) {
                               pages = [...pages, AI_CAREER_GUIDANCE_PAGE];
+                          }
+                          if (!pages.some((p: any) => p.url?.includes('ai-revision-assistant'))) {
+                              pages = [...pages, AI_REVISION_ASSISTANT_PAGE];
                           }
                           if (isStudentOrAdminPortal && !pages.some((p: any) => p.url?.includes('psychometric-test'))) {
                               pages = [...pages, STUDENT_PSYCHOMETRIC_PAGE];
@@ -223,8 +242,7 @@ export function NavigationSystem() {
     const pathname = usePathname();
     const { data: session } = useSession();
     const roleUpper = ((session as any)?.role || '').toString().toUpperCase();
-    const isStudentSession =
-        roleUpper.includes('STUDENT') || roleUpper.includes('ADMIN') || Number((session as any)?.amst_id || 0) > 0;
+    const isStudentSession = roleUpper.includes('STUDENT') || roleUpper.includes('ADMIN') || Number((session as any)?.amst_id || 0) > 0;
 
     const { data: accessibleModule } = useUserAccessibleModules();
     useEffect(() => {
@@ -478,9 +496,7 @@ export function NavigationSystem() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.5 }}>
                 {/* Horizontal Navigation Bar - Now hidden by default to keep header clean */}
-                <nav
-                    className='scrollbar-hide flex items-center overflow-x-auto scroll-smooth'
-                    onMouseLeave={() => setHoveredModule(null)}>
+                <nav className='scrollbar-hide flex items-center overflow-x-auto scroll-smooth' onMouseLeave={() => setHoveredModule(null)}>
                     <div className='relative flex min-w-max items-center space-x-1 px-2'>
                         {/* Clear Filter Button if active */}
                         {moduleFilter && (
@@ -607,97 +623,103 @@ export function NavigationSystem() {
                                         <div className='flex flex-1 flex-col gap-0 overflow-hidden px-0 py-0 xl:flex-row'>
                                             {/* Left Panel: Menu Categories with vertical scroll */}
                                             {(() => {
-                                                 const activeModuleObj = resolveActiveModule(
-                                                     accessibleModule?.data,
-                                                     activeDrawer,
-                                                     pathname,
-                                                     isStudentSession
-                                                 );
+                                                const activeModuleObj = resolveActiveModule(
+                                                    accessibleModule?.data,
+                                                    activeDrawer,
+                                                    pathname,
+                                                    isStudentSession
+                                                );
 
-                                                 return (
-                                                     <motion.div
-                                                         className='scrollbar-hide flex-1 overflow-y-auto p-6 md:p-10'
-                                                         initial='visible'
-                                                         animate='visible'>
-                                                         <div className='flex flex-wrap items-start gap-8'>
-                                                             {activeModuleObj?.menu?.map((menu: any) => (
-                                                                 <motion.div
-                                                                     key={menu.id}
-                                                                     className='group relative flex min-w-[240px] flex-col'>
-                                                                {/* Interactive Glowing Card */}
-                                                                <div
-                                                                    className={cn(
-                                                                        'relative rounded-2xl border border-gray-100/50 bg-white p-6 shadow-sm transition-all duration-300',
-                                                                        'group-hover:-translate-y-1 group-hover:border-transparent group-hover:shadow-[0_20px_40px_-15px_rgba(255,100,0,0.18)]',
-                                                                        'overflow-hidden'
-                                                                    )}>
-                                                                    {/* Running Border Glow */}
-                                                                    <div className='absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100'>
-                                                                        <BorderBeam duration={3} colorFrom='#8b5cf6' colorTo='#d946ef' />
-                                                                    </div>
+                                                return (
+                                                    <motion.div
+                                                        className='scrollbar-hide flex-1 overflow-y-auto p-6 md:p-10'
+                                                        initial='visible'
+                                                        animate='visible'>
+                                                        <div className='flex flex-wrap items-start gap-8'>
+                                                            {activeModuleObj?.menu?.map((menu: any) => (
+                                                                <motion.div
+                                                                    key={menu.id}
+                                                                    className='group relative flex min-w-[240px] flex-col'>
+                                                                    {/* Interactive Glowing Card */}
+                                                                    <div
+                                                                        className={cn(
+                                                                            'relative rounded-2xl border border-gray-100/50 bg-white p-6 shadow-sm transition-all duration-300',
+                                                                            'group-hover:-translate-y-1 group-hover:border-transparent group-hover:shadow-[0_20px_40px_-15px_rgba(255,100,0,0.18)]',
+                                                                            'overflow-hidden'
+                                                                        )}>
+                                                                        {/* Running Border Glow */}
+                                                                        <div className='absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100'>
+                                                                            <BorderBeam
+                                                                                duration={3}
+                                                                                colorFrom='#8b5cf6'
+                                                                                colorTo='#d946ef'
+                                                                            />
+                                                                        </div>
 
-                                                                    {/* Card Content */}
-                                                                    <div className='relative z-20'>
-                                                                        <h4 className='mb-4 flex items-center justify-between border-purple-50 border-b pb-2 font-black text-[11px] text-purple-600 uppercase tracking-[0.2em]'>
-                                                                            {menu.name}
-                                                                            <div className='h-1 w-1 rounded-full bg-purple-500/50 transition-transform group-hover:scale-150' />
-                                                                        </h4>
+                                                                        {/* Card Content */}
+                                                                        <div className='relative z-20'>
+                                                                            <h4 className='mb-4 flex items-center justify-between border-purple-50 border-b pb-2 font-black text-[11px] text-purple-600 uppercase tracking-[0.2em]'>
+                                                                                {menu.name}
+                                                                                <div className='h-1 w-1 rounded-full bg-purple-500/50 transition-transform group-hover:scale-150' />
+                                                                            </h4>
 
-                                                                        {/* Submenu items list style */}
-                                                                        <div className='flex flex-col space-y-3.5'>
-                                                                            {menu.sub_menu.map((subMenu) => (
-                                                                                <button
-                                                                                    key={subMenu.id}
-                                                                                    className={cn(
-                                                                                        'group/item flex items-center justify-between gap-2 pr-2 text-left text-[#555] text-[14px] transition-all hover:font-bold hover:text-orange-600',
-                                                                                        hoveredSubMenu?.subMenuName === subMenu.name &&
-                                                                                            'font-bold text-orange-600',
-                                                                                        subMenu.name === 'Digital Signage' &&
-                                                                                            'font-bold text-orange-500'
-                                                                                    )}
-                                                                                    onMouseEnter={() =>
-                                                                                        setHoveredSubMenu({
-                                                                                            menuName: menu.name,
-                                                                                            subMenuName: subMenu.name,
-                                                                                            pages: subMenu.pages
-                                                                                        })
-                                                                                    }
-                                                                                    onClick={() => {
-                                                                                        // For mobile/touch: If this sub-menu isn't active, show it first
-                                                                                        if (hoveredSubMenu?.subMenuName !== subMenu.name) {
+                                                                            {/* Submenu items list style */}
+                                                                            <div className='flex flex-col space-y-3.5'>
+                                                                                {menu.sub_menu.map((subMenu) => (
+                                                                                    <button
+                                                                                        key={subMenu.id}
+                                                                                        className={cn(
+                                                                                            'group/item flex items-center justify-between gap-2 pr-2 text-left text-[#555] text-[14px] transition-all hover:font-bold hover:text-orange-600',
+                                                                                            hoveredSubMenu?.subMenuName === subMenu.name &&
+                                                                                                'font-bold text-orange-600',
+                                                                                            subMenu.name === 'Digital Signage' &&
+                                                                                                'font-bold text-orange-500'
+                                                                                        )}
+                                                                                        onMouseEnter={() =>
                                                                                             setHoveredSubMenu({
                                                                                                 menuName: menu.name,
                                                                                                 subMenuName: subMenu.name,
                                                                                                 pages: subMenu.pages
-                                                                                            });
-                                                                                        } else {
-                                                                                            // If already active, then navigate
-                                                                                            handleSubMenuClick(
-                                                                                                activeModuleObj!,
-                                                                                                menu,
-                                                                                                subMenu
-                                                                                            );
+                                                                                            })
                                                                                         }
-                                                                                    }}>
-                                                                                    <span>{subMenu.name}</span>
-                                                                                    <ChevronRight
-                                                                                        className={cn(
-                                                                                            'h-3 w-3 opacity-0 transition-opacity group-hover:opacity-100',
-                                                                                            hoveredSubMenu?.subMenuName === subMenu.name &&
-                                                                                                'opacity-100'
-                                                                                        )}
-                                                                                    />
-                                                                                </button>
-                                                                            ))}
+                                                                                        onClick={() => {
+                                                                                            // For mobile/touch: If this sub-menu isn't active, show it first
+                                                                                            if (
+                                                                                                hoveredSubMenu?.subMenuName !== subMenu.name
+                                                                                            ) {
+                                                                                                setHoveredSubMenu({
+                                                                                                    menuName: menu.name,
+                                                                                                    subMenuName: subMenu.name,
+                                                                                                    pages: subMenu.pages
+                                                                                                });
+                                                                                            } else {
+                                                                                                // If already active, then navigate
+                                                                                                handleSubMenuClick(
+                                                                                                    activeModuleObj!,
+                                                                                                    menu,
+                                                                                                    subMenu
+                                                                                                );
+                                                                                            }
+                                                                                        }}>
+                                                                                        <span>{subMenu.name}</span>
+                                                                                        <ChevronRight
+                                                                                            className={cn(
+                                                                                                'h-3 w-3 opacity-0 transition-opacity group-hover:opacity-100',
+                                                                                                hoveredSubMenu?.subMenuName ===
+                                                                                                    subMenu.name && 'opacity-100'
+                                                                                            )}
+                                                                                        />
+                                                                                    </button>
+                                                                                ))}
+                                                                            </div>
                                                                         </div>
                                                                     </div>
-                                                                </div>
-                                                            </motion.div>
-                                                        ))}
-                                                 </div>
-                                                     </motion.div>
-                                                 );
-                                             })()}
+                                                                </motion.div>
+                                                            ))}
+                                                        </div>
+                                                    </motion.div>
+                                                );
+                                            })()}
 
                                             {/* Right Panel: Dynamic Page Detail Panel - Sticky Header with Scrollable List */}
                                             <div
@@ -835,5 +857,3 @@ export function NavigationSystem() {
         </div>
     );
 }
-
-
