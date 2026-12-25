@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 const DEFAULT_VIRTUAL_TOUR_URL = 'https://www.immersivetourz.com/hutchingshighschool/index.html';
-const VIRTUAL_TOUR_URL = process.env.NEXT_PUBLIC_VIRTUAL_TOUR_URL?.trim() || DEFAULT_VIRTUAL_TOUR_URL;
+const VIRTUAL_TOUR_URL = process.env.NEXT_PUBLIC_VIRTUAL_TOUR?.trim() || DEFAULT_VIRTUAL_TOUR_URL;
 
 interface TourDialogProps {
     open: boolean;
@@ -12,7 +12,7 @@ interface TourDialogProps {
 }
 
 /**
- * Displays the institution's 360° virtual campus tour using NEXT_PUBLIC_VIRTUAL_TOUR_URL when configured,
+ * Displays the institution's 360° virtual campus tour using NEXT_PUBLIC_VIRTUAL_TOUR when configured,
  * falling back to the default tour link for clients without a custom URL.
  */
 export function TourDialog({ open, onOpenChange }: TourDialogProps) {
