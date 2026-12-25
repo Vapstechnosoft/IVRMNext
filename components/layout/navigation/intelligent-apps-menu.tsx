@@ -16,6 +16,7 @@ import Script from 'next/script';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { ChatMarkdownMessage } from './chat-markdown-message';
+import { TourDialog } from './virtual-tour-dialog';
 
 export function IntelligentAppsMenu() {
     // Force Rebuild: Intelligent Apps Menu
@@ -708,39 +709,6 @@ function WhatsAppDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (
                         )}
                     </Button>
                 </DialogFooter>
-            </DialogContent>
-        </Dialog>
-    );
-}
-
-function TourDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-    return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className='flex h-[600px] flex-col items-center sm:max-w-[900px]'>
-                <DialogHeader className='relative w-full text-center'>
-                    <DialogTitle>360 Virtual Tour</DialogTitle>
-                    <Button
-                        variant='ghost'
-                        size='icon'
-                        className='absolute top-0 right-10'
-                        onClick={() => window.open('https://www.immersivetourz.com/hutchingshighschool/index.html', '_blank')}
-                        title='Open in Full Screen'>
-                        <svg width='20' height='20' viewBox='0 0 24 24' fill='none' xmlns='http://www.w3.org/2000/svg'>
-                            <path d='M15 3H21V9' stroke='currentColor' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round' />
-                            <path d='M9 21H3V15' stroke='currentColor' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round' />
-                            <path d='M21 3L14 10' stroke='currentColor' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round' />
-                            <path d='M3 21L10 14' stroke='currentColor' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round' />
-                        </svg>
-                    </Button>
-                </DialogHeader>
-                <div className='flex w-full flex-1 flex-col items-center justify-center p-4'>
-                    <iframe
-                        src='https://www.immersivetourz.com/hutchingshighschool/index.html'
-                        width='100%'
-                        height='100%'
-                        style={{ border: 0 }}
-                        allowFullScreen></iframe>
-                </div>
             </DialogContent>
         </Dialog>
     );
