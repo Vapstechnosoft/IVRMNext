@@ -962,7 +962,7 @@ export const useFeeAdjustmentGroupDropDown = (filterrefund: string, asmaY_Id: nu
         ...useQuery({
             queryKey: [FEES_QUERY_KEYS.FEE_ADJUSTMENT_GROUP_DROPDOWN, filterrefund, asmaY_Id, amsT_Id, searchParams ?? {}],
             queryFn: async () => getFeeAdjustmentGroupDropDown(filterrefund, asmaY_Id, amsT_Id),
-
+            enabled: asmaY_Id > 0 && amsT_Id > 0,
             staleTime: 0
         }),
         refetchAll: () => {
@@ -986,7 +986,7 @@ export const useFeeAdjustmentHeadDropDown = (
         ...useQuery({
             queryKey: [FEES_QUERY_KEYS.FEE_ADJUSTMENT_HEAD_DROPDOWN, filterrefund, asmaY_Id, amsT_Id, fmG_id, searchParams ?? {}],
             queryFn: async () => getFeeAdjustmentFromHeadDropDown(filterrefund, asmaY_Id, amsT_Id, fmG_id),
-
+            enabled: asmaY_Id > 0 && amsT_Id > 0 && fmG_id > 0,
             staleTime: 0
         }),
         refetchAll: () => {
@@ -1004,7 +1004,7 @@ export const useFeeAdjustmentToGroupDropDown = (asmaY_Id: number, amsT_Id: numbe
         ...useQuery({
             queryKey: [FEES_QUERY_KEYS.FEE_ADJUSTMENT_TO_GROUP_DROPDOWN, asmaY_Id, amsT_Id, searchParams ?? {}],
             queryFn: async () => getFeeAdjustmentToGroup(asmaY_Id, amsT_Id),
-
+            enabled: asmaY_Id > 0 && amsT_Id > 0,
             staleTime: 0
         }),
         refetchAll: () => {
@@ -1022,7 +1022,7 @@ export const useFeeAdjustmentToHead = (asmaY_Id: number, amsT_Id: number, fmG_id
         ...useQuery({
             queryKey: [FEES_QUERY_KEYS.FEE_ADJUSTMENT_TO_HEAD_DROPDOWN, asmaY_Id, amsT_Id, fmG_id, searchParams ?? {}],
             queryFn: async () => getFeeAdjustmentToHeadDropDown(asmaY_Id, amsT_Id, fmG_id),
-
+            enabled: asmaY_Id > 0 && amsT_Id > 0 && fmG_id > 0,
             staleTime: 0
         }),
         refetchAll: () => {

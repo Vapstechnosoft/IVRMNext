@@ -244,7 +244,7 @@ export const ReportForm = ({ onReportGenerated, onReset }: ReportFormProps) => {
                             control={control}
                             name='reportFormat'
                             render={({ field }) => (
-                                <RadioGroup onValueChange={field.onChange} defaultValue={field.value} className='flex flex-wrap gap-8'>
+                                <RadioGroup onValueChange={field.onChange} value={field.value} className='flex flex-wrap gap-8'>
                                     <div className='flex items-center space-x-2'>
                                         <RadioGroupItem value='format1' id='f1' />
                                         <Label htmlFor='f1' className='cursor-pointer font-normal'>

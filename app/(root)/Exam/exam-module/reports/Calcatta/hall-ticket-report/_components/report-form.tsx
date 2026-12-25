@@ -283,7 +283,7 @@ export const ReportForm = ({ onReportGenerated, onReset, onPrint }: ReportFormPr
                                     name='ASMAY_Id'
                                     render={({ field, fieldState }) => (
                                         <>
-                                            <Select key={field.value} onValueChange={field.onChange} value={field.value}>
+                                            <Select key={field.value} onValueChange={field.onChange} value={field.value} >
                                                 <SelectTrigger className='w-full'>
                                                     <SelectValue placeholder='Select Academic Year' />
                                                 </SelectTrigger>

@@ -281,11 +281,11 @@ export default function EmployeeTimetablePage() {
                                                 <TableBody>
                                                     {allPeriods.map((day: any, idx: number) => (
                                                         <TableRow key={day.ttmD_Id || idx} className='transition-colors hover:bg-slate-50'>
-                                                            <TableCell className='border-r text-center font-medium text-slate-600 text-xs'>
+                                                            <TableCell className='border text-center font-medium text-slate-600 text-xs'>
                                                                 {idx + 1}
                                                             </TableCell>
-                                                            <TableCell className='border-r bg-slate-50/40 text-center font-semibold text-slate-800 text-xs'>
-                                                                {day.ttmD_DayName}
+                                                            <TableCell className='border bg-slate-50/40 text-center font-semibold text-slate-800 text-xs'>
+                                                                {day.ttmD_DayName?.slice(0, 3) || '-'}
                                                             </TableCell>
                                                             {periodsList.map((period: any, periodIdx: number) => {
                                                                 const periodName = String(period.ttmP_PeriodName || '')
@@ -313,7 +313,7 @@ export default function EmployeeTimetablePage() {
                                                                 return (
                                                                     <TableCell
                                                                         key={period.ttmP_Id || period.ttmP_PeriodName}
-                                                                        className='border-r p-2 text-center align-middle text-xs'>
+                                                                        className='border p-2 text-center align-middle text-xs'>
                                                                         {matches.length > 0 ? (
                                                                             <div className='flex flex-col gap-1.5'>
                                                                                 {matches.map((m: any, mIdx: number) => {
@@ -378,7 +378,7 @@ export default function EmployeeTimetablePage() {
                                                         outerRadius={85}
                                                         innerRadius={30}
                                                         paddingAngle={3}
-                                                        label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}>
+                                                        label={({ name, percent }) => `${name?.slice(0, 3)} (${(percent * 100).toFixed(0)}%)`}>
                                                         {weeklyChartData.map((_, index) => (
                                                             <Cell key={`cell-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
                                                         ))}
@@ -502,16 +502,16 @@ export default function EmployeeTimetablePage() {
 
                                                         return (
                                                             <TableRow key={idx} className='transition-colors hover:bg-slate-50'>
-                                                                <TableCell className='border-r text-center font-medium text-slate-600 text-xs'>
+                                                                <TableCell className='border text-center font-medium text-slate-600 text-xs'>
                                                                     {idx + 1}
                                                                 </TableCell>
-                                                                <TableCell className='border-r text-center font-semibold text-purple-900 text-xs'>
+                                                                <TableCell className='border text-center font-semibold text-purple-900 text-xs'>
                                                                     {timePeriod}
                                                                 </TableCell>
-                                                                <TableCell className='border-r text-center font-medium text-slate-800 text-xs'>
+                                                                <TableCell className='border text-center font-medium text-slate-800 text-xs'>
                                                                     {item.period || '-'}
                                                                 </TableCell>
-                                                                <TableCell className='border-r text-center font-semibold text-slate-800 text-xs'>
+                                                                <TableCell className='border text-center font-semibold text-slate-800 text-xs'>
                                                                     {classSectionStr}
                                                                 </TableCell>
                                                             </TableRow>

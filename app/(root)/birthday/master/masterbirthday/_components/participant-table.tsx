@@ -101,6 +101,7 @@ export default function ParticipantTable({ data, type, selectedRows, onRowSelect
         <GenericDataTable
             columns={columns}
             data={data}
+            totalItems={data.length}
             isLoading={isLoading}
             onRowSelectionChange={onRowSelectionChange}
             maxSelectableRows={0} // No limit
