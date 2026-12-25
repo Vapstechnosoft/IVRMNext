@@ -15,8 +15,6 @@ import { ChevronDown, Mic, Play, Sparkles, Square, Upload, Volume2 } from 'lucid
 import Script from 'next/script';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { ChatMarkdownMessage } from './chat-markdown-message';
-import { TourDialog } from './virtual-tour-dialog';
 
 export function IntelligentAppsMenu() {
     // Force Rebuild: Intelligent Apps Menu
@@ -348,16 +346,10 @@ function ChatGPTDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
                     {messages.map((msg, index) => (
                         <div key={index} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                             <div
-                                className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm ${
-                                    msg.role === 'user'
-                                        ? 'bg-primary text-primary-foreground'
-                                        : 'border border-border/60 bg-muted/70 text-foreground'
+                                className={`max-w-[80%] rounded-lg px-4 py-2 text-sm ${
+                                    msg.role === 'user' ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'
                                 }`}>
-                                {msg.role === 'user' ? (
-                                    <p className='whitespace-pre-wrap'>{msg.content}</p>
-                                ) : (
-                                    <ChatMarkdownMessage content={msg.content} />
-                                )}
+                                <p className='whitespace-pre-wrap'>{msg.content}</p>
                             </div>
                         </div>
                     ))}
@@ -393,7 +385,7 @@ function ChatGPTDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
                                 onClick={isRecording ? stopRecording : startRecording}
                                 disabled={loading || isTranscribing}
                                 className={cn(
-                                    'absolute right-2.5 bottom-2.5 flex h-8 w-8 items-center justify-center rounded-lg transition-all duration-300',
+                                    'absolute bottom-2.5 right-2.5 flex h-8 w-8 items-center justify-center rounded-lg transition-all duration-300',
                                     isRecording
                                         ? 'z-10 scale-110 animate-bounce bg-purple-600 text-white shadow-[0_0_15px_rgba(139,92,246,0.6)]'
                                         : 'text-muted-foreground/60 hover:bg-purple-50 hover:text-purple-600 dark:hover:bg-zinc-700 dark:hover:text-purple-400'
@@ -709,6 +701,39 @@ function WhatsAppDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (
                         )}
                     </Button>
                 </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+function TourDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent className='flex h-[600px] flex-col items-center sm:max-w-[900px]'>
+                <DialogHeader className='relative w-full text-center'>
+                    <DialogTitle>360 Virtual Tour</DialogTitle>
+                    <Button
+                        variant='ghost'
+                        size='icon'
+                        className='absolute top-0 right-10'
+                        onClick={() => window.open('https://www.immersivetourz.com/hutchingshighschool/index.html', '_blank')}
+                        title='Open in Full Screen'>
+                        <svg width='20' height='20' viewBox='0 0 24 24' fill='none' xmlns='http://www.w3.org/2000/svg'>
+                            <path d='M15 3H21V9' stroke='currentColor' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round' />
+                            <path d='M9 21H3V15' stroke='currentColor' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round' />
+                            <path d='M21 3L14 10' stroke='currentColor' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round' />
+                            <path d='M3 21L10 14' stroke='currentColor' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round' />
+                        </svg>
+                    </Button>
+                </DialogHeader>
+                <div className='flex w-full flex-1 flex-col items-center justify-center p-4'>
+                    <iframe
+                        src='https://www.immersivetourz.com/hutchingshighschool/index.html'
+                        width='100%'
+                        height='100%'
+                        style={{ border: 0 }}
+                        allowFullScreen></iframe>
+                </div>
             </DialogContent>
         </Dialog>
     );

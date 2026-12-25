@@ -45,7 +45,7 @@ export interface TranslatorDTO {
 export async function chatGPT(data: ChatgptDTO): Promise<ChatgptDTO> {
     const apiKey = process.env.chatgpt_groq_api_key || process.env.chat_Groq_api_key || process.env.GROQ_API_KEY || '';
     const endpoint = 'https://api.groq.com/openai/v1/chat/completions';
-    const maxTokens = 1200;
+    const maxTokens = 500;
     const temperature = 0.5;
 
     try {
@@ -56,14 +56,7 @@ export async function chatGPT(data: ChatgptDTO): Promise<ChatgptDTO> {
                 Authorization: `Bearer ${apiKey}`
             },
             body: JSON.stringify({
-                messages: [
-                    {
-                        role: 'system',
-                        content:
-                            'You are a helpful academic assistant. Give clear, concise, well-structured answers using short paragraphs, clean headings, and simple bullet points. Avoid horizontal rule lines (---) and wide ASCII tables.'
-                    },
-                    { role: 'user', content: data.message }
-                ],
+                messages: [{ role: 'user', content: data.message }],
                 max_tokens: maxTokens,
                 model: 'openai/gpt-oss-120b',
                 temperature: temperature
