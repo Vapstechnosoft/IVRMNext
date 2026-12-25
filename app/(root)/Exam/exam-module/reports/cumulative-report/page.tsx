@@ -169,6 +169,19 @@ export default function CumulativeReportPage() {
                 return parseMarks(val);
             };
 
+            const extractPercentage = (obj: any): number | null => {
+                if (!obj) return null;
+                return parseMarks(
+                    obj.estmP_Percentage ??
+                        obj.ESTMP_Percentage ??
+                        obj.estmp_Percentage ??
+                        obj.estmp_percentage ??
+                        obj.ESTMP_percentage ??
+                        obj.percentage ??
+                        obj.Percentage
+                );
+            };
+
             const extractClassHeld = (obj: any): number | null => {
                 if (!obj) return null;
                 const val =
@@ -649,7 +662,7 @@ export default function CumulativeReportPage() {
                         classatt: rawAtt,
                         estmP_TotalMaxMarks: extractTotalMax(row),
                         estmP_TotalObtMarks: extractTotalObt(row),
-                        estmP_Percentage: parseMarks(row.estmP_Percentage ?? row.ESTMP_Percentage ?? row.percentage),
+                        estmP_Percentage: extractPercentage(row),
                         estmP_TotalGrade: row.estmP_TotalGrade ?? row.ESTMP_TotalGrade ?? null,
                         estmP_SectionRank: row.estmP_SectionRank ?? row.ESTMP_SectionRank ?? null,
                         estmP_ClassRank: row.estmP_ClassRank ?? row.ESTMP_ClassRank ?? null,
@@ -668,6 +681,15 @@ export default function CumulativeReportPage() {
                 const rowObt = extractTotalObt(row);
                 if (rowObt !== null && (!sItem.estmP_TotalObtMarks || sItem.estmP_TotalObtMarks === 0)) {
                     sItem.estmP_TotalObtMarks = rowObt;
+                }
+                const rowPercentage = extractPercentage(row);
+                if (
+                    rowPercentage !== null &&
+                    (sItem.estmP_Percentage === null ||
+                        sItem.estmP_Percentage === undefined ||
+                        (Number(sItem.estmP_Percentage) === 0 && rowPercentage !== 0))
+                ) {
+                    sItem.estmP_Percentage = rowPercentage;
                 }
 
                 // Update attendance if not previously found
@@ -796,7 +818,7 @@ export default function CumulativeReportPage() {
                         classatt: rawAtt,
                         estmP_TotalMaxMarks: extractTotalMax(row),
                         estmP_TotalObtMarks: extractTotalObt(row),
-                        estmP_Percentage: parseMarks(row.estmP_Percentage ?? row.ESTMP_Percentage ?? row.percentage),
+                        estmP_Percentage: extractPercentage(row),
                         estmP_TotalGrade: row.estmP_TotalGrade ?? null,
                         estmP_SectionRank: row.estmP_SectionRank ?? null,
                         estmP_ClassRank: row.estmP_ClassRank ?? null,
@@ -814,6 +836,15 @@ export default function CumulativeReportPage() {
                 const rowObt = extractTotalObt(row);
                 if (rowObt !== null && (!sItem.estmP_TotalObtMarks || sItem.estmP_TotalObtMarks === 0)) {
                     sItem.estmP_TotalObtMarks = rowObt;
+                }
+                const rowPercentage = extractPercentage(row);
+                if (
+                    rowPercentage !== null &&
+                    (sItem.estmP_Percentage === null ||
+                        sItem.estmP_Percentage === undefined ||
+                        (Number(sItem.estmP_Percentage) === 0 && rowPercentage !== 0))
+                ) {
+                    sItem.estmP_Percentage = rowPercentage;
                 }
 
                 const rHeld = extractClassHeld(row);

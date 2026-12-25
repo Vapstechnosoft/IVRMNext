@@ -50,10 +50,10 @@ export const bankMasterSchema = z.object({
         ),
     hrmbD_BankAccountNo: z
         .string({ message: 'Account Number is required' })
-        .min(9, { message: 'Account Number must be at least 9 digits' })
+        .min(5, { message: 'Account Number must be at least 5 digits' })
         .max(18, { message: 'Account Number must not exceed 18 digits' })
-        .regex(/^[1-9][0-9]{8,17}$/, {
-            message: 'Account Number must be numeric, 9-18 digits, and cannot start with 0'
+        .regex(/^[1-9][0-9]{4,17}$/, {
+            message: 'Account Number must be numeric, 5-18 digits, and cannot start with 0'
         }),
     hrmbD_IFSCCode: z
         .string({ message: 'IFSC Code is required' })

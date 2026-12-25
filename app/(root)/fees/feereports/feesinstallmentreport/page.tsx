@@ -407,6 +407,8 @@ export default function FeeInstallemntReport() {
     //     exportToExcelAll(groupedRows, installments, 'Fee Consolidated Report');
     // };
 
+    const getActiveInstallmentsForTable = () => (selectedCatg === 'transport' ? selectedInstallmentDataall : selectedInstallmentData);
+
     const getColumns = () => {
         // CONSOLIDATE
         if (selectedCatg === 'Consolidate') {
@@ -422,33 +424,35 @@ export default function FeeInstallemntReport() {
             ];
         }
 
-        // DETAILED
-        const cols = [
-            'Sl No',
-            'Student Name',
-            'Admission No',
-            'Class',
-            'Section',
-            'Term',
-            'Payable Amount',
-            'Paid Amount',
-            'Balance',
-            'Concession'
-        ];
+        // TERMWISE (Category / Class with termwise === 1)
+        if (termwise === 1) {
+            return [
+                'Sl No',
+                'Student Name',
+                'Admission No',
+                'Class',
+                'Section',
+                'Term',
+                'Payable Amount',
+                'Paid Amount',
+                'Balance',
+                'Concession'
+            ];
+        }
 
-        selectedInstallmentData.forEach((inst: any) => {
-            const name = inst.ftI_InstallmentName;
+        // DETAILED (Category / Class / Transport)
+        const cols = ['Sl No', 'Roll No', 'Student Name', 'Admission No', 'Class', 'Section', 'Balance', 'Total'];
+
+        getActiveInstallmentsForTable().forEach((inst: any) => {
+            const name = inst.ftI_Name || inst.ftI_InstallmentName || `Inst ${inst.ftI_Id}`;
             cols.push(
-                `${name} Net`,
+                `${name} NetAmount`,
                 `${name} Paid`,
                 `${name} Balance`,
                 `${name} Concession`,
                 `${name} Fine`,
-                `${name} Waiver`,
-                `${name} Opening`,
-                `${name} Net 2`,
-                `${name} Paid 2`,
-                `${name} Balance 2`
+                `${name} Waivedoff`,
+                `${name} OpeningBalance`
             );
         });
 
@@ -461,59 +465,130 @@ export default function FeeInstallemntReport() {
             return reportData.map((row: any) => ({
                 'Sl No': row.slNo,
                 'Terms Name': row.termsName,
-                'Today Paid Count': row.todayPaidCount,
-                'Today Collection': row.todayCollection,
-                'Still Now Paid Count': row.stillNowPaidCount,
-                'Still Now Collection': row.stillNowCollection,
-                'Total Strength': row.totalStrength,
-                Defaulters: row.defaulters
+                'Today Paid Count': Number(row.todayPaidCount ?? 0),
+                'Today Collection': Number(row.todayCollection ?? 0),
+                'Still Now Paid Count': Number(row.stillNowPaidCount ?? 0),
+                'Still Now Collection': Number(row.stillNowCollection ?? 0),
+                'Total Strength': Number(row.totalStrength ?? 0),
+                Defaulters: Number(row.defaulters ?? 0)
             }));
         }
 
-        // DETAILED
-        return reportData.map((row: any, index: number) => {
-            const data: any = {
+        // TERMWISE (Category / Class with termwise === 1)
+        if (termwise === 1) {
+            return reportData.map((row: any, index: number) => ({
                 'Sl No': index + 1,
                 'Student Name': row.studentName,
                 'Admission No': row.admissionNo,
                 Class: row.className,
                 Section: row.section,
                 Term: row.term,
-                'Payable Amount': row.payableAmount,
-                'Paid Amount': row.paidAmount,
-                Balance: row.balanceAmount,
-                Concession: row.concessionAmount
+                'Payable Amount': Number(row.payableAmount ?? 0),
+                'Paid Amount': Number(row.paidAmount ?? 0),
+                Balance: Number(row.balanceAmount ?? 0),
+                Concession: Number(row.concessionAmount ?? 0)
+            }));
+        }
+
+        // DETAILED (Category / Class / Transport)
+        const activeInsts = getActiveInstallmentsForTable();
+        return reportData.map((row: any, index: number) => {
+            const data: any = {
+                'Sl No': index + 1,
+                'Roll No': row.rollNo,
+                'Student Name': row.studentName,
+                'Admission No': row.admNo,
+                Class: row.className,
+                Section: row.sectionName,
+                Balance: Number(row.balance ?? 0),
+                Total: Number(row.total ?? 0)
             };
 
-            selectedInstallmentData.forEach((inst: any) => {
+            activeInsts.forEach((inst: any) => {
                 const instData = row.installments?.[inst.ftI_Id] || {};
-                const name = inst.ftI_InstallmentName;
+                const name = inst.ftI_Name || inst.ftI_InstallmentName || `Inst ${inst.ftI_Id}`;
 
-                data[`${name} Net`] = instData.net || 0;
-                data[`${name} Paid`] = instData.paid || 0;
-                data[`${name} Balance`] = instData.balance || 0;
-                data[`${name} Concession`] = instData.concession || 0;
-                data[`${name} Fine`] = instData.fine || 0;
-                data[`${name} Waiver`] = instData.waiver || 0;
-                data[`${name} Opening`] = instData.opening || 0;
-                data[`${name} Net 2`] = instData.net2 || 0;
-                data[`${name} Paid 2`] = instData.paid2 || 0;
-                data[`${name} Balance 2`] = instData.balance2 || 0;
+                data[`${name} NetAmount`] = Number(instData.net ?? 0);
+                data[`${name} Paid`] = Number(instData.paid ?? 0);
+                data[`${name} Balance`] = Number(instData.balance ?? 0);
+                data[`${name} Concession`] = Number(instData.concession ?? 0);
+                data[`${name} Fine`] = Number(instData.fine ?? 0);
+                data[`${name} Waivedoff`] = Number(instData.waiver ?? 0);
+                data[`${name} OpeningBalance`] = Number(instData.opening ?? 0);
             });
 
             return data;
         });
     };
 
+    const getSumRow = () => {
+        if (!reportData.length) return undefined;
+
+        if (selectedCatg === 'Consolidate') {
+            return {
+                'Sl No': '',
+                'Terms Name': 'Total',
+                'Today Paid Count': reportData.reduce((sum, r) => sum + Number(r.todayPaidCount ?? 0), 0),
+                'Today Collection': reportData.reduce((sum, r) => sum + Number(r.todayCollection ?? 0), 0),
+                'Still Now Paid Count': reportData.reduce((sum, r) => sum + Number(r.stillNowPaidCount ?? 0), 0),
+                'Still Now Collection': reportData.reduce((sum, r) => sum + Number(r.stillNowCollection ?? 0), 0),
+                'Total Strength': reportData.reduce((sum, r) => sum + Number(r.totalStrength ?? 0), 0),
+                Defaulters: reportData.reduce((sum, r) => sum + Number(r.defaulters ?? 0), 0)
+            };
+        }
+
+        if (termwise === 1) {
+            return {
+                'Sl No': '',
+                'Student Name': '',
+                'Admission No': '',
+                Class: '',
+                Section: '',
+                Term: 'Total',
+                'Payable Amount': reportData.reduce((sum, r) => sum + Number(r.payableAmount ?? 0), 0),
+                'Paid Amount': reportData.reduce((sum, r) => sum + Number(r.paidAmount ?? 0), 0),
+                Balance: reportData.reduce((sum, r) => sum + Number(r.balanceAmount ?? 0), 0),
+                Concession: reportData.reduce((sum, r) => sum + Number(r.concessionAmount ?? 0), 0)
+            };
+        }
+
+        const activeInsts = getActiveInstallmentsForTable();
+        const sumRow: Record<string, string | number> = {
+            'Sl No': '',
+            'Roll No': '',
+            'Student Name': '',
+            'Admission No': '',
+            Class: '',
+            Section: 'Total',
+            Balance: reportData.reduce((sum, r) => sum + Number(r.balance ?? 0), 0),
+            Total: reportData.reduce((sum, r) => sum + Number(r.total ?? 0), 0)
+        };
+
+        activeInsts.forEach((inst: any) => {
+            const name = inst.ftI_Name || inst.ftI_InstallmentName || `Inst ${inst.ftI_Id}`;
+            sumRow[`${name} NetAmount`] = reportData.reduce((sum, r) => sum + Number(r.installments?.[inst.ftI_Id]?.net ?? 0), 0);
+            sumRow[`${name} Paid`] = reportData.reduce((sum, r) => sum + Number(r.installments?.[inst.ftI_Id]?.paid ?? 0), 0);
+            sumRow[`${name} Balance`] = reportData.reduce((sum, r) => sum + Number(r.installments?.[inst.ftI_Id]?.balance ?? 0), 0);
+            sumRow[`${name} Concession`] = reportData.reduce((sum, r) => sum + Number(r.installments?.[inst.ftI_Id]?.concession ?? 0), 0);
+            sumRow[`${name} Fine`] = reportData.reduce((sum, r) => sum + Number(r.installments?.[inst.ftI_Id]?.fine ?? 0), 0);
+            sumRow[`${name} Waivedoff`] = reportData.reduce((sum, r) => sum + Number(r.installments?.[inst.ftI_Id]?.waiver ?? 0), 0);
+            sumRow[`${name} OpeningBalance`] = reportData.reduce((sum, r) => sum + Number(r.installments?.[inst.ftI_Id]?.opening ?? 0), 0);
+        });
+
+        return sumRow;
+    };
+
     const handleExportAlltype = () => {
         const rows = getRows();
-        exportToExcelInstallmentReport(rows, `${selectedCatg}_Fee_Report`);
+        const sumRow = getSumRow();
+        exportToExcelInstallmentReport(sumRow ? [...rows, sumRow] : rows, `${selectedCatg}_Fee_Report`);
     };
     const handlePrintAlltype = () => {
         const columns = getColumns();
         const rows = getRows();
+        const sumRow = getSumRow();
 
-        printTableInstallmentReport(columns, rows);
+        printTableInstallmentReport(columns, rows, sumRow);
     };
 
     const selectedCatg = watch('catg');
@@ -1277,16 +1352,16 @@ export default function FeeInstallemntReport() {
     };
 
     const renderInstallmentTotalsFooter = (installmentsList: typeof selectedInstallmentData) => (
-        <tfoot className='bg-gray-100 font-bold'>
+        <tfoot className='border-gray-300 border-t-2 bg-gray-100 font-bold'>
             <tr>
                 <td colSpan={6} className='border px-2 py-2 text-right'>
-                    Total:
+                    Total
                 </td>
                 <td className='border px-2 py-2 text-right'>
-                    {reportData.reduce((sum, row) => sum + Number(row.balance ?? 0), 0).toLocaleString()}
+                    {reportData.reduce((sum, row) => sum + Number(row.balance ?? 0), 0).toLocaleString('en-IN')}
                 </td>
                 <td className='border px-2 py-2 text-right'>
-                    {reportData.reduce((sum, row) => sum + Number(row.total ?? 0), 0).toLocaleString()}
+                    {reportData.reduce((sum, row) => sum + Number(row.total ?? 0), 0).toLocaleString('en-IN')}
                 </td>
                 {installmentsList.map((inst) => {
                     const instTotals = reportData.reduce(
@@ -1313,13 +1388,13 @@ export default function FeeInstallemntReport() {
                     );
                     return (
                         <React.Fragment key={`total-${inst.ftI_Id}`}>
-                            <td className='border px-2 py-2 text-right'>{instTotals.net.toLocaleString()}</td>
-                            <td className='border px-2 py-2 text-right'>{instTotals.paid.toLocaleString()}</td>
-                            <td className='border px-2 py-2 text-right'>{instTotals.balance.toLocaleString()}</td>
-                            <td className='border px-2 py-2 text-right'>{instTotals.concession.toLocaleString()}</td>
-                            <td className='border px-2 py-2 text-right'>{instTotals.fine.toLocaleString()}</td>
-                            <td className='border px-2 py-2 text-right'>{instTotals.waiver.toLocaleString()}</td>
-                            <td className='border px-2 py-2 text-right'>{instTotals.opening.toLocaleString()}</td>
+                            <td className='border px-2 py-2 text-right'>{instTotals.net.toLocaleString('en-IN')}</td>
+                            <td className='border px-2 py-2 text-right'>{instTotals.paid.toLocaleString('en-IN')}</td>
+                            <td className='border px-2 py-2 text-right'>{instTotals.balance.toLocaleString('en-IN')}</td>
+                            <td className='border px-2 py-2 text-right'>{instTotals.concession.toLocaleString('en-IN')}</td>
+                            <td className='border px-2 py-2 text-right'>{instTotals.fine.toLocaleString('en-IN')}</td>
+                            <td className='border px-2 py-2 text-right'>{instTotals.waiver.toLocaleString('en-IN')}</td>
+                            <td className='border px-2 py-2 text-right'>{instTotals.opening.toLocaleString('en-IN')}</td>
                         </React.Fragment>
                     );
                 })}
@@ -2705,15 +2780,15 @@ export default function FeeInstallemntReport() {
                                                                                     )
                                                                                     .toLocaleString('en-IN')}
                                                                             </td>
-                                                                            <td className='whitespace-nowrap px-4 py-3 text-center'>
-                                                                                <span className='rounded-full bg-yellow-100 px-2 py-1 font-medium text-xs text-yellow-800'>
-                                                                                    Pending:{' '}
-                                                                                    {
-                                                                                        reportData.filter(
-                                                                                            (item) => Number(item.balanceAmount ?? 0) > 0
-                                                                                        ).length
-                                                                                    }
-                                                                                </span>
+                                                                            <td className='whitespace-nowrap px-4 py-3 text-right'>
+                                                                                ₹
+                                                                                {reportData
+                                                                                    .reduce(
+                                                                                        (sum, item) =>
+                                                                                            sum + Number(item.concessionAmount ?? 0),
+                                                                                        0
+                                                                                    )
+                                                                                    .toLocaleString('en-IN')}
                                                                             </td>
                                                                         </tr>
                                                                     </tfoot>
