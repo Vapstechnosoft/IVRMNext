@@ -28,7 +28,7 @@ export default function UpdateCollegeMasterCasteForm({ selectedRow, onSuccess, c
     const { data: rowDetailsResponse, isLoading: isLoadingDetails } = useCollegeMasterCasteById(casteId);
     const { mutateAsync: saveCaste } = useSaveCollegeMasterCaste();
 
-    const categoryList = initialResponse?.data?.mastercastename || initialResponse?.mastercastename || [];
+    const categoryList = initialResponse?.data?.allname || initialResponse?.data?.Allname || initialResponse?.data?.mastercastename || initialResponse?.mastercastename || [];
 
     const {
         register,

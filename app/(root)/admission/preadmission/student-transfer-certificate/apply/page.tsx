@@ -372,7 +372,11 @@ export default function StudentTCApplyPage() {
                     });
 
                     // --- 1. Dues Check ---
-                    const feeDueAmount = actualData.fee_Due_Amnt || 0;
+                    const feeDueAmount =
+                        actualData.fee_Due_Amnt ||
+                        resolvedStudentList[0]?.fss_tobepaid ||
+                        resolvedStudentListById[0]?.fss_tobepaid ||
+                        0;
                     const libraryDueCount = actualData.library_Due_Amnt || 0;
                     const pdaDueAmount = actualData.pdA_Due || 0;
 
@@ -382,11 +386,11 @@ export default function StudentTCApplyPage() {
                         actualData.admissioncongigurationList?.[0] ||
                         actualData.transnumconfigsettings?.[0];
 
-                    // IF admC_TCAllowBalanceFlg is 0, it means balance is NOT allowed (paymentTcFlag = 1)
-                    // IF it is 1, balance IS allowed (paymentTcFlag = 0)
-                    const paymentTcFlag = config?.transnumconfigsettings_Payment_TC_Flag ?? (config?.admC_TCAllowBalanceFlg === 0 ? 1 : 0);
+                    // IF admC_TCAllowBalanceFlg is 1, balance IS allowed (paymentTcFlag = 0)
+                    // Otherwise (0 or not present), default to checking dues (paymentTcFlag = 1)
+                    const paymentTcFlag = config?.transnumconfigsettings_Payment_TC_Flag ?? (config?.admC_TCAllowBalanceFlg === 1 ? 0 : 1);
                     const libraryTcFlag =
-                        config?.transnumconfigsettings_Library_TC_Flag ?? (config?.asC_LibraryAllowBalanceFlg === 0 ? 1 : 0);
+                        config?.transnumconfigsettings_Library_TC_Flag ?? (config?.asC_LibraryAllowBalanceFlg === 1 ? 0 : 1);
 
                     let blockMessage = '';
 

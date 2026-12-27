@@ -17,7 +17,7 @@ export const schemeNameColumns: ColumnDef<IClgSubjectSchemeName>[] = [
     {
         accessorKey: 'acsS_SchmeName',
         header: () => <div className='text-center font-bold text-black'>Scheme Name</div>,
-        cell: ({ row }) => <div className='text-left font-medium'>{row.original.acsS_SchmeName}</div>,
+        cell: ({ row }) => <div className='text-center font-medium'>{row.original.acsS_SchmeName}</div>,
     },
     {
         id: 'actions',

@@ -57,16 +57,19 @@ export function FilterForm({ initialData, onSubmit, onReset }: FilterFormProps) 
     const watchClass = form.watch('asmcL_Id');
     const watchSection = form.watch('ASMC_Id');
 
-    // Triggered when basic filters change to fetch students
+    // Triggered when Academic Year, Class, and Section are selected to fetch matching students
     useEffect(() => {
         const fetchStudents = async () => {
-            if (!watchYear) return;
+            if (!watchYear || !watchClass || !watchSection) {
+                setStudentList([]);
+                return;
+            }
 
             try {
                 const payload = {
                     ASMAY_Id: Number.parseInt(watchYear),
-                    ASMCL_Id: watchClass ? Number.parseInt(watchClass) : undefined,
-                    ASMC_Id: watchSection ? Number.parseInt(watchSection) : undefined
+                    ASMCL_Id: Number.parseInt(watchClass),
+                    ASMC_Id: Number.parseInt(watchSection)
                 };
 
                 const response = await searchMutation.mutateAsync(payload);
@@ -82,20 +85,12 @@ export function FilterForm({ initialData, onSubmit, onReset }: FilterFormProps) 
         fetchStudents();
     }, [watchYear, watchClass, watchSection]);
 
-    // Handle initial year change student load (getACS)
+    // Trigger getACS on year change without overwriting filtered studentList
     useEffect(() => {
         if (watchYear) {
-            const fetchAcsStudents = async () => {
-                try {
-                    const response = await acsMutation.mutateAsync(Number.parseInt(watchYear));
-                    const data = (response?.data || response) as any;
-                    const studentData = data.studentlist || data.studentList || [];
-                    setStudentList(Array.isArray(studentData) ? studentData : []);
-                } catch (error) {
-                    console.error('getACS failed:', error);
-                }
-            };
-            fetchAcsStudents();
+            acsMutation.mutateAsync(Number.parseInt(watchYear)).catch((error) => {
+                console.error('getACS failed:', error);
+            });
         }
     }, [watchYear]);
 

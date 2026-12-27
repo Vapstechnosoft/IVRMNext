@@ -17,7 +17,7 @@ export const combinationColumns: ColumnDef<IClgMasterCombination>[] = [
     {
         accessorKey: 'admcB_NAME',
         header: () => <div className='text-center font-bold text-black'>Combination Name</div>,
-        cell: ({ row }) => <div className='text-left font-medium'>{row.original.admcB_NAME}</div>,
+        cell: ({ row }) => <div className='text-center font-medium'>{row.original.admcB_NAME}</div>,
     },
     {
         id: 'actions',

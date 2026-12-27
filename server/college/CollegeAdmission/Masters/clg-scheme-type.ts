@@ -1,12 +1,19 @@
 'use server';
 
 import { api } from '@/lib/apiService';
+import { auth } from '@/lib/auth';
 
 const BASE_URL = '/CLGSubjectSchemeType';
 
+async function getMiId() {
+    const session = (await auth()) as any;
+    return Number(session?.mi_id || session?.user?.mi_id || 69);
+}
+
 export async function getSchemeTypes() {
     try {
-        return await api.get<any>('college', `${BASE_URL}/`);
+        const miId = await getMiId();
+        return await api.post<any>('college', `${BASE_URL}/getschema`, { MI_Id: miId, mI_Id: miId });
     } catch (error) {
         console.error('[Server] getSchemeTypes error:', error);
         return { success: false, message: 'Failed to fetch scheme types' } as any;
@@ -14,16 +21,19 @@ export async function getSchemeTypes() {
 }
 
 export async function saveSchemeType(data: any) {
-    return await api.post<any>('college', `${BASE_URL}/savetype`, data);
+    const miId = data?.MI_Id || data?.mI_Id || (await getMiId());
+    return await api.post<any>('college', `${BASE_URL}/savetype`, { ...data, MI_Id: miId, mI_Id: miId });
 }
 
 export async function toggleSchemeType(data: any) {
-    return await api.post<any>('college', `${BASE_URL}/activedeactivebatch`, data);
+    const miId = data?.MI_Id || data?.mI_Id || (await getMiId());
+    return await api.post<any>('college', `${BASE_URL}/activedeactivebatch`, { ...data, MI_Id: miId, mI_Id: miId });
 }
 
 export async function getSchemeNames() {
     try {
-        return await api.get<any>('college', `${BASE_URL}/getsubject`);
+        const miId = await getMiId();
+        return await api.post<any>('college', `${BASE_URL}/getsubject`, { MI_Id: miId, mI_Id: miId });
     } catch (error) {
         console.error('[Server] getSchemeNames error:', error);
         return { success: false, message: 'Failed to fetch scheme names' } as any;
@@ -31,16 +41,19 @@ export async function getSchemeNames() {
 }
 
 export async function saveSchemeName(data: any) {
-    return await api.post<any>('college', `${BASE_URL}/savename`, data);
+    const miId = data?.MI_Id || data?.mI_Id || (await getMiId());
+    return await api.post<any>('college', `${BASE_URL}/savename`, { ...data, MI_Id: miId, mI_Id: miId });
 }
 
 export async function toggleSchemeName(data: any) {
-    return await api.post<any>('college', `${BASE_URL}/activedeactivebatch1`, data);
+    const miId = data?.MI_Id || data?.mI_Id || (await getMiId());
+    return await api.post<any>('college', `${BASE_URL}/activedeactivebatch1`, { ...data, MI_Id: miId, mI_Id: miId });
 }
 
 export async function getCombinations() {
     try {
-        return await api.get<any>('college', `${BASE_URL}/getcombination?pageid=2`);
+        const miId = await getMiId();
+        return await api.post<any>('college', `${BASE_URL}/getcombination`, { MI_Id: miId, mI_Id: miId });
     } catch (error) {
         console.error('[Server] getCombinations error:', error);
         return { success: false, message: 'Failed to fetch combinations' } as any;
@@ -48,9 +61,11 @@ export async function getCombinations() {
 }
 
 export async function saveCombination(data: any) {
-    return await api.post<any>('college', `${BASE_URL}/savecombination`, data);
+    const miId = data?.MI_Id || data?.mI_Id || (await getMiId());
+    return await api.post<any>('college', `${BASE_URL}/savecombination`, { ...data, MI_Id: miId, mI_Id: miId });
 }
 
 export async function toggleCombination(data: any) {
-    return await api.post<any>('college', `${BASE_URL}/activedeactivecomb`, data);
+    const miId = data?.MI_Id || data?.mI_Id || (await getMiId());
+    return await api.post<any>('college', `${BASE_URL}/activedeactivecomb`, { ...data, MI_Id: miId, mI_Id: miId });
 }
