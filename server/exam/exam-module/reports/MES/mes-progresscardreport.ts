@@ -1,6 +1,18 @@
 'use server';
 
 import { api } from '@/lib/apiService';
+import { auth } from '@/lib/auth';
+
+interface MESProgressCardReportRequest {
+    mI_Id?: number;
+    asmaY_Id: number;
+    asmcL_Id: number;
+    asmS_Id: number;
+    emE_Id: number;
+    amsT_Ids: string;
+    fromDate: string;
+    toDate: string;
+}
 
 /**
  * MES Progress Card Report Server Actions
@@ -16,45 +28,26 @@ export async function getStudents(data: any) {
     return await api.post<any>('exam', url, data);
 }
 
-export async function getExamReport(data: any) {
-    const endpoints = [
-        '/individual_exam_report_card/exam_report_card',
-        '/BaldwinAllReport/savedetails',
-        '/JSHSExamReports_/nds_6_8_report',
-        '/JSHSExamReports_/promotion_report_card',
-        '/JSHSExamReportsFacade/promotion_report_card',
-        '/JSHSExamReports/GetStudentDetails',
-        '/BaldwinAllReport/studentDetails'
-    ];
+export async function getExamReport(data: MESProgressCardReportRequest) {
+    const session = await auth();
+    const mI_Id = Number(data.mI_Id || session?.mi_id || session?.user?.mi_id || (session as any)?.user?.mI_Id || 0);
 
-    let lastResponse: any = null;
-
-    for (const ep of endpoints) {
-        try {
-            console.log(`[MES getExamReport] Attempting POST to: ${ep}`);
-            const response = await api.post<any>('exam', ep, data);
-            lastResponse = response;
-            const resData = response?.data || response;
-            const hasDetails =
-                (resData?.getsavedetails && resData.getsavedetails.length > 0) ||
-                (resData?.savelist && resData.savelist.length > 0) ||
-                (resData?.getstudentmarksdetails && resData.getstudentmarksdetails.length > 0) ||
-                (resData?.getstudentdetails && resData.getstudentdetails.length > 0) ||
-                (resData?.studentdetails && resData.studentdetails.length > 0) ||
-                (resData?.studentlist && resData.studentlist.length > 0) ||
-                (resData?.list && resData.list.length > 0) ||
-                (Array.isArray(resData) && resData.length > 0);
-
-            if (hasDetails) {
-                console.log(`[MES getExamReport] Found records from endpoint: ${ep}`);
-                return response;
-            }
-        } catch (err) {
-            console.warn(`[MES getExamReport] POST ${ep} failed:`, err);
-        }
+    if (!mI_Id) {
+        throw new Error('Institution ID is required to generate the progress card');
     }
 
-    return lastResponse || { success: false, data: null, message: 'No records found' };
+    const payload: MESProgressCardReportRequest = {
+        mI_Id,
+        asmaY_Id: data.asmaY_Id,
+        asmcL_Id: data.asmcL_Id,
+        asmS_Id: data.asmS_Id,
+        emE_Id: data.emE_Id,
+        amsT_Ids: data.amsT_Ids,
+        fromDate: data.fromDate,
+        toDate: data.toDate
+    };
+
+    return await api.post<any>('exam', '/individual_exam_report_card/exam_report_card', payload);
 }
 
 export async function onchangeYear(data: any) {
