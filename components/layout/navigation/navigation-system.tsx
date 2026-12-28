@@ -40,6 +40,8 @@ const AuraGlow = () => (
     />
 );
 
+const SHOW_AI_CAREER_GUIDANCE = process.env.NEXT_PUBLIC_ENABLE_AI_CAREER_GUIDANCE?.trim().toLowerCase() === 'true';
+
 const DEFAULT_AI_EDGE_MODULE = {
     id: 50005,
     name: 'AI Edge',
@@ -87,14 +89,18 @@ const DEFAULT_AI_EDGE_MODULE = {
                             title: 'AI Doubt Resolver',
                             description: 'Resolve academic doubts using AI'
                         },
-                        {
-                            id: 6,
-                            name: 'AI Career Guidance',
-                            icon: 'GraduationCap',
-                            url: '/iframe/ai-career-guidance',
-                            title: 'AI Career Guidance',
-                            description: 'Explore personalized career paths, streams, entrance exams, and roadmaps using AI'
-                        },
+                        ...(SHOW_AI_CAREER_GUIDANCE
+                            ? [
+                                {
+                                    id: 6,
+                                    name: 'AI Career Guidance',
+                                    icon: 'GraduationCap',
+                                    url: '/iframe/ai-career-guidance',
+                                    title: 'AI Career Guidance',
+                                    description: 'Explore personalized career paths, streams, entrance exams, and roadmaps using AI'
+                                }
+                            ]
+                            : []),
                         {
                             id: 7,
                             name: 'AI Revision Assistant',
@@ -155,28 +161,32 @@ function resolveActiveModule(
     const lowerPath = (currentPathname || '').toLowerCase();
     const isStudentOrAdminPortal = isStudentOrAdminSession || lowerPath.includes('/studentportal') || lowerPath.includes('/school-admin');
 
-    // Ensure AI Career Guidance (all portals) and Psychometric Test (Student & Admin portals) are present in AI Edge
+    // Ensure AI Career Guidance (uat1 only) and Psychometric Test (Student & Admin portals) are present in AI Edge
     return {
         ...found,
         menu: found.menu?.map((menu: any, mIdx: number) =>
             mIdx === 0
                 ? {
-                      ...menu,
-                      sub_menu: menu.sub_menu?.map((sub: any, sIdx: number) => {
-                          if (sIdx !== 0) return sub;
-                          let pages = sub.pages || [];
-                          if (!pages.some((p: any) => p.url?.includes('ai-career-guidance'))) {
-                              pages = [...pages, AI_CAREER_GUIDANCE_PAGE];
-                          }
-                          if (!pages.some((p: any) => p.url?.includes('ai-revision-assistant'))) {
-                              pages = [...pages, AI_REVISION_ASSISTANT_PAGE];
-                          }
-                          if (isStudentOrAdminPortal && !pages.some((p: any) => p.url?.includes('psychometric-test'))) {
-                              pages = [...pages, STUDENT_PSYCHOMETRIC_PAGE];
-                          }
-                          return { ...sub, pages };
-                      })
-                  }
+                    ...menu,
+                    sub_menu: menu.sub_menu?.map((sub: any, sIdx: number) => {
+                        if (sIdx !== 0) return sub;
+                        let pages = sub.pages || [];
+                        if (SHOW_AI_CAREER_GUIDANCE) {
+                            if (!pages.some((p: any) => p.url?.includes('ai-career-guidance'))) {
+                                pages = [...pages, AI_CAREER_GUIDANCE_PAGE];
+                            }
+                        } else {
+                            pages = pages.filter((p: any) => !p.url?.includes('ai-career-guidance'));
+                        }
+                        if (!pages.some((p: any) => p.url?.includes('ai-revision-assistant'))) {
+                            pages = [...pages, AI_REVISION_ASSISTANT_PAGE];
+                        }
+                        if (isStudentOrAdminPortal && !pages.some((p: any) => p.url?.includes('psychometric-test'))) {
+                            pages = [...pages, STUDENT_PSYCHOMETRIC_PAGE];
+                        }
+                        return { ...sub, pages };
+                    })
+                }
                 : menu
         )
     };
@@ -530,8 +540,8 @@ export function NavigationSystem() {
                                                 isActive
                                                     ? 'text-orange-600'
                                                     : isDigitalSignage
-                                                      ? 'text-orange-500'
-                                                      : 'text-gray-500 hover:text-orange-600'
+                                                        ? 'text-orange-500'
+                                                        : 'text-gray-500 hover:text-orange-600'
                                             )}
                                             onMouseEnter={() => setHoveredModule(module.name)}
                                             onClick={() => handleModuleClick(module.name)}>
@@ -545,8 +555,8 @@ export function NavigationSystem() {
                                                     isActive
                                                         ? 'bg-orange-500 text-white shadow-[0_4px_12px_rgba(255,100,0,0.3)]'
                                                         : isDigitalSignage
-                                                          ? 'bg-orange-100 text-orange-500'
-                                                          : 'bg-gray-100/50 text-gray-400 group-hover:bg-orange-100 group-hover:text-orange-500'
+                                                            ? 'bg-orange-100 text-orange-500'
+                                                            : 'bg-gray-100/50 text-gray-400 group-hover:bg-orange-100 group-hover:text-orange-500'
                                                 )}>
                                                 {IconComponent && <IconComponent className='h-3.5 w-3.5' />}
                                             </motion.div>
@@ -557,8 +567,8 @@ export function NavigationSystem() {
                                                     isActive
                                                         ? 'text-orange-600'
                                                         : isDigitalSignage
-                                                          ? 'text-orange-500'
-                                                          : 'text-gray-600 group-hover:text-orange-600'
+                                                            ? 'text-orange-500'
+                                                            : 'text-gray-600 group-hover:text-orange-600'
                                                 )}>
                                                 {module.name}
                                             </span>
@@ -671,9 +681,9 @@ export function NavigationSystem() {
                                                                                         className={cn(
                                                                                             'group/item flex items-center justify-between gap-2 pr-2 text-left text-[#555] text-[14px] transition-all hover:font-bold hover:text-orange-600',
                                                                                             hoveredSubMenu?.subMenuName === subMenu.name &&
-                                                                                                'font-bold text-orange-600',
+                                                                                            'font-bold text-orange-600',
                                                                                             subMenu.name === 'Digital Signage' &&
-                                                                                                'font-bold text-orange-500'
+                                                                                            'font-bold text-orange-500'
                                                                                         )}
                                                                                         onMouseEnter={() =>
                                                                                             setHoveredSubMenu({
@@ -706,7 +716,7 @@ export function NavigationSystem() {
                                                                                             className={cn(
                                                                                                 'h-3 w-3 opacity-0 transition-opacity group-hover:opacity-100',
                                                                                                 hoveredSubMenu?.subMenuName ===
-                                                                                                    subMenu.name && 'opacity-100'
+                                                                                                subMenu.name && 'opacity-100'
                                                                                             )}
                                                                                         />
                                                                                     </button>

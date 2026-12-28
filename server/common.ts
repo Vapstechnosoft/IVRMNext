@@ -494,6 +494,7 @@ export async function getUserAccessibleModules() {
             roleType.includes('STUDENT') ||
             Number((session as any)?.amst_id || 0) > 0;
         const showPsychometricTest = isStudent || isAdmin;
+        const showAiCareerGuidance = process.env.NEXT_PUBLIC_ENABLE_AI_CAREER_GUIDANCE?.trim().toLowerCase() === 'true';
 
         const aiEdgeModule = {
             id: 50005,
@@ -542,14 +543,18 @@ export async function getUserAccessibleModules() {
                                     title: 'AI Doubt Resolver',
                                     description: 'Resolve academic doubts using AI'
                                 },
-                                {
-                                    id: 6,
-                                    name: 'AI Career Guidance',
-                                    icon: 'GraduationCap',
-                                    url: '/iframe/ai-career-guidance',
-                                    title: 'AI Career Guidance',
-                                    description: 'Explore personalized career paths, streams, entrance exams, and roadmaps using AI'
-                                },
+                                ...(showAiCareerGuidance
+                                    ? [
+                                          {
+                                              id: 6,
+                                              name: 'AI Career Guidance',
+                                              icon: 'GraduationCap',
+                                              url: '/iframe/ai-career-guidance',
+                                              title: 'AI Career Guidance',
+                                              description: 'Explore personalized career paths, streams, entrance exams, and roadmaps using AI'
+                                          }
+                                      ]
+                                    : []),
                                 {
                                     id: 7,
                                     name: 'AI Revision Assistant',

@@ -13,6 +13,8 @@ import { usePathname, useRouter } from 'next/navigation';
 import * as React from 'react';
 import { setNavigationContext } from './navigation-context';
 
+const SHOW_AI_CAREER_GUIDANCE = process.env.NEXT_PUBLIC_ENABLE_AI_CAREER_GUIDANCE?.trim().toLowerCase() === 'true';
+
 export function OperationTools() {
     const [isOpen, setIsOpen] = React.useState(false);
     const [searchQuery, setSearchQuery] = React.useState('');
@@ -79,18 +81,22 @@ export function OperationTools() {
                           sub_menu: menu.sub_menu?.map((sub: any, sIdx: number) => {
                               if (sIdx !== 0) return sub;
                               let pages = sub.pages || [];
-                              if (!pages.some((p: any) => p.url?.includes('ai-career-guidance'))) {
-                                  pages = [
-                                      ...pages,
-                                      {
-                                          id: 6,
-                                          name: 'AI Career Guidance',
-                                          icon: 'GraduationCap',
-                                          url: '/iframe/ai-career-guidance',
-                                          title: 'AI Career Guidance',
-                                          description: 'Explore personalized career paths, streams, entrance exams, and roadmaps using AI'
-                                      }
-                                  ];
+                              if (SHOW_AI_CAREER_GUIDANCE) {
+                                  if (!pages.some((p: any) => p.url?.includes('ai-career-guidance'))) {
+                                      pages = [
+                                          ...pages,
+                                          {
+                                              id: 6,
+                                              name: 'AI Career Guidance',
+                                              icon: 'GraduationCap',
+                                              url: '/iframe/ai-career-guidance',
+                                              title: 'AI Career Guidance',
+                                              description: 'Explore personalized career paths, streams, entrance exams, and roadmaps using AI'
+                                          }
+                                      ];
+                                  }
+                              } else {
+                                  pages = pages.filter((p: any) => !p.url?.includes('ai-career-guidance'));
                               }
                               if (!pages.some((p: any) => p.url?.includes('ai-revision-assistant'))) {
                                   pages = [
