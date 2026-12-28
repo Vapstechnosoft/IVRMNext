@@ -14,6 +14,8 @@ import {
     useGetStudentNamesByYear,
     useStudentAchievementInitialData
 } from '@/hooks/admission/preadmission/useStudentAchievementReport';
+
+import { useAcademicYearDropdown, useMasterClassDropdown, useMasterSectionDropdown } from '@/hooks/admission/preadmission/useMasters';
 import { cn } from '@/lib/utils';
 import type {
     IAchievementClassOption,
@@ -212,7 +214,10 @@ function PaginationBar({ currentPage, totalPages, totalItems, itemsPerPage, onPa
 
 export default function StudentAchievementReportPage() {
     // Initial data query (StudentAchievementReport/getdata/1)
-    const { data: initialResponse, isLoading: isInitialLoading, refetchAll } = useStudentAchievementInitialData(1);
+    const { isLoading: isInitialLoading, refetchAll } = useStudentAchievementInitialData(1);
+    const { data: academicYearResponse, isLoading: isAcademicYearLoading, refetchAll: refetchAcademicYear } = useAcademicYearDropdown();
+    const { data: masterClassResponse, isLoading: isClassLoading, refetchAll: refetchMasterClass } = useMasterClassDropdown();
+    const { data: masterSectionResponse, isLoading: isSectionLoading, refetchAll: refetchMasterSection } = useMasterSectionDropdown();
 
     // Mutations
     const getStudentNamesMutation = useGetStudentNamesByYear();
@@ -271,15 +276,26 @@ export default function StudentAchievementReportPage() {
         }
     }, []);
 
-    // Populate dropdown lists from initial data response
+    // Populate Academic Year dropdown from master academic year data source
     useEffect(() => {
-        if (!initialResponse) return;
+        if (!academicYearResponse) return;
 
-        const payload = unwrapPayload<Record<string, unknown>>(initialResponse);
-        setYearList(toArray<IAchievementYearOption>(payload.allAcademicYear));
-        setClassList(toArray<IAchievementClassOption>(payload.allClass));
-        setSectionList(toArray<IAchievementSectionOption>(payload.allSection));
-    }, [initialResponse]);
+        setYearList(toArray<IAchievementYearOption>(academicYearResponse.data));
+    }, [academicYearResponse]);
+
+    // Populate Class dropdown from master class data source
+    useEffect(() => {
+        if (!masterClassResponse) return;
+
+        setClassList(toArray<IAchievementClassOption>(masterClassResponse.data));
+    }, [masterClassResponse]);
+
+    // Populate Section dropdown from master section data source
+    useEffect(() => {
+        if (!masterSectionResponse) return;
+
+        setSectionList(toArray<IAchievementSectionOption>(masterSectionResponse.data));
+    }, [masterSectionResponse]);
 
     // Filtered & sorted rows
     const filteredStudents = useMemo(() => {
@@ -480,7 +496,7 @@ export default function StudentAchievementReportPage() {
         setSortField('');
         setSortDirection('asc');
         setCurrentPage(1);
-        await refetchAll();
+        await Promise.all([refetchAll(), refetchAcademicYear(), refetchMasterClass(), refetchMasterSection()]);
     };
 
     // Export selected rows to Excel (matching exportToExcel)
@@ -527,7 +543,17 @@ export default function StudentAchievementReportPage() {
             Achievement: user.achivement ?? ''
         }));
 
-        const worksheet = XLSX.utils.json_to_sheet(sheetRows, { origin: 'A2' });
+        // Sanjoy code
+        // const worksheet = XLSX.utils.json_to_sheet(sheetRows, { origin: 'A2' });
+
+        // Student Achievement code
+        const worksheet = XLSX.utils.aoa_to_sheet([[]]);
+
+        XLSX.utils.sheet_add_json(worksheet, sheetRows, {
+            origin: 'A2',
+            skipHeader: true
+        });
+
         XLSX.utils.sheet_add_aoa(worksheet, [['Student Achievement Report']], { origin: 'A1' });
         XLSX.utils.sheet_add_aoa(worksheet, [[`Date:${todayStr} UserName: ${userName} ${copyrightText}`.trim()]], {
             origin: `A${sheetRows.length + 3}`
@@ -538,7 +564,13 @@ export default function StudentAchievementReportPage() {
         XLSX.writeFile(workbook, `StudentAchievementReport_${format(new Date(), 'ddMMyyyy')}.xlsx`);
     };
 
-    const isFormBusy = isInitialLoading || getStudentNamesMutation.isPending || getReportMutation.isPending;
+    const isFormBusy =
+        isInitialLoading ||
+        isAcademicYearLoading ||
+        isClassLoading ||
+        isSectionLoading ||
+        getStudentNamesMutation.isPending ||
+        getReportMutation.isPending;
 
     return (
         <div className='min-h-screen'>
@@ -587,7 +619,7 @@ export default function StudentAchievementReportPage() {
                                                     fetchStudentNames(value, asmcLId, asmCId);
                                                 }
                                             }}
-                                            disabled={isInitialLoading}>
+                                            disabled={isAcademicYearLoading}>
                                             <SelectTrigger>
                                                 <SelectValue placeholder='--Select--' />
                                             </SelectTrigger>
@@ -619,7 +651,7 @@ export default function StudentAchievementReportPage() {
                                                     fetchStudentNames(asmaYId, value, asmCId);
                                                 }
                                             }}
-                                            disabled={isInitialLoading}>
+                                            disabled={isClassLoading}>
                                             <SelectTrigger>
                                                 <SelectValue placeholder='--Select--' />
                                             </SelectTrigger>
@@ -646,7 +678,7 @@ export default function StudentAchievementReportPage() {
                                                 setAsmCId(value);
                                                 fetchStudentNames(asmaYId, asmcLId, value);
                                             }}
-                                            disabled={isInitialLoading}>
+                                            disabled={isSectionLoading}>
                                             <SelectTrigger>
                                                 <SelectValue placeholder='--Select--' />
                                             </SelectTrigger>
