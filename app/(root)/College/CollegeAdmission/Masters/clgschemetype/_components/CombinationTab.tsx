@@ -31,7 +31,13 @@ function CombinationTabContent({ response, isLoading, error }: { response: any; 
     const { openAddForm } = useFormContext<IClgMasterCombination>();
     const [searchQuery] = useQueryState(tableSearchVariables.search, parseAsString.withDefault(''));
 
-    const dataList = Array.isArray(response?.data?.getdetails) ? response.data.getdetails : [];
+    const dataList = Array.isArray(response?.getdetails)
+        ? response.getdetails
+        : Array.isArray(response?.combinationlist)
+          ? response.combinationlist
+          : Array.isArray(response?.data?.getdetails)
+            ? response.data.getdetails
+            : [];
 
     const filteredData = useMemo(() => {
         if (!searchQuery) return dataList;

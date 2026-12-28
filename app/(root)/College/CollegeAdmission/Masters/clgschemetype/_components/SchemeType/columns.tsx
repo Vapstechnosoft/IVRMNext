@@ -17,7 +17,7 @@ export const schemeTypeColumns: ColumnDef<IClgSubjectSchemeType>[] = [
     {
         accessorKey: 'acsT_SchmeType',
         header: () => <div className='text-center font-bold text-black'>Scheme Type</div>,
-        cell: ({ row }) => <div className='text-left font-medium'>{row.original.acsT_SchmeType}</div>,
+        cell: ({ row }) => <div className='text-center font-medium'>{row.original.acsT_SchmeType}</div>,
     },
     {
         id: 'actions',

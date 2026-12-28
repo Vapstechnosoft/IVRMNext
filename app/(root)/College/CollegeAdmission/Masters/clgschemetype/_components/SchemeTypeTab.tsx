@@ -31,7 +31,13 @@ function SchemeTypeTabContent({ response, isLoading, error }: { response: any; i
     const { openAddForm } = useFormContext<IClgSubjectSchemeType>();
     const [searchQuery] = useQueryState(tableSearchVariables.search, parseAsString.withDefault(''));
 
-    const dataList = Array.isArray(response?.data?.schelist) ? response.data.schelist : [];
+    const dataList = Array.isArray(response?.schelist)
+        ? response.schelist
+        : Array.isArray(response?.typelist)
+          ? response.typelist
+          : Array.isArray(response?.data?.schelist)
+            ? response.data.schelist
+            : [];
 
     const filteredData = useMemo(() => {
         if (!searchQuery) return dataList;
