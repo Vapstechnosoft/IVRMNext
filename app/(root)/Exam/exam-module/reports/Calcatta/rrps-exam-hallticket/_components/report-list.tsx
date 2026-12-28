@@ -15,7 +15,7 @@ interface ReportListProps {
 
 export const ReportList = ({ data, params }: ReportListProps) => {
     const printRef = useRef<HTMLDivElement>(null);
-    const { reportFormat, accyear, examname } = params ?? {};
+    const { accyear, examname } = params ?? {};
 
     const { datareport: mainList = [], subarray: subList = [] } = data ?? {};
 
@@ -38,48 +38,7 @@ export const ReportList = ({ data, params }: ReportListProps) => {
     // Helper: subjects for a student
     const getStudentSubjects = (studentId: number) => (subList || []).filter((s: any) => s.amsT_Id === studentId);
 
-    // ── Format 1 – Grid View (daily) ─────────────────────────────────────────
-    // Matches: ng-show="dailybtedates == 'daily'"
-    // Shows logo + heading + table listing all students
-    const renderFormat1 = () => (
-        <div className='bg-white p-4'>
-            {/* School logo */}
-            <div className='mb-4 text-center'>
-                <Logo className='mx-auto justify-center' />
-                <h3 className='mt-2 font-bold text-2xl'>Hall Ticket Report {accyear}</h3>
-            </div>
-
-            {/* Student listing table */}
-            <table className='w-full border-collapse border border-black text-base'>
-                <thead>
-                    <tr className='bg-gray-100'>
-                        <th className='border border-black p-2 text-center'>Sl No</th>
-                        <th className='border border-black p-2 text-left'>Student Name</th>
-                        <th className='border border-black p-2 text-left'>Admn No</th>
-                        <th className='border border-black p-2 text-left'>Class</th>
-                        <th className='border border-black p-2 text-left'>Section</th>
-                        <th className='border border-black p-2 text-left'>Hall Ticket</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {mainList.map((exm: any, i: number) => (
-                        <tr key={i}>
-                            <td className='border border-black p-2 text-center'>{i + 1}</td>
-                            <td className='border border-black p-2 text-left'>{exm.amsT_FirstName}</td>
-                            <td className='border border-black p-2 text-left'>{exm.amsT_AdmNo}</td>
-                            <td className='border border-black p-2 text-left'>{exm.asmcL_ClassName}</td>
-                            <td className='border border-black p-2 text-left'>{exm.asmC_SectionName}</td>
-                            <td className='border border-black p-2 text-left'>{exm.ehT_HallTicketNo}</td>
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
-        </div>
-    );
-
-    // ── Format 2 / Format 3 – ADMIT CARD ─────────────────────────────────────
-    // Matches: ng-show="dailybtedates == 'btwdates'" and "dailybtedates == 'format3'"
-    // Both formats use the same two-column card layout with the selected students' details.
+    // ── Admit card per selected student ──────────────────────────────────────
     const renderAdmitCard = (user: any, index: number) => {
         const studentSubjects = getStudentSubjects(user.amsT_Id);
 
@@ -228,14 +187,9 @@ export const ReportList = ({ data, params }: ReportListProps) => {
 
             <CardContent className='overflow-auto p-6'>
                 <div ref={printRef} className='printable-content print-container bg-white p-4'>
-                    {/* Format 1: Grid listing */}
-                    {reportFormat === 'format1' && renderFormat1()}
-
-                    {/* Format 2 & 3: ADMIT CARD per student */}
-                    {(reportFormat === 'format2' || reportFormat === 'format3') &&
-                        <div className='rrpshallticket-grid'>
-                            {mainList.map((user: any, index: number) => renderAdmitCard(user, index))}
-                        </div>}
+                    <div className='rrpshallticket-grid'>
+                        {mainList.map((user: any, index: number) => renderAdmitCard(user, index))}
+                    </div>
                 </div>
             </CardContent>
 

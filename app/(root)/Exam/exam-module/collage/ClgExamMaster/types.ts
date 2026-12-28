@@ -30,11 +30,15 @@ export interface ClgExamMasterFormData {
 
 export interface IClgExamMasterApiResponse {
     exammastername?: IClgMasterExam[];
+    examlist?: IClgMasterExam[];
     editlist?: IClgMasterExam[];
     returnval?: boolean;
     returnduplicatestatus?: string;
     retrunMsg?: string;
     already_cnt?: boolean;
     emE_Id?: number;
+    status?: boolean;
+    success?: boolean;
     message?: string;
+    data?: any;
 }

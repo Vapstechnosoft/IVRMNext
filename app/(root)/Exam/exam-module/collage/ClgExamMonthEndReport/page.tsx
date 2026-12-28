@@ -22,19 +22,17 @@ import {
     TableRow
 } from '@/components/ui/table';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { feeReceiptLogo } from '@/hooks/fees/useReports';
 import {
     BarChart3,
-    CheckCircle2,
     FileSpreadsheet,
     FileText,
-    GraduationCap,
     Loader2,
     Printer,
     RotateCcw,
-    Search,
-    TrendingUp,
-    XCircle
+    Search
 } from 'lucide-react';
+import { useSession } from 'next-auth/react';
 import dynamic from 'next/dynamic';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
@@ -88,6 +86,48 @@ export default function ClgExamMonthEndReportPage() {
     const [selectedYearName, setSelectedYearName] = useState('');
     const [selectedMonthName, setSelectedMonthName] = useState('');
     const [selectedExamName, setSelectedExamName] = useState('');
+
+    const { data: session } = useSession();
+    const { data: logoData } = feeReceiptLogo();
+
+    const resolvedLogoUrl = useMemo(() => {
+        const payload = (logoData as any)?.data !== undefined ? (logoData as any)?.data : logoData;
+        const rawList = Array.isArray(payload)
+            ? payload
+            : payload?.institutionlist || payload?.logoList || payload?.data || (payload ? [payload] : []);
+
+        const matchedItem =
+            Array.isArray(rawList) && rawList.length > 0
+                ? rawList.find((item: any) => Number(item.mI_Id || item.mi_id || item.MI_Id) === Number(session?.mi_id)) || rawList[0]
+                : null;
+
+        const apiLogo =
+            matchedItem?.mI_logo ||
+            matchedItem?.mI_Logo ||
+            matchedItem?.mi_logo ||
+            matchedItem?.mi_Logo ||
+            matchedItem?.MI_Logo ||
+            matchedItem?.logo ||
+            matchedItem?.logopath ||
+            matchedItem?.logoPath ||
+            matchedItem?.mI_LogoPath ||
+            matchedItem?.institution_logo;
+
+        const logoValue = session?.mi_logo || apiLogo || '';
+        let rawLogo = typeof logoValue === 'string' ? logoValue.trim() : '';
+
+        if (rawLogo && !rawLogo.startsWith('http://') && !rawLogo.startsWith('https://') && !rawLogo.startsWith('data:')) {
+            const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || '';
+            try {
+                const origin = baseUrl ? new URL(baseUrl).origin : '';
+                rawLogo = `${origin}${rawLogo.startsWith('/') ? '' : '/'}${rawLogo}`;
+            } catch {
+                // Keep rawLogo as is
+            }
+        }
+
+        return rawLogo;
+    }, [logoData, session?.mi_logo, session?.mi_id]);
 
     const reportContainerRef = useRef<HTMLDivElement>(null);
 
@@ -172,9 +212,10 @@ export default function ClgExamMonthEndReportPage() {
         try {
             setIsGenerating(true);
             const payload = {
-                ASMAY_Id: Number(formData.ASMAY_Id),
-                EME_Id: Number(formData.EME_Id),
-                IVRM_Month_Id: Number(formData.IVRM_Month_Id)
+                asmaY_Id: Number(formData.ASMAY_Id),
+                emE_Id: Number(formData.EME_Id),
+                ivrM_Month_Id: Number(formData.IVRM_Month_Id),
+                year: new Date().getFullYear()
             };
 
             const response = await getClgExamMonthEndReportData(payload);
@@ -195,35 +236,46 @@ export default function ClgExamMonthEndReportPage() {
             setSelectedExamName(matchedExam ? (matchedExam.emE_ExamName ?? (matchedExam as any).EME_ExamName ?? (matchedExam as any).examName ?? (matchedExam as any).name ?? '') : '');
 
             if (response.success && response.data) {
-                const rawList: any =
-                    response.data.datareport ||
-                    response.data.dataReport ||
-                    response.data.griddata ||
-                    (Array.isArray(response.data) ? response.data : []);
+                const rawList: any = Array.isArray(response.data)
+                    ? response.data
+                    : response.data.data ||
+                      response.data.datareport ||
+                      response.data.dataReport ||
+                      response.data.griddata ||
+                      [];
 
                 if (Array.isArray(rawList) && rawList.length > 0) {
-                    const normalizedList: IClgExamMonthEndReportItem[] = rawList.map((item: any) => {
-                        const pass = Number(item.pass || 0);
-                        const fail = Number(item.fail || 0);
-                        const total = pass + fail;
-                        const passPercentage = total > 0 ? Math.round((pass / total) * 100) : 0;
+                    const normalizedList: IClgExamMonthEndReportItem[] = rawList
+                        .map((item: any) => {
+                            const pass = Number(item.Pass ?? item.pass ?? 0);
+                            const fail = Number(item.Fail ?? item.fail ?? 0);
+                            const total = pass + fail;
+                            const passPercentage = total > 0 ? Math.round((pass / total) * 100) : 0;
 
-                        return {
-                            asmcL_ClassName:
-                                item.asmcL_ClassName ||
-                                item.courseName ||
-                                item.className ||
-                                item.course_name ||
-                                'N/A',
-                            pass,
-                            fail,
-                            total,
-                            passPercentage
-                        };
-                    });
+                            return {
+                                Course: item.Course ?? item.course,
+                                Pass: pass,
+                                Fail: fail,
+                                AMCO_Order: Number(item.AMCO_Order ?? item.amcO_Order ?? 9999),
+                                amcO_Order: Number(item.AMCO_Order ?? item.amcO_Order ?? 9999),
+                                asmcL_ClassName:
+                                    item.Course ||
+                                    item.course ||
+                                    item.asmcL_ClassName ||
+                                    item.courseName ||
+                                    item.className ||
+                                    item.course_name ||
+                                    'N/A',
+                                pass,
+                                fail,
+                                total,
+                                passPercentage
+                            };
+                        })
+                        .sort((a, b) => (a.AMCO_Order ?? 9999) - (b.AMCO_Order ?? 9999));
 
                     setReportData(normalizedList);
-                    toast.success(`Generated report with ${normalizedList.length} course records`);
+                    toast.success(response.message || `Generated report with ${normalizedList.length} course records`);
 
                     // Scroll to report results
                     setTimeout(() => {
@@ -446,9 +498,9 @@ export default function ClgExamMonthEndReportPage() {
                 </head>
                 <body>
                     <div class="header-container">
-                        <h1 class="institution-title">Exam Month End Report</h1>
-                        <div class="report-title">EXAM MODULE</div>
-                        <div class="sub-title">${selectedExamName ? `${selectedExamName} - ` : ''}Exam ${selectedMonthName || ''} Month End Report</div>
+                        ${resolvedLogoUrl ? `<img src="${resolvedLogoUrl}" alt="Institution Logo" style="max-height: 110px; width: auto; max-width: 100%; object-fit: contain; margin: 0 auto 8px; display: block;" />` : `<h1 class="institution-title">${session?.mi_name || 'Exam Month End Report'}</h1>`}
+                        <div class="report-title">EXAM ${String(selectedMonthName || '').toUpperCase()} MONTH END REPORT</div>
+                        ${selectedExamName ? `<div class="sub-title">${selectedExamName}</div>` : ''}
                     </div>
 
                     <div class="meta-box">
@@ -751,9 +803,18 @@ export default function ClgExamMonthEndReportPage() {
                 <div ref={reportContainerRef} className="space-y-6">
                     {/* Summary Metadata Banner */}
                     <Card className="border-l-4 border-l-primary shadow-sm">
-                        <CardHeader className="pb-3">
+                        <CardHeader className="pb-3 space-y-4">
+                            {resolvedLogoUrl && (
+                                <div className="flex justify-center border-b pb-4">
+                                    <img
+                                        src={resolvedLogoUrl}
+                                        alt={session?.mi_name || 'Institution Logo'}
+                                        className="max-h-28 w-auto max-w-full object-contain"
+                                    />
+                                </div>
+                            )}
                             <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-                                <CardTitle className="text-xl font-bold text-primary">
+                                <CardTitle className="text-xl font-bold uppercase text-primary">
                                     Exam {selectedMonthName} Month End Report
                                 </CardTitle>
                                 <Badge variant="secondary" className="w-fit text-sm">
@@ -781,54 +842,6 @@ export default function ClgExamMonthEndReportPage() {
                                 </div>
                             </div>
 
-                            {/* Stat Counters */}
-                            <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-                                <div className="flex items-center gap-3 rounded-lg border bg-card p-3 shadow-sm">
-                                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                                        <GraduationCap className="h-5 w-5" />
-                                    </div>
-                                    <div>
-                                        <p className="text-xs text-muted-foreground">Total Courses</p>
-                                        <p className="text-lg font-bold">{filteredReportData.length}</p>
-                                    </div>
-                                </div>
-
-                                <div className="flex items-center gap-3 rounded-lg border bg-card p-3 shadow-sm">
-                                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-green-500/10 text-green-600 dark:text-green-400">
-                                        <CheckCircle2 className="h-5 w-5" />
-                                    </div>
-                                    <div>
-                                        <p className="text-xs text-muted-foreground">Total Passed</p>
-                                        <p className="text-lg font-bold text-green-600 dark:text-green-400">
-                                            {totals.totalPass}
-                                        </p>
-                                    </div>
-                                </div>
-
-                                <div className="flex items-center gap-3 rounded-lg border bg-card p-3 shadow-sm">
-                                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-destructive/10 text-destructive">
-                                        <XCircle className="h-5 w-5" />
-                                    </div>
-                                    <div>
-                                        <p className="text-xs text-muted-foreground">Total Failed</p>
-                                        <p className="text-lg font-bold text-destructive">
-                                            {totals.totalFail}
-                                        </p>
-                                    </div>
-                                </div>
-
-                                <div className="flex items-center gap-3 rounded-lg border bg-card p-3 shadow-sm">
-                                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400">
-                                        <TrendingUp className="h-5 w-5" />
-                                    </div>
-                                    <div>
-                                        <p className="text-xs text-muted-foreground">Overall Pass Rate</p>
-                                        <p className="text-lg font-bold text-blue-600 dark:text-blue-400">
-                                            {totals.overallPassRate}%
-                                        </p>
-                                    </div>
-                                </div>
-                            </div>
                         </CardContent>
                     </Card>
 
@@ -862,23 +875,12 @@ export default function ClgExamMonthEndReportPage() {
                                             <TableHead className="w-[140px] text-center font-bold text-destructive">
                                                 Fail
                                             </TableHead>
-                                            <TableHead className="w-[140px] text-center font-bold">
-                                                Total
-                                            </TableHead>
-                                            <TableHead className="w-[140px] text-center font-bold">
-                                                Pass Rate
-                                            </TableHead>
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
                                         {filteredReportData.map((row, index) => {
                                             const passCount = Number(row.pass || 0);
                                             const failCount = Number(row.fail || 0);
-                                            const totalCount = passCount + failCount;
-                                            const passPct =
-                                                totalCount > 0
-                                                    ? Math.round((passCount / totalCount) * 100)
-                                                    : 0;
 
                                             return (
                                                 <TableRow key={index} className="hover:bg-muted/30">
@@ -894,17 +896,6 @@ export default function ClgExamMonthEndReportPage() {
                                                     <TableCell className="text-center font-semibold text-destructive">
                                                         {failCount}
                                                     </TableCell>
-                                                    <TableCell className="text-center font-medium">
-                                                        {totalCount}
-                                                    </TableCell>
-                                                    <TableCell className="text-center">
-                                                        <Badge
-                                                            variant={passPct >= 50 ? 'default' : 'destructive'}
-                                                            className="font-medium"
-                                                        >
-                                                            {passPct}%
-                                                        </Badge>
-                                                    </TableCell>
                                                 </TableRow>
                                             );
                                         })}
@@ -919,12 +910,6 @@ export default function ClgExamMonthEndReportPage() {
                                             </TableCell>
                                             <TableCell className="text-center text-destructive">
                                                 {totals.totalFail}
-                                            </TableCell>
-                                            <TableCell className="text-center">
-                                                {totals.grandTotal}
-                                            </TableCell>
-                                            <TableCell className="text-center text-primary">
-                                                {totals.overallPassRate}%
                                             </TableCell>
                                         </TableRow>
                                     </TableFooter>
@@ -943,30 +928,6 @@ export default function ClgExamMonthEndReportPage() {
                         </CardHeader>
                         <CardContent>
                             <ExamReportChart data={chartData} />
-                        </CardContent>
-                    </Card>
-
-                    {/* Signatures and Footer Display */}
-                    <Card className="border border-dashed shadow-sm">
-                        <CardContent className="pt-6">
-                            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-                                <div className="space-y-4">
-                                    <p className="text-sm font-semibold text-foreground">Implementation Engineer</p>
-                                    <div className="border-b border-muted-foreground/40 pt-4" />
-                                </div>
-                                <div className="space-y-4">
-                                    <p className="text-sm font-semibold text-foreground">Nodal Officer</p>
-                                    <div className="border-b border-muted-foreground/40 pt-4" />
-                                </div>
-                                <div className="space-y-4">
-                                    <p className="text-sm font-semibold text-foreground">End User</p>
-                                    <div className="border-b border-muted-foreground/40 pt-4" />
-                                </div>
-                                <div className="space-y-4">
-                                    <p className="text-sm font-semibold text-foreground">Official Seal</p>
-                                    <div className="border-b border-muted-foreground/40 pt-4" />
-                                </div>
-                            </div>
                         </CardContent>
                     </Card>
                 </div>

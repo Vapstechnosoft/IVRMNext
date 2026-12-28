@@ -3,102 +3,200 @@
 import { api } from '@/lib/apiService';
 import type { IClgExamMasterApiResponse } from './types';
 
-// Base route helper to handle both ClgExamMasterFacade and ClgExamMaster endpoints
-async function executeApiRequest<T>(
-    method: 'get' | 'post' | 'delete',
-    subPath: string,
-    data?: any
-) {
-    const endpoints = [
-        `/ClgExamMasterFacade/${subPath}`.replace(/\/+/g, '/'),
-        `/ClgExamMaster/${subPath}`.replace(/\/+/g, '/'),
-        `/clgexammasterfacade/${subPath}`.replace(/\/+/g, '/'),
-        `/clgexammaster/${subPath}`.replace(/\/+/g, '/')
-    ];
+function extractExamList(payload: any): any[] {
+    if (!payload) return [];
+    let current = payload;
 
-    let lastError: any = null;
-    for (const endpoint of endpoints) {
+    if (typeof current === 'string') {
         try {
-            let res: any;
-            if (method === 'get') {
-                res = await api.get<T>('exam', endpoint);
-            } else if (method === 'post') {
-                res = await api.post<T>('exam', endpoint, data);
-            } else if (method === 'delete') {
-                res = await api.delete<T>('exam', endpoint);
-            }
-            return {
-                success: true,
-                data: (res?.data || res) as T
-            };
-        } catch (error: any) {
-            lastError = error;
-            if (error?.response?.status !== 404 && error?.status !== 404) {
-                break;
-            }
+            current = JSON.parse(current);
+        } catch {
+            return [];
         }
     }
 
-    return {
-        success: false,
-        message: lastError?.message || 'API request failed',
-        data: null
-    };
+    if (Array.isArray(current)) return current;
+    if (typeof current !== 'object') return [];
+
+    const keys = [
+        'exammastername',
+        'ExamMasterName',
+        'examMasterName',
+        'examlist',
+        'examList',
+        'griddata',
+        '$values'
+    ];
+
+    for (const key of keys) {
+        const val = current[key];
+        if (Array.isArray(val)) return val;
+        if (val && typeof val === 'object' && Array.isArray(val.$values)) {
+            return val.$values;
+        }
+    }
+
+    if (current.data !== undefined && current.data !== null) {
+        return extractExamList(current.data);
+    }
+
+    return [];
 }
 
 /**
  * Get all Exam Master details for grid list
- * Endpoint: ClgExamMaster/Getdetails
+ * Endpoint: [HttpGet] /api/ClgExamMasterFacade/clgexammasterGetdetails
  */
-export async function getClgExamMasterDetails(data: any = {}) {
-    let result = await executeApiRequest<IClgExamMasterApiResponse>('post', 'Getdetails', data);
-    if (!result.success) {
-        result = await executeApiRequest<IClgExamMasterApiResponse>('get', 'Getdetails');
+export async function getClgExamMasterDetails() {
+    try {
+        const res: any = await api.get<IClgExamMasterApiResponse>(
+            'exam',
+            '/ClgExamMasterFacade/clgexammasterGetdetails'
+        );
+
+        const exammastername = extractExamList(res);
+        console.info('[ClgExamMaster] clgexammasterGetdetails count:', exammastername.length);
+        if (exammastername.length === 0) {
+            console.info(
+                '[ClgExamMaster] empty response preview:',
+                JSON.stringify(res)?.slice(0, 500)
+            );
+        }
+
+        const isFailed = res?.success === false || res?.status === false;
+        return {
+            success: !isFailed,
+            message: res?.message || '',
+            data: {
+                ...(typeof res?.data === 'object' && res?.data !== null && !Array.isArray(res.data)
+                    ? res.data
+                    : {}),
+                exammastername
+            } as IClgExamMasterApiResponse
+        };
+    } catch (error: any) {
+        console.error('[ClgExamMaster] clgexammasterGetdetails error:', error);
+        return {
+            success: false,
+            message:
+                typeof error === 'string'
+                    ? error
+                    : error?.message || 'Failed to load college exam master details',
+            data: null
+        };
     }
-    return result;
 }
 
 /**
  * Save / Update Exam Master
- * Endpoint: ClgExamMaster/savedetails
+ * Endpoint: [HttpPost] /api/ClgExamMasterFacade/clgexammastersavedetails
  */
 export async function saveClgExamMaster(data: {
-    EME_Id: number;
-    EME_ExamCode: string;
-    EME_ExamName: string;
-    EME_IVRSExamName: string;
-    EME_FinalExamFlag: boolean;
-    EME_ExamDescription?: string;
+    emE_Id: number;
+    emE_ExamName: string;
+    emE_ExamCode: string;
+    emE_IVRSExamName: string;
+    emE_ExamDescription: string;
+    emE_FinalExamFlag: boolean;
 }) {
-    return await executeApiRequest<IClgExamMasterApiResponse>('post', 'savedetails', data);
+    try {
+        const payload = {
+            emE_Id: Number(data.emE_Id || 0),
+            emE_ExamName: data.emE_ExamName,
+            emE_ExamCode: data.emE_ExamCode,
+            emE_IVRSExamName: data.emE_IVRSExamName,
+            emE_ExamDescription: data.emE_ExamDescription || '',
+            emE_FinalExamFlag: Boolean(data.emE_FinalExamFlag)
+        };
+        const res: any = await api.post<IClgExamMasterApiResponse>(
+            'exam',
+            '/ClgExamMasterFacade/clgexammastersavedetails',
+            payload
+        );
+        return {
+            success: res?.success !== false && res?.status !== false,
+            message: res?.message || '',
+            data: (res?.data !== undefined ? res.data : res) as IClgExamMasterApiResponse
+        };
+    } catch (error: any) {
+        return {
+            success: false,
+            message: error?.message || 'Failed to save exam master record',
+            data: null
+        };
+    }
 }
 
 /**
  * Edit Exam Master details
- * Endpoint: ClgExamMaster/editdetails/{id}
+ * Endpoint: ClgExamMasterFacade/editdetails/{id}
  */
 export async function editClgExamMaster(id: number) {
-    let result = await executeApiRequest<IClgExamMasterApiResponse>('get', `editdetails/${id}`);
-    if (!result.success) {
-        result = await executeApiRequest<IClgExamMasterApiResponse>('get', `editdeatils/${id}`);
+    try {
+        const res: any = await api.get<IClgExamMasterApiResponse>(
+            'exam',
+            `/ClgExamMasterFacade/editdetails/${id}`
+        );
+        return {
+            success: res?.success !== false && res?.status !== false,
+            message: res?.message || '',
+            data: (res?.data !== undefined ? res.data : res) as IClgExamMasterApiResponse
+        };
+    } catch (error: any) {
+        return {
+            success: false,
+            message: error?.message || 'Failed to fetch record for editing',
+            data: null
+        };
     }
-    return result;
 }
 
 /**
  * Activate / Deactivate Exam Master
- * Endpoint: ClgExamMaster/deactivate
+ * Endpoint: [HttpPost] /api/ClgExamMasterFacade/deactivate
  */
-export async function deactivateClgExamMaster(record: any) {
-    return await executeApiRequest<IClgExamMasterApiResponse>('post', 'deactivate', record);
+export async function deactivateClgExamMaster(emE_Id: number) {
+    try {
+        const res: any = await api.post<IClgExamMasterApiResponse>(
+            'exam',
+            '/ClgExamMasterFacade/deactivate',
+            { emE_Id: Number(emE_Id) }
+        );
+        return {
+            success: res?.success !== false && res?.status !== false,
+            message: res?.message || '',
+            data: (res?.data !== undefined ? res.data : res) as IClgExamMasterApiResponse
+        };
+    } catch (error: any) {
+        return {
+            success: false,
+            message: error?.message || 'Failed to update exam status',
+            data: null
+        };
+    }
 }
 
 /**
  * Validate and save exam order
- * Endpoint: ClgExamMaster/validateordernumber
+ * Endpoint: ClgExamMasterFacade/validateordernumber
  */
 export async function saveClgExamMasterOrder(examDTO: any[]) {
-    return await executeApiRequest<IClgExamMasterApiResponse>('post', 'validateordernumber', {
-        examDTO
-    });
+    try {
+        const res: any = await api.post<IClgExamMasterApiResponse>(
+            'exam',
+            '/ClgExamMasterFacade/validateordernumber',
+            { examDTO }
+        );
+        return {
+            success: res?.success !== false && res?.status !== false,
+            message: res?.message || '',
+            data: (res?.data !== undefined ? res.data : res) as IClgExamMasterApiResponse
+        };
+    } catch (error: any) {
+        return {
+            success: false,
+            message: error?.message || 'Failed to update exam order',
+            data: null
+        };
+    }
 }

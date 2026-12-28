@@ -6,67 +6,6 @@ import type {
     IClgExamMonthEndReportPayload
 } from './types';
 
-// Helper to execute API requests with comprehensive fallback endpoint resolution
-async function executeApiRequest<T>(
-    method: 'get' | 'post' | 'both',
-    subPaths: string[],
-    data: any = {}
-) {
-    const controllers = [
-        'ClgExamMonthEndReportFacade',
-        'ClgExamMonthEndReport',
-        'clgexammonthendreportfacade',
-        'clgexammonthendreport',
-        'ExamMonthEndReportFacade',
-        'ExamMonthEndReport',
-        'exam_month_end_report'
-    ];
-
-    const endpoints: string[] = [];
-    for (const controller of controllers) {
-        for (const sub of subPaths) {
-            const cleanSub = sub.replace(/^\/+/, '');
-            endpoints.push(`/${controller}/${cleanSub}`);
-        }
-    }
-
-    let lastError: any = null;
-    for (const endpoint of endpoints) {
-        const methodsToTry: ('post' | 'get')[] =
-            method === 'both' ? ['post', 'get'] : [method];
-
-        for (const m of methodsToTry) {
-            try {
-                let res: any;
-                if (m === 'get') {
-                    res = await api.get<T>('exam', endpoint);
-                } else if (m === 'post') {
-                    res = await api.post<T>('exam', endpoint, data);
-                }
-                if (res) {
-                    const resData = (res?.data !== undefined ? res.data : res) as T;
-                    return {
-                        success: true,
-                        data: resData
-                    };
-                }
-            } catch (error: any) {
-                lastError = error;
-                const status = error?.response?.status || error?.status;
-                if (status && status !== 404 && status !== 405) {
-                    continue;
-                }
-            }
-        }
-    }
-
-    return {
-        success: false,
-        message: lastError?.message || 'API request failed',
-        data: null
-    };
-}
-
 const DEFAULT_MONTHS = [
     { ivrM_Month_Id: 1, ivrM_Month_Name: 'January' },
     { ivrM_Month_Id: 2, ivrM_Month_Name: 'February' },
@@ -118,35 +57,20 @@ const EXAM_KEYS = [
 
 /**
  * Fetch initial dropdown details (Academic Years, Months, Exams)
- * Uses primary controllers and master fallbacks to ensure options always populate
+ * Endpoint: [HttpGet] /api/ClgExamMonthEndReport/GetdetailsExamDetails
  */
-export async function getClgExamMonthEndReportInitialDetails(data: any = {}) {
+export async function getClgExamMonthEndReportInitialDetails() {
     try {
-        const detailPaths = [
-            'getdetails/2',
-            'getdetails/0',
-            'getdetails',
-            'Getdetails',
-            'getalldetails',
-            'getalldetails/0',
-            'getpagedetails/2'
-        ];
-
-        const payload = {
-            mI_Id: 0,
-            asmaY_Id: 0,
-            emE_Id: 0,
-            ivrM_Month_Id: 0,
-            ...data
-        };
-
         let acdlist: any[] = [];
         let monthlist: any[] = [];
         let examlist: any[] = [];
 
-        // 1. Try primary controller endpoints with both POST & GET
-        const result = await executeApiRequest<IClgExamMonthEndReportApiResponse>('both', detailPaths, payload);
-        const primaryData = result?.data || (result as any);
+        // 1. Primary GET endpoint for Academic Years, Months, and Exams
+        const primaryRes: any = await api.get<IClgExamMonthEndReportApiResponse>(
+            'exam',
+            '/ClgExamMonthEndReport/GetdetailsExamDetails'
+        );
+        const primaryData = primaryRes?.data !== undefined ? primaryRes.data : primaryRes;
 
         if (primaryData && typeof primaryData === 'object') {
             acdlist = extractArray(primaryData, YEAR_KEYS);
@@ -154,42 +78,7 @@ export async function getClgExamMonthEndReportInitialDetails(data: any = {}) {
             examlist = extractArray(primaryData, EXAM_KEYS);
         }
 
-        // 2. Exam fallback endpoints (ClgExamMaster, ClgExamMasterFacade, ExamMonthEndReport, etc.)
-        if (examlist.length === 0) {
-            const examEndpoints = [
-                () => api.post('exam', '/ClgExamMaster/Getdetails', { mI_Id: 0 }),
-                () => api.get('exam', '/ClgExamMaster/Getdetails'),
-                () => api.get('exam', '/ClgExamMaster/getdetails/2'),
-                () => api.post('exam', '/ClgExamMasterFacade/Getdetails', { mI_Id: 0 }),
-                () => api.get('exam', '/ClgExamMasterFacade/Getdetails'),
-                () => api.get('exam', '/ClgExamMasterFacade/getdetails/2'),
-                () => api.post('exam', '/clgexammaster/Getdetails', {}),
-                () => api.get('exam', '/clgexammaster/Getdetails'),
-                () => api.get('exam', '/ExamMonthEndReport/getdetails/0'),
-                () => api.post('exam', '/ExamMonthEndReport/getdetails/0', {}),
-                () => api.get('exam', '/ExamMonthEndReport/getdetails'),
-                () => api.get('exam', '/exam_master/get_exam_list'),
-                () => api.get('exam', '/LP_OnlineExam/getexammasterload/2'),
-                () => api.get('exam', '/exammaster/getdetails'),
-                () => api.get('exam', '/exam_master/getdetails/0')
-            ];
-
-            for (const fetcher of examEndpoints) {
-                try {
-                    const res: any = await fetcher();
-                    const raw = res?.data || res;
-                    const found = extractArray(raw, EXAM_KEYS);
-                    if (found.length > 0) {
-                        examlist = found;
-                        break;
-                    }
-                } catch {
-                    // Try next fallback
-                }
-            }
-        }
-
-        // 3. Academic Year fallback endpoints
+        // 2. Academic Year fallback endpoints if not returned from primary endpoint
         if (acdlist.length === 0) {
             const yearFallbacks = [
                 () => api.get('admission', '/master_class_category/academic_year_drop_down_list'),
@@ -215,7 +104,7 @@ export async function getClgExamMonthEndReportInitialDetails(data: any = {}) {
             }
         }
 
-        // 4. Default months if not returned from backend
+        // 3. Default months if not returned from backend
         if (monthlist.length === 0) {
             monthlist = DEFAULT_MONTHS;
         }
@@ -240,24 +129,35 @@ export async function getClgExamMonthEndReportInitialDetails(data: any = {}) {
 
 /**
  * Fetch Exam Month End Report data based on selected criteria
- * Endpoint: [HttpPost] [Route("onreport")] / [Route("getreport")]
+ * Endpoint: [HttpPost] /api/ClgExamMonthEndReport/Get_month_end_report
  */
 export async function getClgExamMonthEndReportData(payload: IClgExamMonthEndReportPayload) {
-    const reportPaths = [
-        'getreport',
-        'onreport',
-        'Getreport',
-        'get_report',
-        'savedetails'
-    ];
-    const fullPayload = {
-        mI_Id: 0,
-        asmaY_Id: payload.ASMAY_Id,
-        emE_Id: payload.EME_Id,
-        ivrM_Month_Id: payload.IVRM_Month_Id,
-        ...payload
-    };
-    return await executeApiRequest<IClgExamMonthEndReportApiResponse>('post', reportPaths, fullPayload);
+    try {
+        const requestPayload = {
+            asmaY_Id: Number(payload.asmaY_Id ?? payload.ASMAY_Id),
+            emE_Id: Number(payload.emE_Id ?? payload.EME_Id),
+            ivrM_Month_Id: Number(payload.ivrM_Month_Id ?? payload.IVRM_Month_Id),
+            year: Number(payload.year ?? new Date().getFullYear())
+        };
+
+        const res: any = await api.post<IClgExamMonthEndReportApiResponse>(
+            'exam',
+            '/ClgExamMonthEndReport/Get_month_end_report',
+            requestPayload
+        );
+
+        return {
+            success: res?.success !== false && res?.status !== false,
+            message: res?.message || '',
+            data: res?.data !== undefined ? res.data : res
+        };
+    } catch (error: any) {
+        return {
+            success: false,
+            message: error?.message || 'Failed to fetch exam month end report',
+            data: null
+        };
+    }
 }
 
 

@@ -204,7 +204,7 @@ export const ReportForm = ({ onReportGenerated, onReset }: ReportFormProps) => {
                 ASMCL_Id: Number(values.ASMCL_Id),
                 ASMS_Id: Number(values.ASMS_Id),
                 EME_Id: Number(values.EME_Id),
-                studentlist: values.selectedStudents.map((id) => ({ amsT_Id: Number(id) }))
+                studentlist: values.selectedStudents.map((id) => ({ AMST_Id: Number(id) }))
             };
 
             const response = await getRRPSHallTicketReport(payload);

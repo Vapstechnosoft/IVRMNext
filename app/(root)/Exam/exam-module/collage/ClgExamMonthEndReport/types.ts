@@ -34,19 +34,28 @@ export interface IClgExamMonthEndReportInitialData {
 }
 
 export interface IClgExamMonthEndReportItem {
+    Course?: string;
+    Pass?: number | string;
+    Fail?: number | string;
+    AMCO_Order?: number;
     asmcL_ClassName?: string;
     className?: string;
     courseName?: string;
     pass: number | string;
     fail: number | string;
+    amcO_Order?: number;
     total?: number;
     passPercentage?: number;
 }
 
 export interface IClgExamMonthEndReportPayload {
-    ASMAY_Id: number;
-    EME_Id: number;
-    IVRM_Month_Id: number;
+    asmaY_Id: number;
+    emE_Id: number;
+    ivrM_Month_Id: number;
+    year: number;
+    ASMAY_Id?: number;
+    EME_Id?: number;
+    IVRM_Month_Id?: number;
 }
 
 export interface IClgExamMonthEndReportApiResponse {
