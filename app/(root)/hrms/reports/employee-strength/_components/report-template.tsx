@@ -1,5 +1,3 @@
-import { format } from 'date-fns';
-
 export function EmployeeStrengthReportTemplate({
     data,
     departmentwise,
@@ -16,14 +14,14 @@ export function EmployeeStrengthReportTemplate({
         <div id='print-content' className='space-y-6 p-8 font-sans'>
             {/* Header */}
             <div className='space-y-2 border-b pb-4 text-center'>
-                {institutionDetails?.mI_Logo && <img src={institutionDetails.mI_Logo} alt='Logo' className='mx-auto mb-2 h-16' />}
+                {/* {institutionDetails?.mI_Logo && <img src={institutionDetails.mI_Logo} alt='Logo' className='mx-auto mb-2 h-16' />} */}
                 <h1 className='font-bold text-2xl uppercase'>{institutionDetails?.mI_Name}</h1>
                 <p className='text-sm'>
                     {institutionDetails?.mI_Address1}, {institutionDetails?.mI_Address2}, {institutionDetails?.mI_Address3} -{' '}
                     {institutionDetails?.mI_Pincode}
                 </p>
                 <h2 className='font-semibold text-lg underline decoration-1 underline-offset-4'>EMPLOYEE STRENGTH REPORT</h2>
-                <p className='ml-auto text-xs italic'>Printed on: {format(new Date(), 'dd-MMM-yyyy HH:mm')}</p>
+                {/* <p className='ml-auto text-xs italic'>Printed on: {format(new Date(), 'dd-MMM-yyyy HH:mm')}</p> */}
             </div>
 
             {/* Table */}
