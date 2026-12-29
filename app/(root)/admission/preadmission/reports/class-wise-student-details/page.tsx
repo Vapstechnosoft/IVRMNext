@@ -121,6 +121,18 @@ export default function AdmissionReportPage(props: {
     const { data: masterSection, isLoading: masterSectionLoading } = useMasterSectionDropdown();
     const { data: masterClass, isLoading: masterClassLoading } = useMasterClassDropdown();
     const { data: concession } = useConcessionDropdown();
+    const uniqueConcessions = useMemo(() => {
+        const list = Array.isArray(concession?.data) ? concession.data : [];
+        const seen = new Set<string>();
+        return list.filter((item: any) => {
+            const id = item?.fmcC_Id;
+            if (id === undefined || id === null) return false;
+            const key = String(id);
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+        });
+    }, [concession?.data]);
     const filteredFields = useMemo(() => {
         return ColumnValue.filter((field) => field.columnName.toLowerCase().includes(fieldSearch.toLowerCase()));
     }, [fieldSearch]);
@@ -591,7 +603,7 @@ export default function AdmissionReportPage(props: {
                                         <SelectValue placeholder='Select Student Category' />
                                     </SelectTrigger>
                                     <SelectContent>
-                                        {concession?.data?.map((yr: any) => (
+                                        {uniqueConcessions.map((yr: any) => (
                                             <SelectItem key={yr.fmcC_Id} value={String(yr.fmcC_Id)}>
                                                 {yr.fmcC_ConcessionName}
                                             </SelectItem>
