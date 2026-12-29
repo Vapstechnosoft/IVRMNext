@@ -10,7 +10,7 @@ const BASE_URL = '/CollegeDailyAttendance';
 export async function getCollegeOverallDailyAttendanceInitialData() {
     try {
         const url = '/CollegeDailyAttendance/getdetails';
-        return await api.get<any>('college', url);
+        return await api.get<any>('clg_admission', url);
     } catch (error) {
         console.error('[Server] getCollegeOverallDailyAttendanceInitialData error:', error);
         return { success: false, message: 'Failed to load initial details', acdlist: [], academicListdefault: [] } as any;
@@ -65,7 +65,7 @@ export async function getCollegeOverallDailyAttendanceReport(data: CollegeOveral
             temp_branchDTO: branches
         };
         console.log('[Server] getCollegeOverallDailyAttendanceReport payload:', JSON.stringify(payload));
-        const res = await api.post<any>('college', `${BASE_URL}/GetAttendancedetails`, payload);
+        const res = await api.post<any>('clg_admission', `${BASE_URL}/GetAttendancedetails`, payload);
         console.log('[Server] getCollegeOverallDailyAttendanceReport response:', JSON.stringify(res)?.substring(0, 500));
         return res;
     } catch (error) {
@@ -103,7 +103,7 @@ export async function getCollegeStudentAbsentDetails(data: CollegeStudentAbsentD
 
         const url = `${BASE_URL}/getStudentAbsentDetails?ASMAY_Id=${data.ASMAY_Id}&AMB_Id=${data.AMB_Id}&AMSE_Id=${data.AMSE_Id}&FromDate=${fromDateStr}`;
         console.log('[Server] getCollegeStudentAbsentDetails URL:', url);
-        return await api.post<any>('college', url);
+        return await api.post<any>('clg_admission', url);
     } catch (error) {
         console.error('[Server] getCollegeStudentAbsentDetails error:', error);
         return { success: false, message: 'Failed to fetch student absent details', getstudentlist1: [], studentAbsent_teacherList: [] } as any;

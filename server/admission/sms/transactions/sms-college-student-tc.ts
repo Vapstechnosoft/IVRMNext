@@ -10,19 +10,19 @@ import type {
 const BASE_URL = 'CollegeStudenttctransaction';
 
 export async function getInitialData() {
-    return await api.get<ISMSCollegeStudentTCInitialData>('admission', `/${BASE_URL}/loaddata`);
+    return await api.get<ISMSCollegeStudentTCInitialData>('college', `/${BASE_URL}/loaddata`);
 }
 
 export async function onYearChange(asmaY_Id: number) {
-    return await api.post<any>('admission', `/${BASE_URL}/onchangeyear`, { ASMAY_Id: asmaY_Id });
+    return await api.post<any>('college', `/${BASE_URL}/onchangeyear`, { ASMAY_Id: asmaY_Id });
 }
 
 export async function onCourseChange(asmaY_Id: number, amcO_Id: number) {
-    return await api.post<any>('admission', `/${BASE_URL}/onchangecourse`, { ASMAY_Id: asmaY_Id, AMCO_Id: amcO_Id });
+    return await api.post<any>('college', `/${BASE_URL}/onchangecourse`, { ASMAY_Id: asmaY_Id, AMCO_Id: amcO_Id });
 }
 
 export async function onBranchChange(asmaY_Id: number, amcO_Id: number, amB_Id: number) {
-    return await api.post<any>('admission', `/${BASE_URL}/onchangebranch`, {
+    return await api.post<any>('college', `/${BASE_URL}/onchangebranch`, {
         ASMAY_Id: asmaY_Id,
         AMCO_Id: amcO_Id,
         AMB_Id: amB_Id
@@ -30,7 +30,7 @@ export async function onBranchChange(asmaY_Id: number, amcO_Id: number, amB_Id: 
 }
 
 export async function onSemesterChange(asmaY_Id: number, amcO_Id: number, amB_Id: number, amsE_Id: number) {
-    return await api.post<any>('admission', `/${BASE_URL}/onchangesemester`, {
+    return await api.post<any>('college', `/${BASE_URL}/onchangesemester`, {
         ASMAY_Id: asmaY_Id,
         AMCO_Id: amcO_Id,
         AMB_Id: amB_Id,
@@ -39,7 +39,7 @@ export async function onSemesterChange(asmaY_Id: number, amcO_Id: number, amB_Id
 }
 
 export async function onSectionChange(asmaY_Id: number, amcO_Id: number, amB_Id: number, amsE_Id: number, acmS_Id: number) {
-    return await api.post<any>('admission', `/${BASE_URL}/onchangesection`, {
+    return await api.post<any>('college', `/${BASE_URL}/onchangesection`, {
         ASMAY_Id: asmaY_Id,
         AMCO_Id: amcO_Id,
         AMB_Id: amB_Id,
@@ -49,17 +49,17 @@ export async function onSectionChange(asmaY_Id: number, amcO_Id: number, amB_Id:
 }
 
 export async function searchFilter(data: any) {
-    return await api.post<ISMSCollegeStudentTCStudent[]>('admission', `/${BASE_URL}/searchfilter`, data);
+    return await api.post<ISMSCollegeStudentTCStudent[]>('college', `/${BASE_URL}/searchfilter`, data);
 }
 
 export async function onStudentChange(data: any) {
-    return await api.post<ISMSCollegeStudentTCResponse>('admission', `/${BASE_URL}/onchangestudent`, data);
+    return await api.post<ISMSCollegeStudentTCResponse>('college', `/${BASE_URL}/onchangestudent`, data);
 }
 
 export async function checkDuplicateTC(tcNo: string) {
-    return await api.post<any>('admission', `/${BASE_URL}/chk_dup_tc`, { ACSTC_TCNO: tcNo });
+    return await api.post<any>('college', `/${BASE_URL}/chk_dup_tc`, { ACSTC_TCNO: tcNo });
 }
 
 export async function saveTC(data: any) {
-    return await api.post<any>('admission', `/${BASE_URL}/savetc`, data);
+    return await api.post<any>('college', `/${BASE_URL}/savetc`, data);
 }
