@@ -43,7 +43,7 @@ import PhoneInput from 'react-phone-input-2';
 import { toast } from 'sonner';
 import type { z } from 'zod';
 import { IneligibleClassesDialog } from './InEligibleDialog';
-import { firstNonEmptyArray, normalizePhoneForBind, validateMobileNumber } from './application-form-helper';
+import { firstNonEmptyArray, normalizePhoneForBind, validateAgeForClass, validateMobileNumber } from './application-form-helper';
 
 type FormFields = z.infer<typeof studentApplicationFormUpdateSchema.update>;
 
@@ -356,7 +356,7 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
 
     const [documentErrors, setDocumentErrors] = useState<Record<number, string>>({});
 
-    const { data: activePreadmission } = useActivePreadmissionDetails();
+    const { data: activePreadmission, isLoading: activePreadmissionLoading } = useActivePreadmissionDetails();
     const { data: academicYears } = useAcademicYearDropdown();
 
     const savedAsmayId = Number(rowData?.asmaY_Id ?? rowData?.ASMAY_Id ?? rowData?.asmay_Id ?? rowData?.asmay_id ?? 0);
@@ -373,15 +373,19 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
         return '';
     }, [rowData, savedAsmayId, academicYears]);
 
-    const { data: masterConfig } = useAcademicYearMasterConfiguration(savedAsmayId || (activePreadmission?.data?.asmaY_Id ?? 0));
+    const { data: masterConfig, isLoading: masterConfigLoading } = useAcademicYearMasterConfiguration(
+        savedAsmayId || (activePreadmission?.data?.asmaY_Id ?? 0)
+    );
+    const resolvedMasterConfig = Array.isArray(masterConfig?.data) ? masterConfig.data[0] : masterConfig?.data;
 
     const { data: religion, isLoading: religionLoading, error: religionError, refetchAll: refetchReligion } = useReligionDropdown();
 
     const conConuntryId = watch('pasR_ConCountry');
     const perConuntryId = watch('pasR_PerCountry');
+    const watchedDob = watch('pasR_DOB');
     const { data: caste, isLoading: casteLoading, error: casteError, refetchAll: refetchCaste } = useCasteDropdown(watch('religion_Id'));
     const { data: gender, isLoading: genderLoading, error: genderError, refetchAll: refetchGender } = useGenderDropdown();
-    const { data: preadmissionClass, refetchAll: refetchClass } = usePreadmissionClassDropdown();
+    const { data: preadmissionClass, isLoading: preadmissionClassLoading, refetchAll: refetchClass } = usePreadmissionClassDropdown();
     const { data: country, isLoading: countryLoading, error: countryError, refetchAll: refetchCountry } = useCountryDropdown();
     const {
         data: conState,
@@ -403,11 +407,13 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
         refetchAll: refetchPreadmissionDocuments
     } = usePreadmissionDocumentsDropdown();
 
+    const isClassOptionsLoading = preadmissionClassLoading || activePreadmissionLoading || masterConfigLoading;
+
     // Add this useEffect after the existing useEffect that sets form values
     useEffect(() => {
-        if (rowData && masterConfig?.data && preadmissionClass?.data) {
+        if (rowData && !isClassOptionsLoading) {
             const dob = new Date(rowData.pasR_DOB);
-            const allClasses = preadmissionClass.data;
+            const allClasses = Array.isArray(preadmissionClass?.data) ? preadmissionClass.data : [];
 
             // Validate the date of birth
             if (!rowData.pasR_DOB || Number.isNaN(dob.getTime())) {
@@ -426,12 +432,16 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
 
             const validClasses: IPreadmissionClassDropdown[] = [];
 
-            allClasses.forEach((classItem: IPreadmissionClassDropdown) => {
-                const validation = validateAgeForClass(dob, classItem, masterConfig.data);
-                if (validation.isValid) {
-                    validClasses.push(classItem);
-                }
-            });
+            if (!resolvedMasterConfig) {
+                validClasses.push(...allClasses);
+            } else {
+                allClasses.forEach((classItem: IPreadmissionClassDropdown) => {
+                    const validation = validateAgeForClass(dob, classItem, resolvedMasterConfig);
+                    if (validation.isValid) {
+                        validClasses.push(classItem);
+                    }
+                });
+            }
 
             const currentClassId = rowData.asmcL_Id || rowData.asmcL_id;
             if (currentClassId && !validClasses.some((c) => c.asmcL_Id === currentClassId)) {
@@ -442,9 +452,9 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
             }
 
             setFilteredClasses(validClasses);
-            setIsClassDisabled(false);
+            setIsClassDisabled(validClasses.length === 0);
         }
-    }, [rowData, masterConfig?.data, preadmissionClass?.data]);
+    }, [rowData, resolvedMasterConfig, preadmissionClass?.data, isClassOptionsLoading]);
 
     const refetchDropdowns = () => {
         refetchReligion();
@@ -1243,80 +1253,8 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
         return uploadedDocuments.find((doc) => doc.amsmD_Id === amsmD_Id);
     };
 
-    const validateAgeForClass = (dob: Date, classData: IPreadmissionClassDropdown, config: any): { isValid: boolean; reason?: string } => {
-        const cutOffDate = config.ispaC_ApplCutOffDateFlag === 1 ? new Date(config.asmaY_Cut_Of_Date) : new Date();
-
-        // Validate that DOB is not after cutoff date
-        if (dob > cutOffDate) {
-            return {
-                isValid: false,
-                reason: 'Date of birth cannot be after the application cutoff date'
-            };
-        }
-
-        // Additional validation to ensure DOB is valid and not in the future
-        if (!dob || Number.isNaN(dob.getTime())) {
-            return {
-                isValid: false,
-                reason: 'Invalid date of birth provided'
-            };
-        }
-
-        const age = calculateAge(dob, cutOffDate);
-
-        // Check minimum age if flag is enabled
-        if (config.ispaC_DOBMinAgeFlag === 1) {
-            const minAgeInMonths = classData.asmcL_MinAgeYear * 12 + classData.asmcL_MinAgeMonth;
-            const currentAgeInMonths = age.years * 12 + age.months;
-
-            if (currentAgeInMonths < minAgeInMonths) {
-                return {
-                    isValid: false,
-                    reason: `Minimum age required: ${classData.asmcL_MinAgeYear}y ${classData.asmcL_MinAgeMonth}m ${classData.asmcL_MinAgeDays}d`
-                };
-            }
-
-            if (currentAgeInMonths === minAgeInMonths && age.days < classData.asmcL_MinAgeDays) {
-                return {
-                    isValid: false,
-                    reason: `Minimum age required: ${classData.asmcL_MinAgeYear}y ${classData.asmcL_MinAgeMonth}m ${classData.asmcL_MinAgeDays}d`
-                };
-            }
-        }
-
-        // Check maximum age if flag is enabled
-        if (config.ispaC_DOBMaxAgeFlag === 1) {
-            const maxAgeInMonths = classData.asmcL_MaxAgeYear * 12 + classData.asmcL_MaxAgeMonth;
-            const currentAgeInMonths = age.years * 12 + age.months;
-
-            if (currentAgeInMonths > maxAgeInMonths) {
-                return {
-                    isValid: false,
-                    reason: `Maximum age allowed: ${classData.asmcL_MaxAgeYear}y ${classData.asmcL_MaxAgeMonth}m ${classData.asmcL_MaxAgeDays}d`
-                };
-            }
-
-            if (currentAgeInMonths === maxAgeInMonths && age.days > classData.asmcL_MaxAgeDays) {
-                return {
-                    isValid: false,
-                    reason: `Maximum age allowed: ${classData.asmcL_MaxAgeYear}y ${classData.asmcL_MaxAgeMonth}m ${classData.asmcL_MaxAgeDays}d`
-                };
-            }
-        }
-
-        return { isValid: true };
-    };
-
     const handleDOBChange = (date: Date | undefined) => {
-        if (!date || !masterConfig?.data) {
-            setIsClassDisabled(true);
-            setFilteredClasses([]);
-            setValue('asmcL_Id', 0);
-            return;
-        }
-
-        // Validate the date
-        if (Number.isNaN(date.getTime())) {
+        if (!date || Number.isNaN(date.getTime())) {
             setIsClassDisabled(true);
             setFilteredClasses([]);
             setValue('asmcL_Id', 0);
@@ -1332,13 +1270,36 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
             return;
         }
 
-        const allClasses = preadmissionClass?.data || [];
+        if (isClassOptionsLoading) {
+            setIsClassDisabled(true);
+            return;
+        }
+
+        const allClasses = Array.isArray(preadmissionClass?.data) ? preadmissionClass.data : [];
+        if (allClasses.length === 0) {
+            setFilteredClasses([]);
+            setIsClassDisabled(true);
+            setValue('asmcL_Id', 0);
+            return;
+        }
+
+        const currentClassId = getValues('asmcL_Id');
+        const initialClassId = rowData?.asmcL_Id || rowData?.asmcL_id;
+
+        if (!resolvedMasterConfig) {
+            setFilteredClasses(allClasses);
+            setIsClassDisabled(false);
+            if (!allClasses.some((c) => c.asmcL_Id === currentClassId) && currentClassId !== initialClassId) {
+                setValue('asmcL_Id', 0);
+            }
+            return;
+        }
 
         const validClasses: IPreadmissionClassDropdown[] = [];
         const invalidClasses: IPreadmissionClassDropdown[] = [];
 
         allClasses.forEach((classItem: IPreadmissionClassDropdown) => {
-            const validation = validateAgeForClass(date, classItem, masterConfig.data);
+            const validation = validateAgeForClass(date, classItem, resolvedMasterConfig);
             if (validation.isValid) {
                 validClasses.push(classItem);
             } else {
@@ -1356,8 +1317,6 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
         } else {
             setIsClassDisabled(false);
             // Don't reset class selection in update form if current class is still valid
-            const currentClassId = getValues('asmcL_Id');
-            const initialClassId = rowData?.asmcL_Id || rowData?.asmcL_id;
             const isCurrentClassValid = validClasses.some((c) => c.asmcL_Id === currentClassId);
             if (!isCurrentClassValid && currentClassId !== initialClassId) {
                 setValue('asmcL_Id', 0);
@@ -1992,9 +1951,15 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
                                                                 <SelectTrigger className={cn('w-full', error && 'border-red-500')}>
                                                                     <SelectValue
                                                                         placeholder={
-                                                                            isClassDisabled
+                                                                            !watchedDob
                                                                                 ? 'Please select Date of Birth first'
-                                                                                : 'Select a class'
+                                                                                : isClassOptionsLoading
+                                                                                  ? 'Loading classes...'
+                                                                                  : (preadmissionClass?.data?.length ?? 0) === 0
+                                                                                    ? 'No classes available'
+                                                                                    : isClassDisabled
+                                                                                      ? 'No eligible class for selected DOB'
+                                                                                      : 'Select a class'
                                                                         }
                                                                     />
                                                                 </SelectTrigger>
@@ -4055,10 +4020,8 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
                             onOpenChange={setShowIneligibleDialog}
                             classes={ineligibleClasses}
                             cutOffDate={
-                                masterConfig?.data &&
-                                masterConfig.data.ispaC_ApplCutOffDateFlag === 1 &&
-                                masterConfig.data.asmaY_Cut_Of_Date
-                                    ? new Date(masterConfig.data.asmaY_Cut_Of_Date)
+                                resolvedMasterConfig?.ispaC_ApplCutOffDateFlag === 1 && resolvedMasterConfig?.asmaY_Cut_Of_Date
+                                    ? new Date(resolvedMasterConfig.asmaY_Cut_Of_Date)
                                     : new Date()
                             }
                         />

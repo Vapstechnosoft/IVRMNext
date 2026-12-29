@@ -193,11 +193,12 @@ export default function AttendanceReport100Page() {
     };
 
     const handleExportExcel = () => {
-        const dataToExport = selectedRows.length > 0 ? selectedRows : studentList;
-        if (dataToExport.length === 0) {
-            toast.error('No records to export');
+        if (selectedRows.length === 0) {
+            toast.error('Please select at least one student to export');
             return;
         }
+
+        const dataToExport = selectedRows;
 
         const ws = XLSX.utils.json_to_sheet(
             dataToExport.map((row: any, index: number) => ({
@@ -219,8 +220,8 @@ export default function AttendanceReport100Page() {
     };
 
     const handlePrintClick = () => {
-        if (selectedRows.length === 0 && studentList.length === 0) {
-            toast.error('No records to print');
+        if (selectedRows.length === 0) {
+            toast.error('Please select at least one student to print');
             return;
         }
         handlePrint();
@@ -443,6 +444,7 @@ export default function AttendanceReport100Page() {
                                 className='w-auto'
                                 onClick={() => {
                                     reset();
+                                    setSelectedRows([]);
                                     setShowGrid(false);
                                 }}>
                                 <X className='mr-1.5 h-3.5 w-3.5' />
@@ -450,11 +452,23 @@ export default function AttendanceReport100Page() {
                             </Button>
                             {studentList.length > 0 && (
                                 <>
-                                    <Button type='button' size='sm' variant='success' className='w-auto' onClick={handleExportExcel}>
+                                    <Button
+                                        type='button'
+                                        size='sm'
+                                        variant='success'
+                                        className='w-auto'
+                                        disabled={selectedRows.length === 0}
+                                        onClick={handleExportExcel}>
                                         <FileSpreadsheet className='mr-1.5 h-3.5 w-3.5' />
                                         Excel
                                     </Button>
-                                    <Button type='button' size='sm' variant='gradient' className='w-auto' onClick={handlePrintClick}>
+                                    <Button
+                                        type='button'
+                                        size='sm'
+                                        variant='gradient'
+                                        className='w-auto'
+                                        disabled={selectedRows.length === 0}
+                                        onClick={handlePrintClick}>
                                         <Printer className='mr-1.5 h-3.5 w-3.5' />
                                         Print
                                     </Button>
@@ -482,7 +496,7 @@ export default function AttendanceReport100Page() {
                     ref={printRef}
                     data={{
                         ...(reportData as any),
-                        studentAttendanceList: selectedRows.length > 0 ? selectedRows : studentList
+                        studentAttendanceList: selectedRows
                     }}
                     yearName={selectedYearName}
                     userName={typeof window !== 'undefined' ? localStorage.getItem('username') || '' : ''}

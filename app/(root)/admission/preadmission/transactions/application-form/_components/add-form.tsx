@@ -179,16 +179,20 @@ export default function AddStudentApplicationForm({ onSuccess, className = '' }:
 
     const [documentErrors, setDocumentErrors] = useState<Record<number, string>>({});
 
-    const { data: activePreadmission } = useActivePreadmissionDetails();
+    const { data: activePreadmission, isLoading: activePreadmissionLoading } = useActivePreadmissionDetails();
 
-    const { data: masterConfig } = useAcademicYearMasterConfiguration(activePreadmission?.data?.asmaY_Id ?? 0);
+    const { data: masterConfig, isLoading: masterConfigLoading } = useAcademicYearMasterConfiguration(
+        activePreadmission?.data?.asmaY_Id ?? 0
+    );
+    const resolvedMasterConfig = Array.isArray(masterConfig?.data) ? masterConfig.data[0] : masterConfig?.data;
 
     const { data: religion, isLoading: religionLoading, error: religionError, refetchAll: refetchReligion } = useReligionDropdown();
     const conConuntryId = watch('pasR_ConCountry');
     const perConuntryId = watch('pasR_PerCountry');
+    const watchedDob = watch('pasR_DOB');
     const { data: caste, isLoading: casteLoading, error: casteError, refetchAll: refetchCaste } = useCasteDropdown(watch('religion_Id'));
     const { data: gender, isLoading: genderLoading, error: genderError, refetchAll: refetchGender } = useGenderDropdown();
-    const { data: preadmissionClass, refetchAll: refetchClass } = usePreadmissionClassDropdown();
+    const { data: preadmissionClass, isLoading: preadmissionClassLoading, refetchAll: refetchClass } = usePreadmissionClassDropdown();
     const { data: country, isLoading: countryLoading, error: countryError, refetchAll: refetchCountry } = useCountryDropdown();
 
     const {
@@ -924,29 +928,47 @@ export default function AddStudentApplicationForm({ onSuccess, className = '' }:
         return uploadedDocuments.find((doc) => doc.amsmD_Id === amsmD_Id);
     };
 
-    // Add this handler where other form handlers are defined
-    const handleDOBChange = (date: Date | undefined) => {
-        console.log('handleDOBChange called with:', date);
-        console.log('masterConfig:', masterConfig);
-        console.log('preadmissionClass:', preadmissionClass);
+    const isClassOptionsLoading = preadmissionClassLoading || activePreadmissionLoading || masterConfigLoading;
 
-        if (!date || !masterConfig?.data) {
-            console.log('Date or masterConfig missing. Disabling class dropdown.');
+    const handleDOBChange = (date: Date | undefined) => {
+        if (!date || Number.isNaN(date.getTime())) {
             setIsClassDisabled(true);
             setFilteredClasses([]);
             setValue('asmcL_Id', 0);
             return;
         }
 
-        const allClasses = preadmissionClass?.data || [];
-        console.log('All classes:', allClasses);
+        if (isClassOptionsLoading) {
+            setIsClassDisabled(true);
+            return;
+        }
+
+        const allClasses = Array.isArray(preadmissionClass?.data) ? preadmissionClass.data : [];
+
+        if (allClasses.length === 0) {
+            setFilteredClasses([]);
+            setIsClassDisabled(true);
+            setValue('asmcL_Id', 0);
+            return;
+        }
+
+        const currentClassId = getValues('asmcL_Id');
+
+        // If academic year master configuration is not set, allow selecting from available classes
+        if (!resolvedMasterConfig) {
+            setFilteredClasses(allClasses);
+            setIsClassDisabled(false);
+            if (!allClasses.some((c) => c.asmcL_Id === currentClassId)) {
+                setValue('asmcL_Id', 0);
+            }
+            return;
+        }
 
         const validClasses: IPreadmissionClassDropdown[] = [];
         const invalidClasses: IPreadmissionClassDropdown[] = [];
 
         allClasses.forEach((classItem: IPreadmissionClassDropdown) => {
-            const validation = validateAgeForClass(date, classItem, masterConfig.data);
-            console.log(`Validation for class ${classItem.asmcL_ClassName}:`, validation);
+            const validation = validateAgeForClass(date, classItem, resolvedMasterConfig);
             if (validation.isValid) {
                 validClasses.push(classItem);
             } else {
@@ -954,30 +976,28 @@ export default function AddStudentApplicationForm({ onSuccess, className = '' }:
             }
         });
 
-        console.log('Valid classes:', validClasses);
         setFilteredClasses(validClasses);
 
         if (validClasses.length === 0) {
-            console.log('No eligible classes found.');
             setIneligibleClasses(invalidClasses);
             setShowIneligibleDialog(true);
             setIsClassDisabled(true);
             setValue('asmcL_Id', 0);
         } else {
-            console.log('Eligible classes found. Enabling dropdown.');
             setIsClassDisabled(false);
-            setValue('asmcL_Id', 0);
+            if (!validClasses.some((c) => c.asmcL_Id === currentClassId)) {
+                setValue('asmcL_Id', 0);
+            }
         }
     };
 
     // Reactively validate classes when DOB or config/master data changes
     useEffect(() => {
-        const dob = getValues('pasR_DOB');
-        if (dob) {
-            handleDOBChange(dob);
+        if (watchedDob) {
+            handleDOBChange(watchedDob);
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [watch('pasR_DOB'), masterConfig, preadmissionClass]);
+    }, [watchedDob, resolvedMasterConfig, preadmissionClass, isClassOptionsLoading]);
 
     const handleFatherPhotoUpload = async (file: File) => {
         try {
@@ -1671,9 +1691,15 @@ export default function AddStudentApplicationForm({ onSuccess, className = '' }:
                                                                 <SelectTrigger className={cn('w-full', error && 'border-red-500')}>
                                                                     <SelectValue
                                                                         placeholder={
-                                                                            isClassDisabled
+                                                                            !watchedDob
                                                                                 ? 'Please select Date of Birth first'
-                                                                                : 'Select a class'
+                                                                                : isClassOptionsLoading
+                                                                                  ? 'Loading classes...'
+                                                                                  : (preadmissionClass?.data?.length ?? 0) === 0
+                                                                                    ? 'No classes available'
+                                                                                    : isClassDisabled
+                                                                                      ? 'No eligible class for selected DOB'
+                                                                                      : 'Select a class'
                                                                         }
                                                                     />
                                                                 </SelectTrigger>
@@ -3654,10 +3680,8 @@ export default function AddStudentApplicationForm({ onSuccess, className = '' }:
                             onOpenChange={setShowIneligibleDialog}
                             classes={ineligibleClasses}
                             cutOffDate={
-                                masterConfig?.data &&
-                                masterConfig.data.ispaC_ApplCutOffDateFlag === 1 &&
-                                masterConfig.data.asmaY_Cut_Of_Date
-                                    ? new Date(masterConfig.data.asmaY_Cut_Of_Date)
+                                resolvedMasterConfig?.ispaC_ApplCutOffDateFlag === 1 && resolvedMasterConfig?.asmaY_Cut_Of_Date
+                                    ? new Date(resolvedMasterConfig.asmaY_Cut_Of_Date)
                                     : new Date()
                             }
                         />

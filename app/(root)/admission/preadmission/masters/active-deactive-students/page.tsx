@@ -19,6 +19,7 @@ import { ActiveDeactive, getMasterStudentList } from '@/server/admission/preadmi
 import type { ApiSearchparams } from '@/types';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Save, X } from 'lucide-react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import React, { useRef, useState, useMemo, useCallback } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
@@ -53,7 +54,19 @@ export default function MasterActiveDeactiveStudentPage(props: {
     searchParams: SearchParams;
 }) {
     const searchParams = (React as any).use(props.searchParams);
+    const router = useRouter();
+    const pathname = usePathname();
+    const currentSearchParams = useSearchParams();
     const tableRef = useRef<any>(null);
+
+    const resetPageToFirst = useCallback(() => {
+        const params = new URLSearchParams(currentSearchParams.toString());
+        if (params.has('page') && params.get('page') !== '1') {
+            params.set('page', '1');
+            const query = params.toString();
+            router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+        }
+    }, [currentSearchParams, pathname, router]);
 
     const [academicYearId, setAcademicYearId] = useState<number>(0);
     const [amst_sol, setAmst_sol] = useState<string>('S');
@@ -124,6 +137,7 @@ export default function MasterActiveDeactiveStudentPage(props: {
         setValue('asmS_Id', 0);
         setSelectedStudents(new Set());
         studentDataRef.current = new Map();
+        resetPageToFirst();
     };
 
     const handleClassChange = (value: string) => {
@@ -134,6 +148,7 @@ export default function MasterActiveDeactiveStudentPage(props: {
         setValue('asmS_Id', 0);
         setSelectedStudents(new Set());
         studentDataRef.current = new Map();
+        resetPageToFirst();
     };
 
     const handleSectionChange = (value: string) => {
@@ -142,6 +157,7 @@ export default function MasterActiveDeactiveStudentPage(props: {
         setValue('asmS_Id', numValue);
         setSelectedStudents(new Set());
         studentDataRef.current = new Map();
+        resetPageToFirst();
     };
 
     const handleStatus = (value: string) => {
@@ -149,6 +165,7 @@ export default function MasterActiveDeactiveStudentPage(props: {
         setValue('amsT_SOL', value as any);
         setSelectedStudents(new Set());
         studentDataRef.current = new Map();
+        resetPageToFirst();
     };
 
     const handleStudentSelectionChange = useCallback((studentId: number, selected: boolean) => {

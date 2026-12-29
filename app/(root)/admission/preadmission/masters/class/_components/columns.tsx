@@ -18,77 +18,77 @@ export const masterClassColumns: ColumnDef<IMasterClassList>[] = [
             const continuousIndex = pageIndex * pageSize + row.index + 1;
             return <div className='w-full pl-6'>{continuousIndex}</div>;
         },
-        enableSorting: true,
+        enableSorting: false,
         enableHiding: false
     },
     {
         accessorKey: 'asmcL_ClassName',
         header: ({ column }) => <DataTableColumnHeader column={column} title='Class Name' className='font-bold text-black' />,
         cell: ({ row }) => <div>{row.getValue('asmcL_ClassName')}</div>,
-        enableSorting: true,
+        enableSorting: false,
         enableHiding: true
     },
     {
         accessorKey: 'asmcL_ClassCode',
         header: ({ column }) => <DataTableColumnHeader column={column} title='Class Code' className='font-bold text-black' />,
         cell: ({ row }) => <div>{row.getValue('asmcL_ClassCode')}</div>,
-        enableSorting: true,
+        enableSorting: false,
         enableHiding: true
     },
     {
         accessorKey: 'asmcL_MaxCapacity',
         header: ({ column }) => <DataTableColumnHeader column={column} title='Class Capacity' className='font-bold text-black' />,
         cell: ({ row }) => <div>{row.getValue('asmcL_MaxCapacity')}</div>,
-        enableSorting: true,
+        enableSorting: false,
         enableHiding: true
     },
     {
         accessorKey: 'asmcL_Order',
         header: ({ column }) => <DataTableColumnHeader column={column} title='Class Order' className='font-bold text-black' />,
         cell: ({ row }) => <div>{row.getValue('asmcL_Order')}</div>,
-        enableSorting: true,
+        enableSorting: false,
         enableHiding: true
     },
     {
         accessorKey: 'asmcL_MaxAgeYear',
         header: ({ column }) => <DataTableColumnHeader column={column} title='Class Max Year' className='font-bold text-black' />,
         cell: ({ row }) => <div>{row.getValue('asmcL_MaxAgeYear')}</div>,
-        enableSorting: true,
+        enableSorting: false,
         enableHiding: true
     },
     {
         accessorKey: 'asmcL_MaxAgeMonth',
         header: ({ column }) => <DataTableColumnHeader column={column} title='Class Max Month' className='font-bold text-black' />,
         cell: ({ row }) => <div>{row.getValue('asmcL_MaxAgeMonth')}</div>,
-        enableSorting: true,
+        enableSorting: false,
         enableHiding: true
     },
     {
         accessorKey: 'asmcL_MaxAgeDays',
         header: ({ column }) => <DataTableColumnHeader column={column} title='Class Max Days' className='font-bold text-black' />,
         cell: ({ row }) => <div>{row.getValue('asmcL_MaxAgeDays')}</div>,
-        enableSorting: true,
+        enableSorting: false,
         enableHiding: true
     },
     {
         accessorKey: 'asmcL_MinAgeYear',
         header: ({ column }) => <DataTableColumnHeader column={column} title='Class Min Year' className='font-bold text-black' />,
         cell: ({ row }) => <div>{row.getValue('asmcL_MinAgeYear')}</div>,
-        enableSorting: true,
+        enableSorting: false,
         enableHiding: true
     },
     {
         accessorKey: 'asmcL_MinAgeMonth',
         header: ({ column }) => <DataTableColumnHeader column={column} title='Class Min Month' className='font-bold text-black' />,
         cell: ({ row }) => <div>{row.getValue('asmcL_MinAgeMonth')}</div>,
-        enableSorting: true,
+        enableSorting: false,
         enableHiding: true
     },
     {
         accessorKey: 'asmcL_MinAgeDays',
         header: ({ column }) => <DataTableColumnHeader column={column} title='Class Min Days' className='font-bold text-black' />,
         cell: ({ row }) => <div>{row.getValue('asmcL_MinAgeDays')}</div>,
-        enableSorting: true,
+        enableSorting: false,
         enableHiding: true
     },
     {
