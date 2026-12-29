@@ -407,6 +407,8 @@ export default function FeeInstallemntReport() {
     //     exportToExcelAll(groupedRows, installments, 'Fee Consolidated Report');
     // };
 
+    const getActiveInstallmentsForTable = () => (selectedCatg === 'transport' ? selectedInstallmentDataall : selectedInstallmentData);
+
     const getColumns = () => {
         // CONSOLIDATE
         if (selectedCatg === 'Consolidate') {
@@ -422,33 +424,35 @@ export default function FeeInstallemntReport() {
             ];
         }
 
-        // DETAILED
-        const cols = [
-            'Sl No',
-            'Student Name',
-            'Admission No',
-            'Class',
-            'Section',
-            'Term',
-            'Payable Amount',
-            'Paid Amount',
-            'Balance',
-            'Concession'
-        ];
+        // TERMWISE (Category / Class with termwise === 1)
+        if (termwise === 1) {
+            return [
+                'Sl No',
+                'Student Name',
+                'Admission No',
+                'Class',
+                'Section',
+                'Term',
+                'Payable Amount',
+                'Paid Amount',
+                'Balance',
+                'Concession'
+            ];
+        }
 
-        selectedInstallmentData.forEach((inst: any) => {
-            const name = inst.ftI_InstallmentName;
+        // DETAILED (Category / Class / Transport)
+        const cols = ['Sl No', 'Roll No', 'Student Name', 'Admission No', 'Class', 'Section', 'Balance', 'Total'];
+
+        getActiveInstallmentsForTable().forEach((inst: any) => {
+            const name = inst.ftI_Name || inst.ftI_InstallmentName || `Inst ${inst.ftI_Id}`;
             cols.push(
-                `${name} Net`,
+                `${name} NetAmount`,
                 `${name} Paid`,
                 `${name} Balance`,
                 `${name} Concession`,
                 `${name} Fine`,
-                `${name} Waiver`,
-                `${name} Opening`,
-                `${name} Net 2`,
-                `${name} Paid 2`,
-                `${name} Balance 2`
+                `${name} Waivedoff`,
+                `${name} OpeningBalance`
             );
         });
 
@@ -461,59 +465,130 @@ export default function FeeInstallemntReport() {
             return reportData.map((row: any) => ({
                 'Sl No': row.slNo,
                 'Terms Name': row.termsName,
-                'Today Paid Count': row.todayPaidCount,
-                'Today Collection': row.todayCollection,
-                'Still Now Paid Count': row.stillNowPaidCount,
-                'Still Now Collection': row.stillNowCollection,
-                'Total Strength': row.totalStrength,
-                Defaulters: row.defaulters
+                'Today Paid Count': Number(row.todayPaidCount ?? 0),
+                'Today Collection': Number(row.todayCollection ?? 0),
+                'Still Now Paid Count': Number(row.stillNowPaidCount ?? 0),
+                'Still Now Collection': Number(row.stillNowCollection ?? 0),
+                'Total Strength': Number(row.totalStrength ?? 0),
+                Defaulters: Number(row.defaulters ?? 0)
             }));
         }
 
-        // DETAILED
-        return reportData.map((row: any, index: number) => {
-            const data: any = {
+        // TERMWISE (Category / Class with termwise === 1)
+        if (termwise === 1) {
+            return reportData.map((row: any, index: number) => ({
                 'Sl No': index + 1,
                 'Student Name': row.studentName,
                 'Admission No': row.admissionNo,
                 Class: row.className,
                 Section: row.section,
                 Term: row.term,
-                'Payable Amount': row.payableAmount,
-                'Paid Amount': row.paidAmount,
-                Balance: row.balanceAmount,
-                Concession: row.concessionAmount
+                'Payable Amount': Number(row.payableAmount ?? 0),
+                'Paid Amount': Number(row.paidAmount ?? 0),
+                Balance: Number(row.balanceAmount ?? 0),
+                Concession: Number(row.concessionAmount ?? 0)
+            }));
+        }
+
+        // DETAILED (Category / Class / Transport)
+        const activeInsts = getActiveInstallmentsForTable();
+        return reportData.map((row: any, index: number) => {
+            const data: any = {
+                'Sl No': index + 1,
+                'Roll No': row.rollNo,
+                'Student Name': row.studentName,
+                'Admission No': row.admNo,
+                Class: row.className,
+                Section: row.sectionName,
+                Balance: Number(row.balance ?? 0),
+                Total: Number(row.total ?? 0)
             };
 
-            selectedInstallmentData.forEach((inst: any) => {
+            activeInsts.forEach((inst: any) => {
                 const instData = row.installments?.[inst.ftI_Id] || {};
-                const name = inst.ftI_InstallmentName;
+                const name = inst.ftI_Name || inst.ftI_InstallmentName || `Inst ${inst.ftI_Id}`;
 
-                data[`${name} Net`] = instData.net || 0;
-                data[`${name} Paid`] = instData.paid || 0;
-                data[`${name} Balance`] = instData.balance || 0;
-                data[`${name} Concession`] = instData.concession || 0;
-                data[`${name} Fine`] = instData.fine || 0;
-                data[`${name} Waiver`] = instData.waiver || 0;
-                data[`${name} Opening`] = instData.opening || 0;
-                data[`${name} Net 2`] = instData.net2 || 0;
-                data[`${name} Paid 2`] = instData.paid2 || 0;
-                data[`${name} Balance 2`] = instData.balance2 || 0;
+                data[`${name} NetAmount`] = Number(instData.net ?? 0);
+                data[`${name} Paid`] = Number(instData.paid ?? 0);
+                data[`${name} Balance`] = Number(instData.balance ?? 0);
+                data[`${name} Concession`] = Number(instData.concession ?? 0);
+                data[`${name} Fine`] = Number(instData.fine ?? 0);
+                data[`${name} Waivedoff`] = Number(instData.waiver ?? 0);
+                data[`${name} OpeningBalance`] = Number(instData.opening ?? 0);
             });
 
             return data;
         });
     };
 
+    const getSumRow = () => {
+        if (!reportData.length) return undefined;
+
+        if (selectedCatg === 'Consolidate') {
+            return {
+                'Sl No': '',
+                'Terms Name': 'Total',
+                'Today Paid Count': reportData.reduce((sum, r) => sum + Number(r.todayPaidCount ?? 0), 0),
+                'Today Collection': reportData.reduce((sum, r) => sum + Number(r.todayCollection ?? 0), 0),
+                'Still Now Paid Count': reportData.reduce((sum, r) => sum + Number(r.stillNowPaidCount ?? 0), 0),
+                'Still Now Collection': reportData.reduce((sum, r) => sum + Number(r.stillNowCollection ?? 0), 0),
+                'Total Strength': reportData.reduce((sum, r) => sum + Number(r.totalStrength ?? 0), 0),
+                Defaulters: reportData.reduce((sum, r) => sum + Number(r.defaulters ?? 0), 0)
+            };
+        }
+
+        if (termwise === 1) {
+            return {
+                'Sl No': '',
+                'Student Name': '',
+                'Admission No': '',
+                Class: '',
+                Section: '',
+                Term: 'Total',
+                'Payable Amount': reportData.reduce((sum, r) => sum + Number(r.payableAmount ?? 0), 0),
+                'Paid Amount': reportData.reduce((sum, r) => sum + Number(r.paidAmount ?? 0), 0),
+                Balance: reportData.reduce((sum, r) => sum + Number(r.balanceAmount ?? 0), 0),
+                Concession: reportData.reduce((sum, r) => sum + Number(r.concessionAmount ?? 0), 0)
+            };
+        }
+
+        const activeInsts = getActiveInstallmentsForTable();
+        const sumRow: Record<string, string | number> = {
+            'Sl No': '',
+            'Roll No': '',
+            'Student Name': '',
+            'Admission No': '',
+            Class: '',
+            Section: 'Total',
+            Balance: reportData.reduce((sum, r) => sum + Number(r.balance ?? 0), 0),
+            Total: reportData.reduce((sum, r) => sum + Number(r.total ?? 0), 0)
+        };
+
+        activeInsts.forEach((inst: any) => {
+            const name = inst.ftI_Name || inst.ftI_InstallmentName || `Inst ${inst.ftI_Id}`;
+            sumRow[`${name} NetAmount`] = reportData.reduce((sum, r) => sum + Number(r.installments?.[inst.ftI_Id]?.net ?? 0), 0);
+            sumRow[`${name} Paid`] = reportData.reduce((sum, r) => sum + Number(r.installments?.[inst.ftI_Id]?.paid ?? 0), 0);
+            sumRow[`${name} Balance`] = reportData.reduce((sum, r) => sum + Number(r.installments?.[inst.ftI_Id]?.balance ?? 0), 0);
+            sumRow[`${name} Concession`] = reportData.reduce((sum, r) => sum + Number(r.installments?.[inst.ftI_Id]?.concession ?? 0), 0);
+            sumRow[`${name} Fine`] = reportData.reduce((sum, r) => sum + Number(r.installments?.[inst.ftI_Id]?.fine ?? 0), 0);
+            sumRow[`${name} Waivedoff`] = reportData.reduce((sum, r) => sum + Number(r.installments?.[inst.ftI_Id]?.waiver ?? 0), 0);
+            sumRow[`${name} OpeningBalance`] = reportData.reduce((sum, r) => sum + Number(r.installments?.[inst.ftI_Id]?.opening ?? 0), 0);
+        });
+
+        return sumRow;
+    };
+
     const handleExportAlltype = () => {
         const rows = getRows();
-        exportToExcelInstallmentReport(rows, `${selectedCatg}_Fee_Report`);
+        const sumRow = getSumRow();
+        exportToExcelInstallmentReport(sumRow ? [...rows, sumRow] : rows, `${selectedCatg}_Fee_Report`);
     };
     const handlePrintAlltype = () => {
         const columns = getColumns();
         const rows = getRows();
+        const sumRow = getSumRow();
 
-        printTableInstallmentReport(columns, rows);
+        printTableInstallmentReport(columns, rows, sumRow);
     };
 
     const selectedCatg = watch('catg');
@@ -1174,41 +1249,36 @@ export default function FeeInstallemntReport() {
                     setReportData([]);
                     toast.error('No data found');
                 }
-            } else if (selectedCatg === 'Category' && termwise) {
-                const transformReportDatanew = (apiData: any[]) => {
-                    return apiData.map((item, index) => ({
-                        id: index, // Use unique ID
+            } else if ((selectedCatg === 'Category' || selectedCatg === 'Class') && termwise === 1) {
+                const transformReportDatanew = (rows: any[]) => {
+                    return rows.map((item, index) => ({
+                        id: index,
                         slNo: index + 1,
                         studentName: item.studentName || '',
                         admissionNo: item.admno || '',
                         className: item.asmcL_ClassName || '',
                         section: item.asmC_SectionName || '',
                         term: item.fmT_Name || '',
-                        payableAmount: item.payableAmount || 0,
-                        paidAmount: item.paidAmount || 0,
-                        balanceAmount: item.balance || 0,
-                        adjustedAmount: item.adjustedAmount || 0,
-                        concessionAmount: item.concessionAmount || 0,
-                        waivedAmount: item.waivedAmount || 0,
-                        refundAmount: item.refundAmount || 0
+                        payableAmount: Number(item.payableAmount ?? 0),
+                        paidAmount: Number(item.paidAmount ?? 0),
+                        balanceAmount: Number(item.balance ?? 0),
+                        adjustedAmount: Number(item.adjustedAmount ?? 0),
+                        concessionAmount: Number(item.concessionAmount ?? 0),
+                        waivedAmount: Number(item.waivedAmount ?? 0),
+                        refundAmount: Number(item.refundAmount ?? 0)
                     }));
                 };
-                let dataToTransform: any[] = [];
+                const rawList = Array.isArray(responseJson?.data?.list) ? responseJson.data.list : [];
+                const transformedDatanew = transformReportDatanew(rawList);
 
-                if (apiData && (apiData as any).data?.list && Array.isArray((apiData as any).data.list)) {
-                    dataToTransform = (apiData as any).data.list;
-                }
-                const transformedDatanew = transformReportDatanew(dataToTransform);
-                setReportData(transformedDatanew);
-                setShowReport(true);
-
-                if (transformedDatanew != null && transformedDatanew.length > 0) {
+                if (transformedDatanew.length > 0) {
                     toast.success('Report generated successfully');
+                    setCurrentPage(1);
                     setReportData(transformedDatanew);
                     setShowReport(true);
                 } else {
-                    // Fallback to static data
                     setReportData([]);
+                    setShowReport(false);
                     toast.error('No data found');
                 }
             } else if (selectedCatg === 'transport') {
@@ -1281,6 +1351,57 @@ export default function FeeInstallemntReport() {
         }, 100);
     };
 
+    const renderInstallmentTotalsFooter = (installmentsList: typeof selectedInstallmentData) => (
+        <tfoot className='border-gray-300 border-t-2 bg-gray-100 font-bold'>
+            <tr>
+                <td colSpan={6} className='border px-2 py-2 text-right'>
+                    Total
+                </td>
+                <td className='border px-2 py-2 text-right'>
+                    {reportData.reduce((sum, row) => sum + Number(row.balance ?? 0), 0).toLocaleString('en-IN')}
+                </td>
+                <td className='border px-2 py-2 text-right'>
+                    {reportData.reduce((sum, row) => sum + Number(row.total ?? 0), 0).toLocaleString('en-IN')}
+                </td>
+                {installmentsList.map((inst) => {
+                    const instTotals = reportData.reduce(
+                        (acc, row) => {
+                            const instData = row.installments?.[inst.ftI_Id];
+                            acc.net += Number(instData?.net ?? 0);
+                            acc.paid += Number(instData?.paid ?? 0);
+                            acc.balance += Number(instData?.balance ?? 0);
+                            acc.concession += Number(instData?.concession ?? 0);
+                            acc.fine += Number(instData?.fine ?? 0);
+                            acc.waiver += Number(instData?.waiver ?? 0);
+                            acc.opening += Number(instData?.opening ?? 0);
+                            return acc;
+                        },
+                        {
+                            net: 0,
+                            paid: 0,
+                            balance: 0,
+                            concession: 0,
+                            fine: 0,
+                            waiver: 0,
+                            opening: 0
+                        }
+                    );
+                    return (
+                        <React.Fragment key={`total-${inst.ftI_Id}`}>
+                            <td className='border px-2 py-2 text-right'>{instTotals.net.toLocaleString('en-IN')}</td>
+                            <td className='border px-2 py-2 text-right'>{instTotals.paid.toLocaleString('en-IN')}</td>
+                            <td className='border px-2 py-2 text-right'>{instTotals.balance.toLocaleString('en-IN')}</td>
+                            <td className='border px-2 py-2 text-right'>{instTotals.concession.toLocaleString('en-IN')}</td>
+                            <td className='border px-2 py-2 text-right'>{instTotals.fine.toLocaleString('en-IN')}</td>
+                            <td className='border px-2 py-2 text-right'>{instTotals.waiver.toLocaleString('en-IN')}</td>
+                            <td className='border px-2 py-2 text-right'>{instTotals.opening.toLocaleString('en-IN')}</td>
+                        </React.Fragment>
+                    );
+                })}
+            </tr>
+        </tfoot>
+    );
+
     // const isAcademicYearSelected = !!filters.academicYearId;
     const isAcademicYearSelected = watch('academicYearId');
 
@@ -1306,7 +1427,12 @@ export default function FeeInstallemntReport() {
                                                                 name={field.name} // IMPORTANT
                                                                 value={value}
                                                                 checked={field.value === value}
-                                                                onChange={() => field.onChange(value)}
+                                                                onChange={() => {
+                                                                    field.onChange(value);
+                                                                    setShowReport(false);
+                                                                    setReportData([]);
+                                                                    setCurrentPage(1);
+                                                                }}
                                                                 className='h-5 w-5 accent-primary'
                                                             />
                                                             <span className='font-medium text-base'>{label}</span>
@@ -1332,7 +1458,12 @@ export default function FeeInstallemntReport() {
                                                                     name={field.name} // IMPORTANT
                                                                     value={value}
                                                                     checked={field.value === value}
-                                                                    onChange={() => field.onChange(value)}
+                                                                    onChange={() => {
+                                                                        field.onChange(value);
+                                                                        setShowReport(false);
+                                                                        setReportData([]);
+                                                                        setCurrentPage(1);
+                                                                    }}
                                                                     className='h-5 w-5 accent-primary'
                                                                 />
                                                                 <span className='font-medium text-base'>{label}</span>
@@ -1386,7 +1517,12 @@ export default function FeeInstallemntReport() {
                                                     <input
                                                         type='checkbox'
                                                         checked={field.value === 1}
-                                                        onChange={(e) => field.onChange(e.target.checked ? 1 : 0)}
+                                                        onChange={(e) => {
+                                                            field.onChange(e.target.checked ? 1 : 0);
+                                                            setShowReport(false);
+                                                            setReportData([]);
+                                                            setCurrentPage(1);
+                                                        }}
                                                         className='h-4 w-4'
                                                     />
                                                 )}
@@ -1405,7 +1541,12 @@ export default function FeeInstallemntReport() {
                                                         <input
                                                             type='checkbox'
                                                             checked={field.value === 1}
-                                                            onChange={(e) => field.onChange(e.target.checked ? 1 : 0)}
+                                                            onChange={(e) => {
+                                                                field.onChange(e.target.checked ? 1 : 0);
+                                                                setShowReport(false);
+                                                                setReportData([]);
+                                                                setCurrentPage(1);
+                                                            }}
                                                             className='h-4 w-4'
                                                         />
                                                     )}
@@ -1421,7 +1562,12 @@ export default function FeeInstallemntReport() {
                                                         <input
                                                             type='checkbox'
                                                             checked={field.value === 1}
-                                                            onChange={(e) => field.onChange(e.target.checked ? 1 : 0)}
+                                                            onChange={(e) => {
+                                                                field.onChange(e.target.checked ? 1 : 0);
+                                                                setShowReport(false);
+                                                                setReportData([]);
+                                                                setCurrentPage(1);
+                                                            }}
                                                             className='h-4 w-4'
                                                         />
                                                     )}
@@ -1436,7 +1582,12 @@ export default function FeeInstallemntReport() {
                                                         <input
                                                             type='checkbox'
                                                             checked={field.value === 1}
-                                                            onChange={(e) => field.onChange(e.target.checked ? 1 : 0)}
+                                                            onChange={(e) => {
+                                                                field.onChange(e.target.checked ? 1 : 0);
+                                                                setShowReport(false);
+                                                                setReportData([]);
+                                                                setCurrentPage(1);
+                                                            }}
                                                             className='h-4 w-4'
                                                         />
                                                     )}
@@ -2249,6 +2400,7 @@ export default function FeeInstallemntReport() {
                                                                         </tr>
                                                                     ))}
                                                                 </tbody>
+                                                                {renderInstallmentTotalsFooter(selectedInstallmentData)}
                                                             </table>
                                                         </div>
                                                     )}
@@ -2384,6 +2536,7 @@ export default function FeeInstallemntReport() {
                                                                     </tr>
                                                                 ))}
                                                             </tbody>
+                                                            {renderInstallmentTotalsFooter(selectedInstallmentDataall)}
                                                         </table>
                                                     </div>
                                                 )}
@@ -2446,195 +2599,270 @@ export default function FeeInstallemntReport() {
                                                                     </tr>
                                                                 ))}
                                                             </tbody>
+                                                            <tfoot className='bg-gray-100 font-bold'>
+                                                                <tr>
+                                                                    <td colSpan={2} className='border px-2 py-2 text-right'>
+                                                                        Total:
+                                                                    </td>
+                                                                    <td className='border px-2 py-2 text-right'>
+                                                                        {reportData
+                                                                            .reduce((sum, row) => sum + Number(row.todayPaidCount ?? 0), 0)
+                                                                            .toLocaleString()}
+                                                                    </td>
+                                                                    <td className='border px-2 py-2 text-right'>
+                                                                        {reportData
+                                                                            .reduce((sum, row) => sum + Number(row.todayCollection ?? 0), 0)
+                                                                            .toLocaleString()}
+                                                                    </td>
+                                                                    <td className='border px-2 py-2 text-right'>
+                                                                        {reportData
+                                                                            .reduce(
+                                                                                (sum, row) => sum + Number(row.stillNowPaidCount ?? 0),
+                                                                                0
+                                                                            )
+                                                                            .toLocaleString()}
+                                                                    </td>
+                                                                    <td className='border px-2 py-2 text-right'>
+                                                                        {reportData
+                                                                            .reduce(
+                                                                                (sum, row) => sum + Number(row.stillNowCollection ?? 0),
+                                                                                0
+                                                                            )
+                                                                            .toLocaleString()}
+                                                                    </td>
+                                                                    <td className='border px-2 py-2 text-right'>
+                                                                        {reportData
+                                                                            .reduce((sum, row) => sum + Number(row.totalStrength ?? 0), 0)
+                                                                            .toLocaleString()}
+                                                                    </td>
+                                                                    <td className='border px-2 py-2 text-right'>
+                                                                        {reportData
+                                                                            .reduce((sum, row) => sum + Number(row.defaulters ?? 0), 0)
+                                                                            .toLocaleString()}
+                                                                    </td>
+                                                                </tr>
+                                                            </tfoot>
                                                         </table>
                                                     </div>
                                                 )}
 
-                                                {showReport && selectedCatg === 'Category' && termwise && (
-                                                    <div className='mt-8 overflow-hidden rounded-lg border bg-white shadow-lg'>
-                                                        <div className='overflow-x-auto pb-8'>
-                                                            <table
-                                                                className='w-full min-w-max border-collapse border border-gray-300 text-sm'
-                                                                style={{ tableLayout: 'auto' }}>
-                                                                <thead className='bg-primary text-white'>
-                                                                    <tr className='border-b'>
-                                                                        <th className='min-w-[50px] whitespace-nowrap border px-4 py-3 text-left font-semibold'>
-                                                                            Sl No
-                                                                        </th>
-                                                                        <th className='min-w-[180px] max-w-[250px] border px-4 py-3 text-left font-semibold'>
-                                                                            Student Name
-                                                                        </th>
-                                                                        <th className='min-w-[120px] border px-4 py-3 text-left font-semibold'>
-                                                                            Admission No
-                                                                        </th>
-                                                                        <th className='min-w-[100px] border px-4 py-3 text-left font-semibold'>
-                                                                            Class
-                                                                        </th>
-                                                                        <th className='min-w-[80px] border px-4 py-3 text-left font-semibold'>
-                                                                            Section
-                                                                        </th>
-                                                                        <th className='min-w-[120px] max-w-[200px] border px-4 py-3 text-left font-semibold'>
-                                                                            Term
-                                                                        </th>
-                                                                        <th className='min-w-[120px] whitespace-nowrap border px-4 py-3 text-left font-semibold'>
-                                                                            Payable Amount
-                                                                        </th>
-                                                                        <th className='min-w-[120px] whitespace-nowrap border px-4 py-3 text-left font-semibold'>
-                                                                            Paid Amount
-                                                                        </th>
-                                                                        <th className='min-w-[120px] whitespace-nowrap border px-4 py-3 text-left font-semibold'>
-                                                                            Balance
-                                                                        </th>
-                                                                        <th className='min-w-[100px] whitespace-nowrap border px-4 py-3 text-left font-semibold'>
-                                                                            Concession
-                                                                        </th>
-                                                                    </tr>
-                                                                </thead>
-                                                                <tbody>
-                                                                    {reportData
-                                                                        .slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage)
-                                                                        .map((item, index) => (
-                                                                            <tr key={item.id} className='border-b hover:bg-gray-50'>
-                                                                                <td className='border-r px-4 py-3 text-center text-sm'>
-                                                                                    {(currentPage - 1) * rowsPerPage + index + 1}
-                                                                                </td>
-                                                                                <td
-                                                                                    className='truncate border-r px-4 py-3 font-medium text-sm'
-                                                                                    title={item.studentName}>
-                                                                                    {item.studentName}
-                                                                                </td>
-                                                                                <td className='border-r px-4 py-3 text-sm'>
-                                                                                    {item.admissionNo}
-                                                                                </td>
-                                                                                <td className='border-r px-4 py-3 text-center text-sm'>
-                                                                                    {item.className}
-                                                                                </td>
-                                                                                <td className='border-r px-4 py-3 text-center text-sm'>
-                                                                                    {item.section}
-                                                                                </td>
-                                                                                <td className='border-r px-4 py-3 text-sm'>
-                                                                                    <div className='truncate' title={item.term}>
-                                                                                        {item.term}
-                                                                                    </div>
-                                                                                </td>
-                                                                                <td className='whitespace-nowrap border-r px-4 py-3 text-right text-sm'>
-                                                                                    ₹{item.payableAmount.toLocaleString('en-IN')}
-                                                                                </td>
-                                                                                <td className='whitespace-nowrap border-r px-4 py-3 text-right text-sm'>
-                                                                                    ₹{item.paidAmount.toLocaleString('en-IN')}
-                                                                                </td>
-                                                                                <td className='whitespace-nowrap border-r px-4 py-3 text-right text-sm'>
-                                                                                    ₹{item.balanceAmount.toLocaleString('en-IN')}
-                                                                                </td>
-                                                                                <td className='whitespace-nowrap px-4 py-3 text-right text-sm'>
-                                                                                    ₹{item.concessionAmount.toLocaleString('en-IN')}
-                                                                                </td>
-                                                                            </tr>
-                                                                        ))}
-                                                                </tbody>
-                                                                {/* Totals Row */}
-                                                                <tfoot className='bg-gray-100 font-bold'>
-                                                                    <tr>
-                                                                        <td colSpan={6} className='border-r px-4 py-3 text-right'>
-                                                                            Total:
-                                                                        </td>
-                                                                        <td className='whitespace-nowrap border-r px-4 py-3 text-right'>
-                                                                            ₹
-                                                                            {reportData
-                                                                                .reduce((sum, item) => sum + item.payableAmount, 0)
-                                                                                .toLocaleString('en-IN')}
-                                                                        </td>
-                                                                        <td className='whitespace-nowrap border-r px-4 py-3 text-right'>
-                                                                            ₹
-                                                                            {reportData
-                                                                                .reduce((sum, item) => sum + item.paidAmount, 0)
-                                                                                .toLocaleString('en-IN')}
-                                                                        </td>
-                                                                        <td className='whitespace-nowrap border-r px-4 py-3 text-right'>
-                                                                            ₹
-                                                                            {reportData
-                                                                                .reduce((sum, item) => sum + item.balanceAmount, 0)
-                                                                                .toLocaleString('en-IN')}
-                                                                        </td>
-                                                                        <td className='whitespace-nowrap px-4 py-3 text-center'>
-                                                                            <span className='rounded-full bg-yellow-100 px-2 py-1 font-medium text-xs text-yellow-800'>
-                                                                                Pending:{' '}
-                                                                                {reportData.filter((item) => item.balanceAmount > 0).length}
-                                                                            </span>
-                                                                        </td>
-                                                                    </tr>
-                                                                </tfoot>
-                                                            </table>
-
-                                                            {/* Pagination Controls */}
-                                                            <div className='mt-4 flex items-center justify-between px-8 text-muted-foreground text-sm'>
-                                                                {/* LEFT TEXT */}
-                                                                <div>
-                                                                    Showing {(currentPage - 1) * rowsPerPage + 1} to{' '}
-                                                                    {Math.min(currentPage * rowsPerPage, reportData.length)} of{' '}
-                                                                    {reportData.length} entries
-                                                                </div>
-
-                                                                {/* RIGHT CONTROLS */}
-                                                                <div className='flex items-center gap-3'>
-                                                                    {/* Rows per page */}
-                                                                    <div className='flex items-center gap-2'>
-                                                                        <span>Rows per page</span>
-                                                                        <select
-                                                                            value={rowsPerPage}
-                                                                            onChange={(e) => {
-                                                                                setRowsPerPage(Number(e.target.value));
-                                                                                setCurrentPage(1);
-                                                                            }}
-                                                                            className='h-8 rounded border px-2'>
-                                                                            {[10, 20, 50].map((size) => (
-                                                                                <option key={size} value={size}>
-                                                                                    {size}
-                                                                                </option>
+                                                {showReport &&
+                                                    (selectedCatg === 'Category' || selectedCatg === 'Class') &&
+                                                    termwise === 1 && (
+                                                        <div className='mt-8 overflow-hidden rounded-lg border bg-white shadow-lg'>
+                                                            <div className='overflow-x-auto pb-8'>
+                                                                <table
+                                                                    className='w-full min-w-max border-collapse border border-gray-300 text-sm'
+                                                                    style={{ tableLayout: 'auto' }}>
+                                                                    <thead className='bg-primary text-white'>
+                                                                        <tr className='border-b'>
+                                                                            <th className='min-w-[50px] whitespace-nowrap border px-4 py-3 text-left font-semibold'>
+                                                                                Sl No
+                                                                            </th>
+                                                                            <th className='min-w-[180px] max-w-[250px] border px-4 py-3 text-left font-semibold'>
+                                                                                Student Name
+                                                                            </th>
+                                                                            <th className='min-w-[120px] border px-4 py-3 text-left font-semibold'>
+                                                                                Admission No
+                                                                            </th>
+                                                                            <th className='min-w-[100px] border px-4 py-3 text-left font-semibold'>
+                                                                                Class
+                                                                            </th>
+                                                                            <th className='min-w-[80px] border px-4 py-3 text-left font-semibold'>
+                                                                                Section
+                                                                            </th>
+                                                                            <th className='min-w-[120px] max-w-[200px] border px-4 py-3 text-left font-semibold'>
+                                                                                Term
+                                                                            </th>
+                                                                            <th className='min-w-[120px] whitespace-nowrap border px-4 py-3 text-left font-semibold'>
+                                                                                Payable Amount
+                                                                            </th>
+                                                                            <th className='min-w-[120px] whitespace-nowrap border px-4 py-3 text-left font-semibold'>
+                                                                                Paid Amount
+                                                                            </th>
+                                                                            <th className='min-w-[120px] whitespace-nowrap border px-4 py-3 text-left font-semibold'>
+                                                                                Balance
+                                                                            </th>
+                                                                            <th className='min-w-[100px] whitespace-nowrap border px-4 py-3 text-left font-semibold'>
+                                                                                Concession
+                                                                            </th>
+                                                                        </tr>
+                                                                    </thead>
+                                                                    <tbody>
+                                                                        {reportData
+                                                                            .slice(
+                                                                                (currentPage - 1) * rowsPerPage,
+                                                                                currentPage * rowsPerPage
+                                                                            )
+                                                                            .map((item, index) => (
+                                                                                <tr key={item.id} className='border-b hover:bg-gray-50'>
+                                                                                    <td className='border-r px-4 py-3 text-center text-sm'>
+                                                                                        {(currentPage - 1) * rowsPerPage + index + 1}
+                                                                                    </td>
+                                                                                    <td
+                                                                                        className='truncate border-r px-4 py-3 font-medium text-sm'
+                                                                                        title={item.studentName}>
+                                                                                        {item.studentName}
+                                                                                    </td>
+                                                                                    <td className='border-r px-4 py-3 text-sm'>
+                                                                                        {item.admissionNo}
+                                                                                    </td>
+                                                                                    <td className='border-r px-4 py-3 text-center text-sm'>
+                                                                                        {item.className}
+                                                                                    </td>
+                                                                                    <td className='border-r px-4 py-3 text-center text-sm'>
+                                                                                        {item.section}
+                                                                                    </td>
+                                                                                    <td className='border-r px-4 py-3 text-sm'>
+                                                                                        <div className='truncate' title={item.term}>
+                                                                                            {item.term}
+                                                                                        </div>
+                                                                                    </td>
+                                                                                    <td className='whitespace-nowrap border-r px-4 py-3 text-right text-sm'>
+                                                                                        ₹
+                                                                                        {Number(item.payableAmount ?? 0).toLocaleString(
+                                                                                            'en-IN'
+                                                                                        )}
+                                                                                    </td>
+                                                                                    <td className='whitespace-nowrap border-r px-4 py-3 text-right text-sm'>
+                                                                                        ₹
+                                                                                        {Number(item.paidAmount ?? 0).toLocaleString(
+                                                                                            'en-IN'
+                                                                                        )}
+                                                                                    </td>
+                                                                                    <td className='whitespace-nowrap border-r px-4 py-3 text-right text-sm'>
+                                                                                        ₹
+                                                                                        {Number(item.balanceAmount ?? 0).toLocaleString(
+                                                                                            'en-IN'
+                                                                                        )}
+                                                                                    </td>
+                                                                                    <td className='whitespace-nowrap px-4 py-3 text-right text-sm'>
+                                                                                        ₹
+                                                                                        {Number(item.concessionAmount ?? 0).toLocaleString(
+                                                                                            'en-IN'
+                                                                                        )}
+                                                                                    </td>
+                                                                                </tr>
                                                                             ))}
-                                                                        </select>
+                                                                    </tbody>
+                                                                    {/* Totals Row */}
+                                                                    <tfoot className='bg-gray-100 font-bold'>
+                                                                        <tr>
+                                                                            <td colSpan={6} className='border-r px-4 py-3 text-right'>
+                                                                                Total:
+                                                                            </td>
+                                                                            <td className='whitespace-nowrap border-r px-4 py-3 text-right'>
+                                                                                ₹
+                                                                                {reportData
+                                                                                    .reduce(
+                                                                                        (sum, item) =>
+                                                                                            sum + Number(item.payableAmount ?? 0),
+                                                                                        0
+                                                                                    )
+                                                                                    .toLocaleString('en-IN')}
+                                                                            </td>
+                                                                            <td className='whitespace-nowrap border-r px-4 py-3 text-right'>
+                                                                                ₹
+                                                                                {reportData
+                                                                                    .reduce(
+                                                                                        (sum, item) => sum + Number(item.paidAmount ?? 0),
+                                                                                        0
+                                                                                    )
+                                                                                    .toLocaleString('en-IN')}
+                                                                            </td>
+                                                                            <td className='whitespace-nowrap border-r px-4 py-3 text-right'>
+                                                                                ₹
+                                                                                {reportData
+                                                                                    .reduce(
+                                                                                        (sum, item) =>
+                                                                                            sum + Number(item.balanceAmount ?? 0),
+                                                                                        0
+                                                                                    )
+                                                                                    .toLocaleString('en-IN')}
+                                                                            </td>
+                                                                            <td className='whitespace-nowrap px-4 py-3 text-right'>
+                                                                                ₹
+                                                                                {reportData
+                                                                                    .reduce(
+                                                                                        (sum, item) =>
+                                                                                            sum + Number(item.concessionAmount ?? 0),
+                                                                                        0
+                                                                                    )
+                                                                                    .toLocaleString('en-IN')}
+                                                                            </td>
+                                                                        </tr>
+                                                                    </tfoot>
+                                                                </table>
+
+                                                                {/* Pagination Controls */}
+                                                                <div className='mt-4 flex items-center justify-between px-8 text-muted-foreground text-sm'>
+                                                                    {/* LEFT TEXT */}
+                                                                    <div>
+                                                                        Showing {(currentPage - 1) * rowsPerPage + 1} to{' '}
+                                                                        {Math.min(currentPage * rowsPerPage, reportData.length)} of{' '}
+                                                                        {reportData.length} entries
                                                                     </div>
 
-                                                                    {/* Pagination buttons */}
-                                                                    <div className='flex items-center gap-1'>
-                                                                        <button
-                                                                            type='button'
-                                                                            className='flex h-8 w-8 items-center justify-center rounded border hover:bg-gray-100 disabled:opacity-50'
-                                                                            disabled={currentPage === 1}
-                                                                            onClick={() => setCurrentPage(1)}>
-                                                                            ⏮
-                                                                        </button>
+                                                                    {/* RIGHT CONTROLS */}
+                                                                    <div className='flex items-center gap-3'>
+                                                                        {/* Rows per page */}
+                                                                        <div className='flex items-center gap-2'>
+                                                                            <span>Rows per page</span>
+                                                                            <select
+                                                                                value={rowsPerPage}
+                                                                                onChange={(e) => {
+                                                                                    setRowsPerPage(Number(e.target.value));
+                                                                                    setCurrentPage(1);
+                                                                                }}
+                                                                                className='h-8 rounded border px-2'>
+                                                                                {[10, 20, 50].map((size) => (
+                                                                                    <option key={size} value={size}>
+                                                                                        {size}
+                                                                                    </option>
+                                                                                ))}
+                                                                            </select>
+                                                                        </div>
 
-                                                                        <button
-                                                                            type='button'
-                                                                            className='flex h-8 w-8 items-center justify-center rounded border hover:bg-gray-100 disabled:opacity-50'
-                                                                            disabled={currentPage === 1}
-                                                                            onClick={() => setCurrentPage((p) => p - 1)}>
-                                                                            ◀
-                                                                        </button>
+                                                                        {/* Pagination buttons */}
+                                                                        <div className='flex items-center gap-1'>
+                                                                            <button
+                                                                                type='button'
+                                                                                className='flex h-8 w-8 items-center justify-center rounded border hover:bg-gray-100 disabled:opacity-50'
+                                                                                disabled={currentPage === 1}
+                                                                                onClick={() => setCurrentPage(1)}>
+                                                                                ⏮
+                                                                            </button>
 
-                                                                        <button
-                                                                            type='button'
-                                                                            className='flex h-8 w-8 items-center justify-center rounded border hover:bg-gray-100 disabled:opacity-50'
-                                                                            disabled={currentPage === totalPages || totalPages === 0}
-                                                                            onClick={() => setCurrentPage((p) => p + 1)}>
-                                                                            ▶
-                                                                        </button>
+                                                                            <button
+                                                                                type='button'
+                                                                                className='flex h-8 w-8 items-center justify-center rounded border hover:bg-gray-100 disabled:opacity-50'
+                                                                                disabled={currentPage === 1}
+                                                                                onClick={() => setCurrentPage((p) => p - 1)}>
+                                                                                ◀
+                                                                            </button>
 
-                                                                        <button
-                                                                            type='button'
-                                                                            className='flex h-8 w-8 items-center justify-center rounded border hover:bg-gray-100 disabled:opacity-50'
-                                                                            disabled={currentPage === totalPages || totalPages === 0}
-                                                                            onClick={() => setCurrentPage(totalPages)}>
-                                                                            ⏭
-                                                                        </button>
+                                                                            <button
+                                                                                type='button'
+                                                                                className='flex h-8 w-8 items-center justify-center rounded border hover:bg-gray-100 disabled:opacity-50'
+                                                                                disabled={currentPage === totalPages || totalPages === 0}
+                                                                                onClick={() => setCurrentPage((p) => p + 1)}>
+                                                                                ▶
+                                                                            </button>
+
+                                                                            <button
+                                                                                type='button'
+                                                                                className='flex h-8 w-8 items-center justify-center rounded border hover:bg-gray-100 disabled:opacity-50'
+                                                                                disabled={currentPage === totalPages || totalPages === 0}
+                                                                                onClick={() => setCurrentPage(totalPages)}>
+                                                                                ⏭
+                                                                            </button>
+                                                                        </div>
                                                                     </div>
                                                                 </div>
                                                             </div>
-                                                        </div>
 
-                                                        {/* Summary Cards */}
-                                                        {/* <div className="grid grid-cols-1 gap-4 p-4 md:grid-cols-4">
+                                                            {/* Summary Cards */}
+                                                            {/* <div className="grid grid-cols-1 gap-4 p-4 md:grid-cols-4">
                                                             <div className="rounded-lg border bg-white p-4 shadow-sm">
                                                                 <h4 className='font-medium text-gray-500 text-sm'>Total Students</h4>
                                                                 <p className='mt-2 font-bold text-2xl'>{reportData.length}</p>
@@ -2658,8 +2886,8 @@ export default function FeeInstallemntReport() {
                                                                 </p>
                                                             </div>
                                                         </div> */}
-                                                    </div>
-                                                )}
+                                                        </div>
+                                                    )}
                                             </div>
                                         </CollapsibleSection>
                                     )}

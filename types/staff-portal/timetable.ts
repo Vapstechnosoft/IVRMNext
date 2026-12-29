@@ -15,11 +15,15 @@ export interface ITimetablePeriod {
 }
 
 export interface ITimetableClassSectionAllocation {
-    period: string;
-    p_Days: string;
-    asmcL_ClassName: string;
-    asmC_SectionName: string;
-    ismS_SubjectName: string;
+    period?: string;
+    Period?: string;
+    p_Days?: string;
+    asmcL_ClassName?: string;
+    ASMCL_ClassName?: string;
+    asmC_SectionName?: string;
+    ASMC_SectionName?: string;
+    ismS_SubjectName?: string;
+    ISMS_SubjectName?: string;
     ttmD_Id?: number;
     ttmP_Id?: number;
     asmcL_Id?: number;
@@ -40,10 +44,22 @@ export interface ITimetableDayCount {
 export interface IDailyTimetableItem {
     ttmdpT_StartTime?: string;
     ttmdpT_EndTime?: string;
+    ttmdt_starttime?: string;
+    ttmdt_endtime?: string;
     period?: string;
+    p_days?: string;
+    asmcl_classname?: string;
+    isms_subjectname?: string;
     asmcL_ClassName?: string;
     asmC_SectionName?: string;
     ismS_SubjectName?: string;
+    [key: string]: any;
+}
+
+export interface IDailyTimetableCount {
+    asmcL_ClassName?: string;
+    asmC_SectionName?: string;
+    periodCount: number;
     [key: string]: any;
 }
 
@@ -59,6 +75,6 @@ export interface IEmployeeTimetableResponse {
 export interface IEmployeeDailyTimetableResponse {
     class_sectons?: IDailyTimetableItem[];
     class_sections?: IDailyTimetableItem[];
-    tT_final_generation?: any[];
+    tT_final_generation?: IDailyTimetableCount[];
     [key: string]: any;
 }

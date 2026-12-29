@@ -26,9 +26,33 @@ export interface StudentData {
     asmC_SectionName: string;
     amsT_Photoname: string;
     addressd1: string;
+    amsT_SOL?: string | null;
+    amst_sol?: string | null;
+    AMST_SOL?: string | null;
+    stuStatus?: string | null;
+    status?: string | null;
 }
 
-export const studentSearchColumns: ColumnDef<StudentData>[] = [
+export function getRawStudentSol(row: Partial<StudentData> & Record<string, any>): string {
+    return String(row?.amsT_SOL ?? row?.amst_sol ?? row?.AMST_SOL ?? row?.stuStatus ?? row?.status ?? '').trim();
+}
+
+export function formatStudentStatus(row: Partial<StudentData> & Record<string, any>, activeStatus?: string): string {
+    const raw = getRawStudentSol(row);
+    const upper = raw.toUpperCase();
+    if (upper === 'S' || upper === 'STUDYING') return 'Studying';
+    if (upper === 'L' || upper === 'LEFT') return 'Left';
+    if (upper === 'D' || upper === 'DEACTIVE') return 'Deactive';
+    if (upper === 'T' || upper === 'TEMPORARY') return 'Temporary';
+    if (raw) return raw;
+
+    const filterUpper = String(activeStatus ?? '').trim().toUpperCase();
+    if (filterUpper === 'S' || filterUpper === 'STUDYING') return 'Studying';
+    if (filterUpper === 'L' || filterUpper === 'LEFT') return 'Left';
+    return 'N/A';
+}
+
+export const getStudentSearchColumns = (activeStatus?: string): ColumnDef<StudentData>[] => [
     {
         id: 'select',
         header: ({ table }) => (
@@ -163,5 +187,26 @@ export const studentSearchColumns: ColumnDef<StudentData>[] = [
         },
         enableSorting: true,
         enableHiding: true
+    },
+    {
+        id: 'status',
+        accessorFn: (row) => formatStudentStatus(row, activeStatus),
+        header: ({ column }) => <DataTableColumnHeader column={column} title='Status' className='font-bold text-black' />,
+        cell: ({ row }) => {
+            const status = formatStudentStatus(row.original, activeStatus);
+            const badgeClass =
+                status === 'Studying'
+                    ? 'bg-green-100 text-green-700'
+                    : status === 'Left'
+                      ? 'bg-red-100 text-red-700'
+                      : status === 'Deactive'
+                        ? 'bg-amber-100 text-amber-700'
+                        : 'bg-gray-100 text-gray-600';
+            return <span className={`inline-flex rounded-full px-2.5 py-0.5 font-medium text-xs ${badgeClass}`}>{status}</span>;
+        },
+        enableSorting: true,
+        enableHiding: true
     }
 ];
+
+export const studentSearchColumns: ColumnDef<StudentData>[] = getStudentSearchColumns();

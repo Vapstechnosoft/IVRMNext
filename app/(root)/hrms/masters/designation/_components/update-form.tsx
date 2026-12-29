@@ -103,11 +103,12 @@ export default function UpdateDesignationForm({ onSuccess, className = '', selec
                             render={({ field }) => (
                                 <InputNumber
                                     label='Basic Amount'
+                                    required
                                     id='hrmdeS_BasicAmount'
                                     value={field.value}
                                     maxDigits={10}
                                     onChange={(value) => {
-                                        const numValue = value !== null && value !== undefined ? Number(value) : 0;
+                                        const numValue = value !== null && value !== undefined ? Number(value) : undefined;
                                         field.onChange(numValue);
                                     }}
                                     onBlur={field.onBlur}
@@ -123,11 +124,12 @@ export default function UpdateDesignationForm({ onSuccess, className = '', selec
                             render={({ field }) => (
                                 <InputNumber
                                     label='Sanctioned Seats'
+                                    required
                                     id='hrmdeS_SanctionedSeats'
                                     value={field.value}
                                     maxDigits={3}
                                     onChange={(value) => {
-                                        const numValue = value !== null && value !== undefined ? Number(value) : 0;
+                                        const numValue = value !== null && value !== undefined ? Number(value) : undefined;
                                         field.onChange(numValue);
                                     }}
                                     onBlur={field.onBlur}

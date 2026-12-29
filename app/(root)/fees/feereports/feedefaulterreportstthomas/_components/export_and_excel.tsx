@@ -1,19 +1,25 @@
 'use client';
 import * as XLSX from 'xlsx';
 
-type FeeDefaulterRow = {
-    id: number;
-    studentName: string;
-    regNo: string;
-    class: string;
-    section: string;
-    feeTerm: string;
-    totalAmount: number;
-    paidAmount: number;
-    balanceAmount: number;
-    dueDate: string;
-    status: string;
-};
+export function getRowTermValue(row: Record<string, any>, termName: string): number | string | undefined {
+    if (!row || !termName) return undefined;
+    if (row[termName] !== undefined && row[termName] !== null) return row[termName];
+    if (row.termAmounts?.[termName] !== undefined && row.termAmounts?.[termName] !== null) {
+        return row.termAmounts[termName];
+    }
+    const lowerName = termName.toLowerCase();
+    const directKey = Object.keys(row).find((k) => k.toLowerCase() === lowerName);
+    if (directKey && row[directKey] !== undefined && row[directKey] !== null) {
+        return row[directKey];
+    }
+    if (row.termAmounts && typeof row.termAmounts === 'object') {
+        const nestedKey = Object.keys(row.termAmounts).find((k) => k.toLowerCase() === lowerName);
+        if (nestedKey && row.termAmounts[nestedKey] !== undefined && row.termAmounts[nestedKey] !== null) {
+            return row.termAmounts[nestedKey];
+        }
+    }
+    return undefined;
+}
 
 export function printTabl(columns: string[], rows: any[], sumRow?: any) {
     const printWindow = window.open('', '', 'width=1200,height=800');
@@ -61,23 +67,24 @@ export function exportToExcel(rows: any[], selectedTerms: any[], fileName: strin
     if (!rows || rows.length === 0) return;
 
     // Extract term names from the selected terms
-    const selectedTermNames = selectedTerms.map((term) => term.fmH_FeeName);
+    const selectedTermNames = selectedTerms.map((term) => term.fmT_Name || term.fmH_FeeName).filter(Boolean);
 
     const dataForExcel = rows.map((row, index) => {
         const termData: Record<string, number | string> = {};
 
         selectedTermNames.forEach((termName) => {
-            termData[termName] = termName.amount || 0;
+            const val = getRowTermValue(row.raw ?? row, termName);
+            termData[termName] = val !== undefined && val !== '' ? val : '';
         });
 
         return {
             'Sl No': index + 1,
-            'Adm No': row.regNo || row.admNo, // Use regNo from your row data
-            'Student Name': row.studentName?.trim(),
-            Class: row.class,
-            Section: row.section,
+            'Adm No': row.regNo || row.admNo || '',
+            'Student Name': (row.studentName || '').trim(),
+            Class: row.class || row.className || '',
+            Section: row.section || row.sectionName || '',
             ...termData,
-            Total: row.totalAmount || 0
+            Total: row.totalAmount ?? row.total ?? 0
         };
     });
 

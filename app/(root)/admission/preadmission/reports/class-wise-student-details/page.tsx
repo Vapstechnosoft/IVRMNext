@@ -113,6 +113,7 @@ export default function AdmissionReportPage(props: {
     const [isLoading, setIsLoading] = useState(false);
     const [printTimestamp, setPrintTimestamp] = useState('');
     const [printData, setPrintData] = useState<any[]>([]);
+    const [selectedRows, setSelectedRows] = useState<any[]>([]);
 
     /* ---------------- Masters ---------------- */
 
@@ -260,6 +261,8 @@ export default function AdmissionReportPage(props: {
                 'flag should be': watchedStudentCategory
             });
 
+            setSelectedRows([]);
+            tableRef.current?.resetSelection();
             setRequestPayload(payload);
             setShowReport(true);
 
@@ -289,20 +292,26 @@ export default function AdmissionReportPage(props: {
             const payload = getValidatedPayload();
             if (!payload) return;
 
-            toast.loading('Preparing Excel export...', { id: 'excel-download' });
+            const hasSelection = selectedRows.length > 0;
+            toast.loading(hasSelection ? 'Preparing selected records for Excel...' : 'Preparing Excel export...', {
+                id: 'excel-download'
+            });
 
-            // Fetch all data for export
-            const allDataResponse: any = await getclasswiseStudentDetails(
-                watchedYear,
-                watchedStudentCategory ?? 0,
-                scopeMap[studentScope],
-                payload,
-                { page_size: 100000, page: 1 }
-            );
+            let exportRows = selectedRows;
+            if (!hasSelection) {
+                // Fetch all data for export
+                const allDataResponse: any = await getclasswiseStudentDetails(
+                    watchedYear,
+                    watchedStudentCategory ?? 0,
+                    scopeMap[studentScope],
+                    payload,
+                    { page_size: 100000, page: 1 }
+                );
 
-            const allData = allDataResponse?.data?.printdatatable || [];
+                exportRows = allDataResponse?.data?.printdatatable || [];
+            }
 
-            if (!allData || allData.length === 0) {
+            if (!exportRows || exportRows.length === 0) {
                 toast.dismiss('excel-download');
                 toast.error('No data available to export');
                 return;
@@ -322,7 +331,7 @@ export default function AdmissionReportPage(props: {
 
             // Prepare table data
             const tableHeaders = ['Sl.No', ...activeFields.map((f) => f.columnName)];
-            const tableData = allData.map((row: any, index: number) => {
+            const tableData = exportRows.map((row: any, index: number) => {
                 const rowData = [index + 1];
                 activeFields.forEach((field) => {
                     rowData.push(row[field.columnID] || '-');
@@ -339,7 +348,7 @@ export default function AdmissionReportPage(props: {
             XLSX.writeFile(wb, `ClassWiseStudentReport_${yearObj?.asmaY_Year || 'Report'}.xlsx`);
 
             toast.dismiss('excel-download');
-            toast.success('Excel downloaded successfully');
+            toast.success(hasSelection ? 'Selected records exported to Excel' : 'Excel downloaded successfully');
         } catch (error) {
             console.error('Download error:', error);
             toast.dismiss('excel-download');
@@ -350,7 +359,8 @@ export default function AdmissionReportPage(props: {
     const downloadPdf = async () => {
         try {
             const payload = getValidatedPayload();
-            if (!payload || !transformedResponse?.data) {
+            const pdfSourceRows = selectedRows.length > 0 ? selectedRows : (transformedResponse?.data as any[] | undefined);
+            if (!payload || !pdfSourceRows || pdfSourceRows.length === 0) {
                 toast.error('No data available to export');
                 return;
             }
@@ -359,7 +369,7 @@ export default function AdmissionReportPage(props: {
 
             const activeFields = ColumnValue.filter((f) => selectedFields.includes(f.columnID));
             const pdfColumns = activeFields.map((f) => f.columnName);
-            const pdfData = (transformedResponse.data as any[]).map((row) => activeFields.map((f) => String(row[f.columnID] || '')));
+            const pdfData = pdfSourceRows.map((row) => activeFields.map((f) => String(row[f.columnID] || '')));
 
             exportToPdf('Class Wise Student Report', pdfColumns, pdfData);
 
@@ -388,6 +398,13 @@ export default function AdmissionReportPage(props: {
         if (!payload) return;
 
         try {
+            if (selectedRows.length > 0) {
+                setPrintData(selectedRows);
+                setPrintTimestamp(new Date().toLocaleString());
+                setTimeout(() => triggerPrint(), 300);
+                return;
+            }
+
             toast.loading('Preparing print...', { id: 'print-load' });
             const allDataResponse: any = await getclasswiseStudentDetails(
                 watchedYear,
@@ -652,6 +669,7 @@ export default function AdmissionReportPage(props: {
                             error={error}
                             showViewOptions={false}
                             isPaginationRequired
+                            onRowSelectionChange={setSelectedRows}
                             loadingMessage='Loading Admission Report...'
                             noDataTitle='No Records Found'
                         />

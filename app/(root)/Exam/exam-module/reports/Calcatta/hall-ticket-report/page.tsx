@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useReactToPrint } from 'react-to-print';
 import { ReportForm } from './_components/report-form';
 import { ReportList } from './_components/report-list';
 
@@ -8,6 +9,11 @@ export default function HallTicketReportPage() {
     const [reportData, setReportData] = useState<any>(null);
     const [reportParams, setReportParams] = useState<any>(null);
     const listRef = useRef<HTMLDivElement>(null);
+    const reportPrintRef = useRef<HTMLDivElement>(null);
+    const handlePrint = useReactToPrint({
+        contentRef: reportPrintRef,
+        documentTitle: `HallTicket_${reportParams?.selectedExam || 'Report'}`
+    });
 
     const handleReportGenerated = (data: any, params: any) => {
         setReportData(data);
@@ -30,11 +36,15 @@ export default function HallTicketReportPage() {
     return (
         <div className='container mx-auto space-y-8 py-8'>
             <div className='no-print'>
-                <ReportForm onReportGenerated={handleReportGenerated} onReset={handleReset} />
+                <ReportForm
+                    onReportGenerated={handleReportGenerated}
+                    onReset={handleReset}
+                    onPrint={reportData ? handlePrint : undefined}
+                />
             </div>
 
             <div ref={listRef} className='transition-all duration-300'>
-                {reportData && <ReportList data={reportData} params={reportParams} />}
+                {reportData && <ReportList data={reportData} params={reportParams} printRef={reportPrintRef} />}
             </div>
         </div>
     );

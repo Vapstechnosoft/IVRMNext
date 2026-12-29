@@ -2,33 +2,11 @@
 
 import { format } from 'date-fns';
 import React from 'react';
-
-interface StudentData {
-    amsT_RegistrationNo: string;
-    amsT_Id: number;
-    amsT_FirstName: string;
-    amsT_Date: string;
-    amsT_DOB: string;
-    amsT_Sex: string;
-    amsT_MotherName: string;
-    amsT_FatherName: string;
-    amsT_emailId: string;
-    amsT_MobileNo: number | string;
-    amsT_StuBankAccNo: string | null;
-    amsT_AadharNo: string | null;
-    amsT_AdmNo: string;
-    amsT_BirthCertNO: string | null;
-    amsT_BloodGroup: string | null;
-    amsT_FatherAadharNo: string | null;
-    amsT_FatherBankAccNo: string | null;
-    asmcL_ClassName: string;
-    asmC_SectionName: string;
-    amsT_Photoname: string;
-    addressd1: string;
-}
+import { formatStudentStatus, type StudentData } from './columns';
 
 interface StudentSearchPrintProps {
     data: StudentData[];
+    activeStatus?: string;
     schoolName?: string;
     schoolAddress?: string;
     schoolPhone?: string;
@@ -36,7 +14,7 @@ interface StudentSearchPrintProps {
 }
 
 export const StudentSearchPrint = React.forwardRef<HTMLDivElement, StudentSearchPrintProps>(
-    ({ data, schoolName, schoolAddress, schoolPhone, logoUrl }, ref) => {
+    ({ data, activeStatus, schoolName, schoolAddress, schoolPhone, logoUrl }, ref) => {
         const currentDate = format(new Date(), 'dd/MM/yyyy hh:mm a');
 
         if (!data || data.length === 0) {
@@ -156,6 +134,7 @@ export const StudentSearchPrint = React.forwardRef<HTMLDivElement, StudentSearch
                                             <th className='text-left'>FATHER NAME</th>
                                             <th className='w-24 text-left'>MOBILE</th>
                                             <th className='w-24 text-left'>ADM NO</th>
+                                            <th className='w-20'>STATUS</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -171,6 +150,7 @@ export const StudentSearchPrint = React.forwardRef<HTMLDivElement, StudentSearch
                                                 <td className='text-left'>{row.amsT_FatherName}</td>
                                                 <td className='text-left'>{row.amsT_MobileNo}</td>
                                                 <td className='text-left'>{row.amsT_AdmNo}</td>
+                                                <td>{formatStudentStatus(row, activeStatus)}</td>
                                             </tr>
                                         ))}
                                     </tbody>

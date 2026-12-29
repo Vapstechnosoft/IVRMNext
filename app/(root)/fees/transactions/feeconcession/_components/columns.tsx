@@ -23,12 +23,12 @@ export const concessionColumns: ColumnDef<IFeeConcessionStudentConcessionGrid>[]
         cell: ({ row }) => <div className='font-medium'>{row.original.studentName || '—'}</div>,
         size: 250
     },
-    {
-        accessorKey: 'amsT_AdmNo',
-        header: ({ column }) => <DataTableColumnHeader column={column} title='Adm No' />,
-        cell: ({ row }) => <div className='text-center'>{row.original.amsT_AdmNo || '—'}</div>,
-        size: 120
-    },
+    // {
+    //     accessorKey: 'amsT_AdmNo',
+    //     header: ({ column }) => <DataTableColumnHeader column={column} title='Adm No' />,
+    //     cell: ({ row }) => <div className='text-center'>{row.original.amsT_AdmNo || '—'}</div>,
+    //     size: 120
+    // },
     {
         accessorKey: 'asmcL_ClassName',
         header: ({ column }) => <DataTableColumnHeader column={column} title='Class' />,
@@ -53,15 +53,15 @@ export const concessionColumns: ColumnDef<IFeeConcessionStudentConcessionGrid>[]
         cell: ({ row }) => <div>{row.original.ftI_Name || '—'}</div>,
         size: 140
     },
-    {
-        accessorKey: 'fmcC_ConcessionName',
-        header: ({ column }) => <DataTableColumnHeader column={column} title='Concession' />,
-        cell: ({ row }) => <div>{row.original.fmcC_ConcessionName || '—'}</div>,
-        size: 200
-    },
+    // {
+    //     accessorKey: 'fmcC_ConcessionName',
+    //     header: ({ column }) => <DataTableColumnHeader column={column} title='Concession' />,
+    //     cell: ({ row }) => <div>{row.original.fmcC_ConcessionName || '—'}</div>,
+    //     size: 200
+    // },
     {
         accessorKey: 'fsC_ConcessionAmount',
-        header: ({ column }) => <DataTableColumnHeader column={column} title='Amount' />,
+        header: ({ column }) => <DataTableColumnHeader column={column} title='Concession' />,
         cell: ({ row }) => {
             const amount = row.original.fsC_ConcessionAmount || 0;
             return <div>₹{amount.toLocaleString('en-IN')}</div>;

@@ -4,7 +4,11 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/extension/field';
 import { useStudentFeeGroupMapping } from '@/hooks/fees/useMasters';
-import { getStudentFeeGroupMappingEditData, updtaeStudentFeeGroupMapping } from '@/server/fees/masters/student_fee_group_mapping';
+import {
+    getStudentFeeGroupMappingEditData,
+    getStudentFeeSummaryById,
+    updtaeStudentFeeGroupMapping
+} from '@/server/fees/masters/student_fee_group_mapping';
 import { Save } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -26,35 +30,52 @@ export default function UpdateMasterStudentFeeGroupMappingsForm({
     const originalFeeGroupsRef = useRef<any[]>([]);
 
     useEffect(() => {
-        if (!selectedRow?.fmgM_Id) return;
+        const academicId = Number(selectedRow?.asmaY_Id ?? selectedRow?.academicYearId ?? 0);
+        const studentId = Number(selectedRow?.amsT_Id ?? selectedRow?.studentId ?? 0);
+        const editId = Number(selectedRow?.fmgM_Id ?? selectedRow?.fmsG_Id ?? 0);
+
+        if ((!academicId || !studentId) && !editId) {
+            setFeeGroups([]);
+            return;
+        }
+
+        const extractGroups = (response: any): any[] => {
+            if (Array.isArray(response?.feeGroups)) return response.feeGroups;
+            if (Array.isArray(response?.data?.feeGroups)) return response.data.feeGroups;
+            if (Array.isArray(response?.editdata)) return response.editdata;
+            if (Array.isArray(response?.data?.editdata)) return response.data.editdata;
+            if (Array.isArray(response)) return response;
+            if (Array.isArray(response?.data)) return response.data;
+            return [];
+        };
 
         const fetchData = async () => {
             setLoading(true);
             try {
-                // Fetch the data from the API as per user instruction
-                const response = await getStudentFeeGroupMappingEditData(selectedRow.fmgM_Id);
-
-                // Usually the API returns { data: { ... } } or { feeGroups: [...] } or { editdata: [...] }
                 let groups: any[] = [];
-                if (response?.feeGroups) {
-                    groups = response.feeGroups as any[];
-                } else if (response?.data?.feeGroups) {
-                    groups = response.data.feeGroups as any[];
-                } else if (response?.editdata) {
-                    groups = response.editdata as any[];
-                } else if (response?.data?.editdata) {
-                    groups = response.data.editdata as any[];
-                } else if (Array.isArray(response)) {
-                    groups = response as any[];
-                } else if (Array.isArray(response?.data)) {
-                    groups = response.data as any[];
+
+                if (academicId && studentId) {
+                    try {
+                        groups = await getStudentFeeSummaryById(academicId, studentId);
+                    } catch (summaryErr) {
+                        console.warn('getStudentFeeSummaryById failed, trying geteditdata fallback:', summaryErr);
+                    }
+                }
+
+                if (groups.length === 0 && editId) {
+                    const response = await getStudentFeeGroupMappingEditData(editId);
+                    groups = extractGroups(response);
                 }
 
                 setFeeGroups(groups);
                 originalFeeGroupsRef.current = JSON.parse(JSON.stringify(groups));
+                if (selectedRow?.fmG_Id) {
+                    setCollapsedGroups({ [selectedRow.fmG_Id]: true });
+                }
             } catch (err) {
                 console.error(err);
                 toast.error('Failed to fetch edit data');
+                setFeeGroups([]);
             } finally {
                 setLoading(false);
             }
@@ -96,7 +117,7 @@ export default function UpdateMasterStudentFeeGroupMappingsForm({
             return {
                 asmaY_Id: selectedRow?.asmaY_Id || selectedRow?.academicYearId,
                 amsT_Id: selectedRow?.amsT_Id || selectedRow?.studentId,
-                fmgM_Id: selectedRow?.fmgM_Id,
+                fmgM_Id: selectedRow?.fmgM_Id ?? selectedRow?.fmsG_Id,
                 mappings
             };
         };

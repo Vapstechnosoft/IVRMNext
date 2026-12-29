@@ -40,6 +40,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, useFieldArray, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import type { z } from 'zod';
+import {
+    formatPhoneForBind,
+    getExpectedPhoneLength,
+    normalizeParentContactsForEdit,
+    parsePhoneInputChange
+} from '../../../admission-form/_components/application-form-helper';
 import { SubjectGroupTable } from './subject-group-table';
 
 type FormFields = z.infer<typeof studentAdmissionFormSchema.add>;
@@ -1104,6 +1110,7 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
                 } catch (_e) {
                     //ignore
                 }
+                payload = normalizeParentContactsForEdit(payload);
                 // Update local phone values state for PhoneInput components to display correctly
                 reset(payload as any);
 
@@ -1803,12 +1810,18 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
                 // Parent mobile/email specifics
                 try {
                     if (payload.fatherMobileNumbers) {
-                        const fMob = String(payload.fatherMobileNumbers);
+                        const fMob = formatPhoneForBind(
+                            payload.fatherMobileNumbers,
+                            payload.fatherMobileCountryCode ?? payload.fatherCountryCode
+                        );
                         setPhoneValues((p: any) => ({ ...p, fatherMobileNumbers: fMob }));
                         setValue('fatherMobileNumbers' as any, fMob);
                     }
                     if (payload.motherMobileNumbers) {
-                        const mMob = String(payload.motherMobileNumbers);
+                        const mMob = formatPhoneForBind(
+                            payload.motherMobileNumbers,
+                            payload.motherMobileCountryCode ?? payload.motherCountryCode
+                        );
                         setPhoneValues((p: any) => ({ ...p, motherMobileNumbers: mMob }));
                         setValue('motherMobileNumbers' as any, mMob);
                     }
@@ -3644,30 +3657,10 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
         }
     };
 
-    const getExpectedPhoneLength = (countryData: any): number | undefined => {
-        if (!countryData) return undefined;
-        const format = countryData?.format;
-        const dialCode = String(countryData?.dialCode ?? '').replace(/\D/g, '');
-        const dialCodeLength = dialCode.length;
-
-        if (format && typeof format === 'string') {
-            const placeholders = (format.match(/[0-9xX\.\#9]/g) || []).length;
-            if (placeholders > 0) {
-                // Subtract dial code length if it's included in format placeholders
-                return placeholders > dialCodeLength ? placeholders - dialCodeLength : placeholders;
-            }
-        }
-
-        const fallback: Record<string, number> = {
-            '91': 10,
-            '1': 10,
-            '44': 10,
-            '61': 9
-        };
-        return fallback[dialCode] ?? undefined;
-    };
     const handlePhoneChange = (phone: string, countryData: any, fieldName: string) => {
-        if (!phone || phone === countryData?.dialCode) {
+        const expected = getExpectedPhoneLength(countryData);
+        const { countryCode, numberPart, formattedPhone } = parsePhoneInputChange(phone, countryData, expected);
+        if (!formattedPhone) {
             setPhoneValues((prev) => ({ ...prev, [fieldName]: '' }));
             setValue(fieldName as any, '');
             // trigger validation for this field
@@ -3675,12 +3668,6 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
             return;
         }
 
-        const countryCode = countryData?.dialCode || '91';
-        let numberPart = phone.replace(/[^\d]/g, '');
-        if (numberPart.startsWith(countryCode)) {
-            numberPart = numberPart.slice(String(countryCode).length);
-        }
-        const formattedPhone = `+${countryCode} ${numberPart}`;
         setPhoneValues((prev) => ({ ...prev, [fieldName]: formattedPhone }));
         setValue(fieldName as any, formattedPhone);
         if (fieldName === 'amsT_MobileNo') {
@@ -3696,7 +3683,6 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
                 console.warn('Failed to sync primary mobile into mobileNos array', e);
             }
         }
-        const expected = getExpectedPhoneLength(countryData);
         setPhoneExpectedInfo((prev) => ({
             ...prev,
             [fieldName]: {
@@ -3706,7 +3692,6 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
             }
         }));
         if (expected !== undefined && numberPart.length > 0) {
-            const totalLength = Number(countryData?.dialCode || '91').toString().length + numberPart.length;
             if (numberPart.length < expected) {
                 setError(fieldName as any, {
                     type: 'manual',
@@ -3719,13 +3704,6 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
                 });
             } else {
                 clearErrors(fieldName as any);
-                // Special check for India to ensure it's exactly 12 digits including country code
-                if (countryData?.dialCode === '91' && totalLength !== 12) {
-                    setError(fieldName as any, {
-                        type: 'manual',
-                        message: 'Mobile number must be exactly 12 digits for India'
-                    });
-                }
             }
         }
         trigger(fieldName as any);

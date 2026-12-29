@@ -505,34 +505,23 @@ export async function getGradeExamCalcutta(data: any) {
 export async function getMultipleExamCumulativeReportCalcutta(data: any) {
     const url = '/JSHSExamReports_/Get_Multiple_Exam_Cumulative_CalcuttaAsync';
     const res = await api.post<any>('exam', url, data);
-    const response = res?.data || res || {};
-
-    console.log('=== CALCUTTA CUMULATIVE REPORT API RESPONSE === :', response);
-    console.log('Response Keys:', Object.keys(response));
+    const responseBody = res?.data ?? res ?? {};
+    const response = responseBody.data && typeof responseBody.data === 'object' ? responseBody.data : responseBody;
 
     // 1. Get raw arrays from response (supporting both casings and unwrapping $values wrapper)
-    const getinstitution = ensureArray(response.getinstitution || response.getInstitution);
-    const getcumulativereportdetails = ensureArray(
+    const getinstitution = ensureArray<Record<string, any>>(response.getinstitution || response.getInstitution);
+    const getcumulativereportdetails = ensureArray<Record<string, any>>(
         response.getcumulativereportdetails || response.cumulativeReportDetails || response.getcumulativeReportDetails
     );
-    const getsubjectslist = ensureArray(response.getsubjectslist || response.getSubjectsList);
-    const getstudentlist = ensureArray(response.getstudentlist || response.getStudentList);
-    const gettermdetails = ensureArray(response.gettermdetails || response.getTermDetails);
-    const getsubjectwisetotaldetails = ensureArray(response.getsubjectwisetotaldetails || response.getSubjectWiseTotalDetails);
-
-    console.log('getinstitution count:', getinstitution.length);
-    console.log('getcumulativereportdetails count:', getcumulativereportdetails.length);
-    console.log('getsubjectslist count:', getsubjectslist.length);
-    console.log('getstudentlist count:', getstudentlist.length);
-    console.log('gettermdetails count:', gettermdetails.length);
-    console.log('getsubjectwisetotaldetails count:', getsubjectwisetotaldetails.length);
-
-    if (getsubjectslist.length > 0) {
-        console.log('First item in getsubjectslist:', JSON.stringify(getsubjectslist[0]));
-    }
-    if (gettermdetails.length > 0) {
-        console.log('First item in gettermdetails:', JSON.stringify(gettermdetails[0]));
-    }
+    const getsubjectslist = ensureArray<Record<string, any>>(response.getsubjectslist || response.getSubjectsList);
+    const getstudentlist = ensureArray<Record<string, any>>(response.getstudentlist || response.getStudentList);
+    const getstudentwiseattendancedetails = ensureArray<Record<string, any>>(
+        response.getstudentwiseattendancedetails || response.getStudentWiseAttendanceDetails
+    );
+    const gettermdetails = ensureArray<Record<string, any>>(response.gettermdetails || response.getTermDetails);
+    const getsubjectwisetotaldetails = ensureArray<Record<string, any>>(
+        response.getsubjectwisetotaldetails || response.getSubjectWiseTotalDetails
+    );
 
     // 2. Normalize fields of getinstitution
     const normalizedInstitution = getinstitution.map((inst: any) => ({
@@ -545,8 +534,8 @@ export async function getMultipleExamCumulativeReportCalcutta(data: any) {
 
     // 3. Normalize fields of gettermdetails (sub-columns raw data)
     const normalizedTermDetails = gettermdetails.map((term: any) => ({
-        ISMS_Id: term.ISMS_Id ?? term.isms_Id ?? term.isms_id ?? term.ismS_Id ?? 0,
-        EME_Id: term.EME_Id ?? term.eme_Id ?? term.eme_id ?? term.emE_Id ?? 0,
+        ISMS_Id: Number(term.ISMS_Id ?? term.isms_Id ?? term.isms_id ?? term.ismS_Id ?? 0),
+        EME_Id: Number(term.EME_Id ?? term.eme_Id ?? term.eme_id ?? term.emE_Id ?? 0),
         EMSE_SubExamName: term.EMSE_SubExamName ?? term.emse_SubExamName ?? term.emsE_SubExamName ?? term.emse_subExamName ?? '',
         EME_ExamName: term.EME_ExamName ?? term.eme_ExamName ?? term.emE_ExamName ?? ''
     }));
@@ -564,7 +553,7 @@ export async function getMultipleExamCumulativeReportCalcutta(data: any) {
 
     // 5. Normalize fields of getsubjectslist and calculate colspan
     const normalizedSubjectsList = getsubjectslist.map((sub: any) => {
-        const ismsId = sub.ISMS_Id ?? sub.isms_Id ?? sub.isms_id ?? sub.ismS_Id ?? 0;
+        const ismsId = Number(sub.ISMS_Id ?? sub.isms_Id ?? sub.isms_id ?? sub.ismS_Id ?? 0);
         const subName = sub.ISMS_SubjectName ?? sub.isms_SubjectName ?? sub.isms_subjectName ?? sub.ismS_SubjectName ?? '';
 
         let colspant = 0;
@@ -583,9 +572,13 @@ export async function getMultipleExamCumulativeReportCalcutta(data: any) {
 
     // 6. Normalize fields of getcumulativereportdetails (marks details)
     const normalizedCumulativeReportDetails = getcumulativereportdetails.map((m: any) => ({
-        AMST_Id: m.AMST_Id ?? m.amst_Id ?? m.amsT_Id ?? 0,
-        ISMS_Id: m.ISMS_Id ?? m.isms_Id ?? m.isms_id ?? 0,
-        EME_Id: m.EME_Id ?? m.eme_Id ?? m.eme_id ?? 0,
+        AMST_Id: Number(m.AMST_Id ?? m.amst_Id ?? m.amsT_Id ?? 0),
+        ISMS_Id: Number(m.ISMS_Id ?? m.isms_Id ?? m.isms_id ?? m.ismS_Id ?? 0),
+        EME_Id: Number(m.EME_Id ?? m.eme_Id ?? m.eme_id ?? m.emE_Id ?? 0),
+        EME_ExamName: m.EME_ExamName ?? m.eme_ExamName ?? m.emE_ExamName ?? '',
+        SUBJECT_FLAG: Number(m.SUBJECT_FLAG ?? m.subject_Flag ?? 0),
+        EMSE_SubExamName: m.EMSE_SubExamName ?? m.emse_SubExamName ?? m.emsE_SubExamName ?? '',
+        ISMS_SubjectName: m.ISMS_SubjectName ?? m.isms_SubjectName ?? m.ismS_SubjectName ?? '',
         ESTMPSSS_PassFailFlg: m.ESTMPSSS_PassFailFlg ?? m.estmpssS_PassFailFlg ?? m.estmpsss_PassFailFlg ?? '',
         EYCES_MarksDisplayFlg:
             m.EYCES_MarksDisplayFlg === true ||
@@ -619,31 +612,122 @@ export async function getMultipleExamCumulativeReportCalcutta(data: any) {
         ESTMPSSS_ObtainedGrade: m.ESTMPSSS_ObtainedGrade ?? m.estmpssS_ObtainedGrade ?? m.estmpsss_ObtainedGrade ?? ''
     }));
 
+    const examColumns: { EME_Id: number; EME_ExamName: string }[] = [];
+    for (const mark of normalizedCumulativeReportDetails) {
+        if (mark.EME_Id <= 0 || mark.EME_Id === 98000 || mark.EME_Id === 98001) continue;
+        if (!examColumns.some((exam) => exam.EME_Id === mark.EME_Id)) {
+            examColumns.push({
+                EME_Id: mark.EME_Id,
+                EME_ExamName: mark.EME_ExamName || `Exam ${mark.EME_Id}`
+            });
+        }
+    }
+
     // 7. Normalize fields of getsubjectwisetotaldetails (total and percentage details)
     const normalizedSubjectWiseTotalDetails = getsubjectwisetotaldetails.map((t: any) => ({
-        AMST_Id: t.AMST_Id ?? t.amst_Id ?? t.amsT_Id ?? 0,
-        ISMS_Id: t.ISMS_Id ?? t.isms_Id ?? t.isms_id ?? 0,
+        AMST_Id: Number(t.AMST_Id ?? t.amst_Id ?? t.amsT_Id ?? 0),
+        ISMS_Id: Number(t.ISMS_Id ?? t.isms_Id ?? t.isms_id ?? t.ismS_Id ?? 0),
+        SUBJECTNAME: t.SUBJECTNAME ?? t.subjectname ?? t.subjectName ?? '',
         MARKSOBTAINED: t.MARKSOBTAINED ?? t.marksobtained ?? t.marksObtained ?? 0,
-        PERCENTAGE: t.PERCENTAGE ?? t.percentage ?? 0
+        PERCENTAGE: t.PERCENTAGE ?? t.percentage ?? 0,
+        GRADE: t.GRADE ?? t.grade ?? ''
     }));
 
-    // 8. Normalize fields of getstudentlist
-    const normalizedStudentList = getstudentlist.map((stu: any) => ({
-        AMST_Id: stu.AMST_Id ?? stu.amst_Id ?? stu.amsT_Id ?? 0,
-        AMAY_RollNo: stu.AMAY_RollNo ?? stu.amay_RollNo ?? stu.amaY_RollNo ?? 0,
-        AMST_FirstName: stu.AMST_FirstName ?? stu.amst_FirstName ?? stu.amsT_FirstName ?? '',
-        AMST_AdmNo: stu.AMST_AdmNo ?? stu.amst_AdmNo ?? stu.amsT_AdmNo ?? '',
-        ATTENDANCEPERCENTAGE: stu.ATTENDANCEPERCENTAGE ?? stu.attendancepercentage ?? 0
-    }));
+    // 8. Build student rows from all available response arrays; some API responses leave getstudentlist empty.
+    const studentsById = new Map<number, any>();
+    for (const stu of [
+        ...getstudentlist,
+        ...getstudentwiseattendancedetails,
+        ...getsubjectwisetotaldetails,
+        ...getcumulativereportdetails,
+        ...getsubjectslist
+    ]) {
+        const studentId = Number(stu.AMST_Id ?? stu.amst_Id ?? stu.amsT_Id ?? 0);
+        if (!studentId) continue;
+
+        const existing = studentsById.get(studentId) ?? {};
+        const attendancePercentage =
+            stu.ATTENDANCEPERCENTAGE ??
+            stu.TOTALAttendancePercentage ??
+            stu.totalAttendancePercentage ??
+            stu.TotalAttendancePercentage ??
+            stu.attendancepercentage ??
+            stu.attendancePercentage ??
+            stu.Percentage ??
+            stu.percentage;
+        const presentDays = Number(stu.PRESENTDAYS ?? stu.presentdays ?? stu.PresentDays);
+        const totalWorkingDays = Number(stu.TOTALWORKINGDAYS ?? stu.totalworkingdays ?? stu.TotalWorkingDays);
+        const calculatedAttendance =
+            totalWorkingDays > 0 && Number.isFinite(presentDays) ? Math.round((presentDays / totalWorkingDays) * 100) : undefined;
+
+        studentsById.set(studentId, {
+            AMST_Id: studentId,
+            AMAY_RollNo:
+                existing.AMAY_RollNo ??
+                stu.AMAY_RollNo ??
+                stu.amay_RollNo ??
+                stu.amaY_RollNo ??
+                stu.rollno ??
+                '',
+            AMST_FirstName:
+                existing.AMST_FirstName ||
+                stu.AMST_FirstName ||
+                stu.amst_FirstName ||
+                stu.amsT_FirstName ||
+                stu.studentname ||
+                '',
+            AMST_AdmNo:
+                existing.AMST_AdmNo ||
+                stu.AMST_AdmNo ||
+                stu.amst_AdmNo ||
+                stu.amsT_AdmNo ||
+                stu.admno ||
+                stu.regno ||
+                '',
+            ATTENDANCEPERCENTAGE:
+                existing.ATTENDANCEPERCENTAGE !== undefined &&
+                existing.ATTENDANCEPERCENTAGE !== null &&
+                existing.ATTENDANCEPERCENTAGE !== ''
+                    ? existing.ATTENDANCEPERCENTAGE
+                    : (attendancePercentage ?? calculatedAttendance ?? '')
+        });
+    }
+
+    const normalizedStudentList = Array.from(studentsById.values()).sort((first: any, second: any) => {
+        const firstRollNo = Number(first.AMAY_RollNo);
+        const secondRollNo = Number(second.AMAY_RollNo);
+        const hasFirstRollNo = Number.isFinite(firstRollNo);
+        const hasSecondRollNo = Number.isFinite(secondRollNo);
+
+        if (hasFirstRollNo && hasSecondRollNo) return firstRollNo - secondRollNo;
+        if (hasFirstRollNo !== hasSecondRollNo) return hasFirstRollNo ? -1 : 1;
+        return String(first.AMST_FirstName).localeCompare(String(second.AMST_FirstName));
+    });
 
     // 9. Map marks and totals to students
     const studentListWithMarks = normalizedStudentList.map((stu: any) => {
         const markslist = normalizedCumulativeReportDetails.filter((m: any) => m.AMST_Id === stu.AMST_Id);
         const totallist = normalizedSubjectWiseTotalDetails.filter((m: any) => m.AMST_Id === stu.AMST_Id);
+        const overallTotal = totallist.find(
+            (item: any) => item.ISMS_Id === 1000000 || item.SUBJECTNAME?.toUpperCase() === 'TOTALFINALMARKS'
+        );
+        const examwisetotals = examColumns.map((exam) => {
+            const examMarks = markslist.filter((mark: any) => mark.SUBJECT_FLAG === 1 && mark.EME_Id === exam.EME_Id);
+            return {
+                ...exam,
+                MARKSOBTAINED:
+                    examMarks.length > 0
+                        ? examMarks.reduce((sum: number, mark: any) => sum + Number(mark.ESTMPSSS_ObtainedMarks ?? 0), 0)
+                        : examColumns.length === 1
+                          ? (overallTotal?.MARKSOBTAINED ?? null)
+                          : null
+            };
+        });
         return {
             ...stu,
             markslist,
-            totallist
+            totallist,
+            examwisetotals
         };
     });
 
@@ -653,7 +737,7 @@ export async function getMultipleExamCumulativeReportCalcutta(data: any) {
         getcumulativereportdetails: normalizedCumulativeReportDetails,
         getsubjectslist: normalizedSubjectsList,
         studentlistd: studentListWithMarks,
-        subcolmns,
-        colnspan: 6 + subcolmns.length
+        examColumns,
+        colnspan: 6 + examColumns.length
     };
 }

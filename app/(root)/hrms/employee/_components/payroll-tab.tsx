@@ -1938,7 +1938,7 @@ export function PayrollTab({
                                                     min={0}
                                                     max={999999999999999}
                                                     step={0.01}
-                                                    // disabled={!item.HREED_ActiveFlag || isPercentageType}
+                                                    disabled={!item.HREED_ActiveFlag || isPercentageType}
                                                 />
                                             </TableCell>
                                             <TableCell className='text-center'>

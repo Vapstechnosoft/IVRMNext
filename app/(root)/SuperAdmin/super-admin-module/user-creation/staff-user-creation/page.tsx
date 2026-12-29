@@ -159,6 +159,7 @@ export default function StaffUserCreationPage() {
     const selectedRole = roleTypes.find((r) => String(r.ivrmrT_Id) === watchRoleType);
     const roleName = selectedRole?.ivrmrT_Role || '';
     const isAdmin = roleName.toUpperCase() === 'ADMIN' || roleName.toUpperCase() === 'SUPER ADMIN';
+    const chairmanRole = roleName.toUpperCase() === 'CHAIRMAN';
 
     const selectedInstIds = institutions.filter((i) => i.Selected).map((i) => i.mI_Id);
     const selectedInstIdsKey = selectedInstIds.sort().join(',');
@@ -988,6 +989,31 @@ export default function StaffUserCreationPage() {
         await getPagesBasedOnModules(moduleIds, normalizedUsername, true);
     };
 
+        const handleChairmanRoleBlur = async (username: string) => {
+        const normalizedUsername = username.trim();
+        if (!normalizedUsername) {
+            clearGrids();
+            return;
+        }
+
+        if (!chairmanRole || !effectiveMiId || !watchRoleType) return;
+
+        let currentModules = modules;
+        if (currentModules.length === 0) {
+            const moduleResult = await getModuleDropdownByInstitution(effectiveMiId);
+            if (moduleResult.success && moduleResult.data) {
+                currentModules = moduleResult.data;
+                setModules(currentModules);
+            }
+        }
+
+        const moduleIds = currentModules.map((module) => module.ivrmM_Id);
+        if (moduleIds.length === 0) return;
+
+        clearGrids();
+        await getPagesBasedOnModules(moduleIds, normalizedUsername, true);
+    };
+
     const hasInstitutionSelected = isAdmin
         ? institutions.some((i) => i.Selected)
         : !!watchInstitution;
@@ -1033,7 +1059,7 @@ export default function StaffUserCreationPage() {
                             />
 
                             {/* UserDetails & Modules (Only visible when role and institution/staff selections are made) */}
-                            {isRoleSelected && hasInstitutionSelected && (isAdmin || watchFilterData === 'Multiple' || !!watchStaffId) && (
+                            {isRoleSelected && hasInstitutionSelected && (chairmanRole || isAdmin || watchFilterData === 'Multiple' || !!watchStaffId) && (
                                 isStaffDataLoading ? (
                                         <div className='flex flex-col items-center justify-center rounded-lg border border-dashed border-gray-200 bg-white p-12 shadow-sm'>
                                             <div className='flex items-center gap-3 text-primary'>
@@ -1054,10 +1080,12 @@ export default function StaffUserCreationPage() {
                                                 onSelectAllCategories={handleSelectAllCategories}
                                                 onSelectAllModules={handleSelectAllModules}
                                                 onAdminUsernameBlur={handleAdminUsernameBlur}
+                                                onchairmanRoleBlur={handleChairmanRoleBlur}
                                                 isUserNameDisabled={isAdmin ? false : isUserNameDisabled}
                                                 onChangeUsernameToggle={() => setIsChangeModalOpen(true)}
                                                 isStaffDataLoading={isStaffDataLoading}
                                                 isAdmin={isAdmin}
+                                                chairmanRole={chairmanRole}
                                             />
 
                                             {/* Conditional Rendering of Mapping Grids */}

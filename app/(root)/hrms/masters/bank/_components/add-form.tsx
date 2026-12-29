@@ -114,6 +114,7 @@ export default function AddBankForm({ onSuccess, className = '' }: AddBankFormPr
                         <div className='col-span-full'>
                             <InputTextarea
                                 label='Bank Address'
+                                required
                                 id='hrmbD_BankAddress'
                                 placeholder='Enter bank address'
                                 maxLength={250}

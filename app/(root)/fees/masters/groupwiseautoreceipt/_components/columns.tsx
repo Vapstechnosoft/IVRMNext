@@ -9,9 +9,10 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { feeReceiptLogo } from '@/hooks/fees/useReports';
 import type { IMasterInstitution } from '@/types/exam/exam-module/report';
 import type { IMasterGroupWiseAutoReciptList } from '@/types/fees/masters/masters';
-import { Eye, Printer } from 'lucide-react';
+import { Eye } from 'lucide-react';
 import { useSession } from 'next-auth/react';
 import { useCallback, useMemo, useState } from 'react';
+import { PrintReceiptButton, buildReceiptTemplateDocument } from './receipt-print-action';
 
 export const masterGroupWiseAutoReciptColumns: ColumnDef<IMasterGroupWiseAutoReciptList>[] = [
     {
@@ -253,7 +254,7 @@ const replacePlaceholders = (
         processedHtml = processedHtml.replace(pattern, value(rowData));
     }
 
-    const logoToUse = institute?.mI_Logo || resolvedLogo ;
+    const logoToUse = institute?.mI_Logo || resolvedLogo;
     const nameToUse = institute?.mI_Name || instituteName || '';
 
     // Replace logo placeholders
@@ -278,13 +279,15 @@ const replacePlaceholders = (
     // Replace alt="baldwin" with institute name
     processedHtml = processedHtml.replace(/alt=["']baldwin["']/gi, `alt="${nameToUse || 'Logo'}"`);
 
-    // Replace empty or dummy image src
-    processedHtml = processedHtml.replace(/<img([^>]*?)src=["'](["'])/gi, `<img$1src="${logoToUse}"`);
-    processedHtml = processedHtml.replace(/<img([^>]*?)src=["']#["']/gi, `<img$1src="${logoToUse}"`);
+    // Replace empty or dummy image src when a logo is available
+    if (logoToUse) {
+        processedHtml = processedHtml.replace(/<img([^>]*?)src=["'](["'])/gi, `<img$1src="${logoToUse}"`);
+        processedHtml = processedHtml.replace(/<img([^>]*?)src=["']#["']/gi, `<img$1src="${logoToUse}"`);
+    }
 
     // If template has NO image tag at all, ensure header logo is placed at the top
-    if (!processedHtml.includes('<img')) {
-        processedHtml = `<div style="text-align: center; margin-bottom: 16px;"><img src="${logoToUse}" alt="${nameToUse || 'Logo'}" style="max-height: 100px; max-width: 100%; margin: 0 auto; display: block; object-fit: contain;" /></div>` + processedHtml;
+    if (!processedHtml.includes('<img') && logoToUse) {
+        processedHtml = `<div style="text-align: center; margin-bottom: 16px;"><img src="${logoToUse}" alt="${nameToUse || 'Logo'}" onerror="this.style.display='none'" style="max-height: 100px; max-width: 100%; margin: 0 auto; display: block; object-fit: contain;" /></div>${processedHtml}`;
     }
 
     // Replace some known angular ng-if blocks that might clutter the preview
@@ -295,205 +298,6 @@ const replacePlaceholders = (
     processedHtml = processedHtml.replace(/\{\{.*?\}\}/g, '');
 
     return processedHtml;
-};
-
-// Generate iframe content with institute logo
-const generateIframeContent = (html: string, institute: IMasterInstitution | null, isFullDocument: boolean): string => {
-    if (isFullDocument) return html;
-
-    return `
-        <!DOCTYPE html>
-        <html>
-            <head>
-                <meta charset="utf-8">
-                <meta name="viewport" content="width=device-width, initial-scale=1">
-                <title>Receipt Template Preview</title>
-                <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-                <style>
-                    * {
-                        margin: 0;
-                        padding: 0;
-                        box-sizing: border-box;
-                    }
-                    
-                    html, body {
-                        background: white;
-                        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-                        padding: 15px;
-                        margin: 0;
-                        overflow-y: auto !important;
-                        height: auto !important;
-                        min-height: 100% !important;
-                    }
-                    
-                    .preview-container {
-                        width: 100%;
-                        height: auto !important;
-                        min-height: 100% !important;
-                        padding-bottom: 80px !important;
-                        overflow: visible !important;
-                    }
-                    
-                    /* Hide Angular modal elements that are redundant in our React Dialog */
-                    .modal-footer { display: none !important; }
-                    .modal-content { border: none !important; box-shadow: none !important; }
-                    .modal-dialog { max-width: 100% !important; margin: 0 !important; width: 100% !important; }
-                    .modal-body { padding: 0 !important; }
-
-                    /* Styling to match the blue theme from the image */
-                    .table-bordered {
-                        border: 1px solid #dee2e6;
-                    }
-                    
-                    .table thead th,
-                    .table thead td {
-                        background-color: #0056b3 !important; /* Blue header */
-                        color: white !important;
-                        border-color: #004a99 !important;
-                        font-size: 13px;
-                        padding: 8px !important;
-                        text-align: center;
-                        font-weight: bold;
-                    }
-
-                    .table tbody td {
-                        font-size: 13px;
-                        padding: 8px !important;
-                        border-color: #dee2e6 !important;
-                    }
-
-                    h5 {
-                        color: #0056b3;
-                        font-weight: 600;
-                        margin-top: 15px;
-                        margin-bottom: 15px;
-                    }
-
-                    .control-label {
-                        font-size: 13px;
-                        margin-bottom: 0;
-                        white-space: nowrap;
-                    }
-
-                    hr {
-                        border-top: 1px solid #ddd;
-                        margin: 10px 0;
-                    }
-
-                    .form-group {
-                        margin-bottom: 5px;
-                    }
-
-                    .row {
-                        margin-bottom: 0;
-                    }
-
-                    .baldwin, .text-center {
-                        text-align: center;
-                    }
-
-                    .baldwin img,
-                    .printmodal img,
-                    .printmodal1 img,
-                    .preview-container img {
-                        max-height: 120px;
-                        width: auto;
-                        max-width: 100%;
-                        margin: 0 auto 15px auto;
-                        display: block;
-                        object-fit: contain;
-                    }
-
-                    /* Fix alignment for Bootstrap 3 grid inside Bootstrap 5 */
-                    .form-group {
-                        display: flex;
-                        flex-wrap: wrap;
-                        align-items: baseline;
-                        margin-bottom: 8px;
-                    }
-                    .form-group > [class*="col-"] {
-                        padding-right: 5px;
-                        padding-left: 5px;
-                    }
-                    .form-group > .col-sm-2 { width: 16.666667%; }
-                    .form-group > .col-sm-3 { width: 25%; }
-                    .form-group > .col-sm-4 { width: 33.333333%; }
-                    .form-group > .col-sm-5 { width: 41.666667%; }
-                    .form-group > .col-sm-6 { width: 50%; }
-                    .form-group > .col-sm-7 { width: 58.333333%; }
-                    .form-group > .col-sm-8 { width: 66.666667%; }
-                    .form-group > .col-sm-9 { width: 75%; }
-                    .form-group > .col-sm-10 { width: 83.333333%; }
-                    .form-group > .col-sm-12 { width: 100%; }
-
-                    .col-sm-offset-8 {
-                        margin-left: 0 !important;
-                    }
-                    .col-sm-offset-8 h5 {
-                        white-space: nowrap;
-                        text-align: left;
-                        margin-top: 30px;
-                    }
-
-                    /* Utility classes used in angular template */
-                    .margin-bottom-5 { margin-bottom: 5px; }
-                    .table-width { width: 100%; }
-
-                    /* Legacy Bootstrap 3 grid support for 3-copy templates */
-                    .col-xs-1, .col-xs-2, .col-xs-3, .col-xs-4, .col-xs-5, .col-xs-6,
-                    .col-xs-7, .col-xs-8, .col-xs-9, .col-xs-10, .col-xs-11, .col-xs-12 {
-                        float: left;
-                        box-sizing: border-box;
-                        padding-left: 5px;
-                        padding-right: 5px;
-                    }
-                    .col-xs-4 { width: 33.33333333% !important; }
-                    .col-xs-6 { width: 50% !important; }
-                    .col-xs-12 { width: 100% !important; }
-
-                    /* If 3 copies are present inside #printmodal / .row, automatically fit all 3 side-by-side (33.33% each) */
-                    #printmodal > .col-sm-6:nth-last-child(3),
-                    #printmodal > .col-sm-6:nth-last-child(3) ~ .col-sm-6,
-                    .row > .col-sm-6:nth-last-child(3),
-                    .row > .col-sm-6:nth-last-child(3) ~ .col-sm-6 {
-                        width: 33.33333333% !important;
-                        max-width: 33.33333333% !important;
-                        flex: 0 0 33.33333333% !important;
-                    }
-
-                    .row::after {
-                        content: "";
-                        clear: both;
-                        display: table;
-                    }
-
-                    @media print {
-                        body { padding: 0; }
-                        #printmodal > .col-sm-6:nth-last-child(3),
-                        #printmodal > .col-sm-6:nth-last-child(3) ~ .col-sm-6,
-                        .row > .col-sm-6:nth-last-child(3),
-                        .row > .col-sm-6:nth-last-child(3) ~ .col-sm-6 {
-                            width: 33.33333333% !important;
-                            max-width: 33.33333333% !important;
-                            flex: 0 0 33.33333333% !important;
-                            float: left !important;
-                        }
-                        .table thead th {
-                            background-color: #0056b3 !important;
-                            color: white !important;
-                            -webkit-print-color-adjust: exact;
-                            print-color-adjust: exact;
-                        }
-                    }
-                </style>
-            </head>
-            <body>
-                <div class="preview-container">
-                    ${html}
-                </div>
-            </body>
-        </html>
-    `;
 };
 
 export function TemplatePreviewCell({ templateHtml, rowData }: TemplatePreviewCellProps) {
@@ -537,18 +341,19 @@ export function TemplatePreviewCell({ templateHtml, rowData }: TemplatePreviewCe
         }
     }
 
-    const resolvedLogo = rawLogo ;
+    const resolvedLogo = rawLogo;
     const institutionName = session?.mi_name || matchedItem?.mI_Name || matchedItem?.institution_name || '';
 
     const institution: IMasterInstitution = useMemo(
-        () => ({
-            mI_Id: Number(session?.mi_id || 0),
-            mI_Name: institutionName,
-            mI_Logo: resolvedLogo,
-            mI_Address: '',
-            mI_Affiliation: '',
-            mI_Pincode: ''
-        } as any),
+        () =>
+            ({
+                mI_Id: Number(session?.mi_id || 0),
+                mI_Name: institutionName,
+                mI_Logo: resolvedLogo,
+                mI_Address: '',
+                mI_Affiliation: '',
+                mI_Pincode: ''
+            }) as any,
         [session?.mi_id, institutionName, resolvedLogo]
     );
 
@@ -562,10 +367,10 @@ export function TemplatePreviewCell({ templateHtml, rowData }: TemplatePreviewCe
         let processed = decodeHtmlEntities(templateHtml);
         processed = replacePlaceholders(processed, rowData, institution, resolvedLogo, institutionName);
 
-        // Check if it's a full HTML document
-        const isFullDocument = processed.toLowerCase().includes('<html') && processed.toLowerCase().includes('<body');
-
-        const iframeContent = generateIframeContent(processed, institution, isFullDocument);
+        const iframeContent = buildReceiptTemplateDocument({
+            html: processed,
+            title: 'Receipt Template Preview'
+        });
 
         return { safeHtml: processed, iframeContent };
     }, [templateHtml, rowData, institution, resolvedLogo, institutionName]);
@@ -622,7 +427,10 @@ export function TemplatePreviewCell({ templateHtml, rowData }: TemplatePreviewCe
                                     Cancel
                                 </Button>
                             </DialogClose>
-                            <PrintReceiptButton htmlContent={safeHtml} institution={institution} />
+                            <PrintReceiptButton
+                                htmlContent={safeHtml}
+                                title={institutionName ? `Receipt - ${institutionName}` : 'Receipt Template'}
+                            />
                         </div>
                     </DialogFooter>
                 </DialogContent>
@@ -630,189 +438,6 @@ export function TemplatePreviewCell({ templateHtml, rowData }: TemplatePreviewCe
         </>
     );
 }
-
-const PrintReceiptButton = ({ htmlContent, institution }: { htmlContent: string; institution: IMasterInstitution | null }) => {
-    const handlePrint = () => {
-        const printWindow = window.open('', '_blank', 'width=900,height=900,toolbar=yes,scrollbars=yes');
-        if (!printWindow) {
-            alert('Please allow pop-ups to print the receipt');
-            return;
-        }
-
-        const logoUrl = institution?.mI_Logo 
-        const hasLogo = Boolean(logoUrl && logoUrl.trim() !== '');
-        const instituteName = institution?.mI_Name || '';
-
-        const documentHtml = `
-            <!DOCTYPE html>
-            <html>
-                <head>
-                    <title>Receipt - ${instituteName} ${new Date().toLocaleDateString()}</title>
-                    <meta charset="utf-8">
-                    <meta name="viewport" content="width=device-width, initial-scale=1">
-                    <style>
-                        * {
-                            margin: 0;
-                            padding: 0;
-                            box-sizing: border-box;
-                        }
-                        
-                        body {
-                            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-                            padding: 20px;
-                            background: white;
-                        }
-                        
-                        .print-container {
-                            max-width: 100%;
-                            margin: 0 auto;
-                            background: white;
-                        }
-                        
-                        .print-header {
-                            text-align: center;
-                            margin-bottom: 30px;
-                            padding-bottom: 20px;
-                            border-bottom: 2px solid #333;
-                        }
-                        
-                        .logo-wrapper {
-                            margin-bottom: 15px;
-                        }
-                        
-                        .print-logo {
-                            max-width: 100px;
-                            max-height: 100px;
-                            object-fit: contain;
-                            border-radius: 50%;
-                            border: 1px solid #ddd;
-                            padding: 5px;
-                        }
-                        
-                        .print-school-name {
-                            font-size: 24px;
-                            font-weight: bold;
-                            margin-bottom: 5px;
-                            color: #000;
-                        }
-                        
-                        .print-title {
-                            font-size: 20px;
-                            font-weight: bold;
-                            text-align: center;
-                            margin: 20px 0;
-                            text-transform: uppercase;
-                            letter-spacing: 2px;
-                        }
-                        
-                        .print-content {
-                            margin: 20px 0;
-                        }
-                        
-                        .print-table {
-                            width: 100%;
-                            border-collapse: collapse;
-                            margin: 15px 0;
-                        }
-                        
-                        .print-table th,
-                        .print-table td {
-                            border: 1px solid #000;
-                            padding: 10px;
-                            text-align: left;
-                            font-size: 12px;
-                        }
-                        
-                        .print-table th {
-                            background: #f5f5f5;
-                            font-weight: bold;
-                        }
-                        
-                        .print-footer {
-                            margin-top: 40px;
-                            padding-top: 20px;
-                            text-align: center;
-                            border-top: 1px solid #ddd;
-                            font-size: 10px;
-                            color: #666;
-                        }
-                        
-                        @media print {
-                            body {
-                                padding: 0;
-                                margin: 0;
-                            }
-                            
-                            .print-container {
-                                padding: 15px;
-                            }
-                            
-                            .print-table th,
-                            .print-table td {
-                                border-color: #000 !important;
-                            }
-                        }
-                        
-                        .text-center { text-align: center; }
-                        .text-right { text-align: right; }
-                        .text-left { text-align: left; }
-                    </style>
-                </head>
-                <body>
-                    <div class="print-container">
-                        <div class="print-header">
-                            ${hasLogo
-                ? `
-                                <div class="logo-wrapper">
-                                    <img src="${logoUrl}" alt="Institute Logo" class="print-logo" 
-                                         onerror="this.style.display='none'" />
-                                </div>
-                            `
-                : ''
-            }
-                            
-                            ${instituteName ? `<div class="print-school-name">${instituteName}</div>` : ''}
-                        </div>
-                        
-                        <div class="print-title">OFFICIAL RECEIPT</div>
-                        
-                        <div class="print-content">
-                            ${htmlContent}
-                        </div>
-                        
-                        <div class="print-footer">
-                            <p>This is a computer-generated receipt and requires no signature.</p>
-                            <p>Generated on: ${new Date().toLocaleString()}</p>
-                        </div>
-                    </div>
-                    
-                    <script>
-                        window.onload = function() {
-                            setTimeout(function() {
-                                window.print();
-                                window.onafterprint = function() {
-                                    window.close();
-                                };
-                            }, 500);
-                        };
-                    <\/script>
-                </body>
-            </html>
-        `;
-
-        printWindow.document.write(documentHtml);
-        printWindow.document.close();
-    };
-
-    return (
-        <Button
-            onClick={handlePrint}
-            className='min-w-[100px] bg-blue-600 text-white transition-all duration-200 hover:scale-105 hover:bg-blue-700'>
-            <Printer className='mr-2 h-4 w-4' />
-            Print
-        </Button>
-    );
-};
 // function TemplatePreviewCell({ templateHtml }: { templateHtml?: string | null }) {
 //     const [open, setOpen] = useState(false);
 //     const safeHtml = templateHtml ?? '';

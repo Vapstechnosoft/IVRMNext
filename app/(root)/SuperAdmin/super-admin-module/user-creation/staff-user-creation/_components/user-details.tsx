@@ -17,10 +17,12 @@ interface UserDetailsProps {
     onSelectAllCategories: () => void;
     onSelectAllModules: () => void;
     onAdminUsernameBlur?: (username: string) => void | Promise<void>;
+    onchairmanRoleBlur?: (username: string) => void | Promise<void>;
     isUserNameDisabled?: boolean;
     onChangeUsernameToggle?: () => void;
     isStaffDataLoading?: boolean;
     isAdmin?: boolean;
+    chairmanRole?: boolean;
 }
 
 export default function UserDetails({
@@ -31,10 +33,12 @@ export default function UserDetails({
     onSelectAllCategories,
     onSelectAllModules,
     onAdminUsernameBlur,
+    onchairmanRoleBlur,
     isUserNameDisabled = false,
     onChangeUsernameToggle,
     isStaffDataLoading = false,
-    isAdmin = false
+    isAdmin = false,
+    chairmanRole=false
 }: UserDetailsProps) {
     const { register, watch } = useFormContext();
     const userNameRegistration = register('userName');
@@ -64,6 +68,8 @@ export default function UserDetails({
                                 await userNameRegistration.onBlur(event);
                                 if (isAdmin) {
                                     await onAdminUsernameBlur?.(username);
+                                }else if (chairmanRole) {
+                                    await onchairmanRoleBlur?.(username);
                                 }
                             }}
                             className='bg-gray-50  placeholder:text-gray-500 placeholder:normal-case'

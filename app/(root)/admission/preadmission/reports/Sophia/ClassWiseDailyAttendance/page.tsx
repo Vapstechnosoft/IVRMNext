@@ -135,8 +135,10 @@ const summary = useMemo(() => {
     let absent = 0;
     let halfDay = 0;
 
-    for (const r of reportData as any[]) {
-        const val = Number(r.ASA_Class_Attended);
+     for (const r of reportData as any[]) {
+        const rawVal = r.asa_class_attended ?? r.ASA_Class_Attended ?? r.asA_Class_Attended;
+        if (rawVal === undefined || rawVal === null || rawVal === '') continue;
+        const val = Number(rawVal);
         if (val === 1) present++;
         else if (val === 0.5) halfDay++;
         else if (val === 0) absent++;
@@ -208,9 +210,12 @@ const summary = useMemo(() => {
     };
 
     const exportToExcel = () => {
-        if (!reportData.length) return;
+        if (!selectedStudents.length) {
+            toast.warning('Please select at least one student to export.');
+            return;
+        }
         const ws = XLSX.utils.json_to_sheet(
-            reportData.map((row: any, idx: number) => ({
+            selectedStudents.map((row: any, idx: number) => ({
                 'SL. No.': idx + 1,
                 'Student Name': row.studentname || row.AMST_FirstName,
                 'Roll No.': row.amay_rollno || row.AMAY_RollNo,
@@ -393,7 +398,11 @@ const summary = useMemo(() => {
                             <RotateCcw className='mr-2 h-4 w-4' />
                             Cancel
                         </Button>
-                        <Button variant='outline' type='button' disabled={!showReport || !reportData.length} onClick={exportToExcel}>
+                        <Button
+                            variant='outline'
+                            type='button'
+                            disabled={!showReport || !reportData.length || selectedStudents.length === 0}
+                            onClick={exportToExcel}>
                             <FileSpreadsheet className='mr-2 h-4 w-4 text-green-600' />
                             Export
                         </Button>
@@ -498,9 +507,20 @@ const summary = useMemo(() => {
                                     accessorKey: 'asmcl_classname',
                                     size: 120
                                 },
-                                {
+                                                              {
                                     header: 'Mobile No',
                                     accessorKey: 'amst_mobileno',
+                                    cell: (info: any) => {
+                                        const row = info.row.original;
+                                        return (
+                                            info.getValue() ??
+                                            row.amsT_MobileNo ??
+                                            row.AMST_MobileNo ??
+                                            row.amst_mobileNo ??
+                                            row.mobileno ??
+                                            ''
+                                        );
+                                    },
                                     size: 120
                                 },
                                 {
@@ -509,31 +529,40 @@ const summary = useMemo(() => {
                                     size: 100
                                 },
                                 {
-    header: 'Status',
-    accessorKey: 'ASA_Class_Attended',
-    size: 130,
-    cell: (info: any) => {
-        const val = Number(info.getValue());
+                                    header: 'Status',
+                                    accessorKey: 'ASA_Class_Attended',
+                                    size: 130,
+                                    cell: (info: any) => {
+                                        const row = info.row.original;
+                                        const rawVal =
+                                            row.asa_class_attended ??
+                                            row.ASA_Class_Attended ??
+                                            row.asA_Class_Attended ??
+                                            info.getValue();
+                                        const val =
+                                            rawVal !== undefined && rawVal !== null && rawVal !== ''
+                                                ? Number(rawVal)
+                                                : Number.NaN;
 
-        if (val === 1)
-            return (
-                <Badge variant='outline' className='border-blue-200 text-blue-600'>
-                    Present
-                </Badge>
-            );
-        if (val === 0.5)
-            return (
-                <Badge variant='outline' className='border-yellow-200 text-yellow-600'>
-                    Half Day
-                </Badge>
-            );
-        return (
-            <Badge variant='outline' className='border-red-200 text-red-600'>
-                Absent
-            </Badge>
-        );
-    },
-}
+                                        if (val === 1)
+                                            return (
+                                                <Badge variant='outline' className='border-blue-200 text-blue-600'>
+                                                    Present
+                                                </Badge>
+                                            );
+                                        if (val === 0.5)
+                                            return (
+                                                <Badge variant='outline' className='border-yellow-200 text-yellow-600'>
+                                                    Half Day
+                                                </Badge>
+                                            );
+                                        return (
+                                            <Badge variant='outline' className='border-red-200 text-red-600'>
+                                                Absent
+                                            </Badge>
+                                        );
+                                    }
+                                }
                             ]}
                                 isLoading={false}
                                 totalItems={reportData.length}

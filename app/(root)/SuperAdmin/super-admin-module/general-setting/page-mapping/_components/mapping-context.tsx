@@ -117,11 +117,7 @@ export function PageMappingProvider({ children }: { children: React.ReactNode })
             const res = await savePageMapping(payload);
             if (res.success) {
                 toast.success(res.message);
-                setCartPages([]);
-                const savedRes = await getSavedMappings(0);
-                if (savedRes.success && savedRes.data) {
-                    setSavedMappings(savedRes.data);
-                }
+                window.location.reload();
             } else {
                 toast.error(res.message);
             }

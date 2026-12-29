@@ -16,12 +16,11 @@ type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
 export default function MasterFeeAmountEntryPage(props: { searchParams: SearchParams }) {
     const searchParams = use(props.searchParams);
     const { data: response, isLoading, error } = useFeeAmountEntry(searchParams);
-
-    console.log(response);
+    const hasExplicitSort = Boolean(searchParams?.sort_column);
 
     return (
         <FormProvider<IFeeAmountEntryList>>
-            <MasterFeeAmountEntryPageContent response={response} isLoading={isLoading} error={error} />
+            <MasterFeeAmountEntryPageContent response={response} isLoading={isLoading} error={error} hasExplicitSort={hasExplicitSort} />
         </FormProvider>
     );
 }
@@ -29,14 +28,27 @@ export default function MasterFeeAmountEntryPage(props: { searchParams: SearchPa
 function MasterFeeAmountEntryPageContent({
     response,
     isLoading,
-    error
+    error,
+    hasExplicitSort
 }: {
     response: any;
     isLoading: boolean;
     error: any;
+    hasExplicitSort: boolean;
 }) {
     const { openAddForm } = useFormContext<IFeeAmountEntryList>();
-    const tableProps = useDataTableProps(response);
+    const rawTableProps = useDataTableProps(response, { sortByYearDesc: false });
+    const tableProps = hasExplicitSort
+        ? rawTableProps
+        : {
+              ...rawTableProps,
+              data: [...rawTableProps.data].sort((a: any, b: any) => {
+                  const dateA = a?.fmA_CreatedDate ? new Date(a.fmA_CreatedDate).getTime() : 0;
+                  const dateB = b?.fmA_CreatedDate ? new Date(b.fmA_CreatedDate).getTime() : 0;
+                  if (dateA && dateB && dateA !== dateB) return dateB - dateA;
+                  return Number(b?.fmA_Id ?? 0) - Number(a?.fmA_Id ?? 0);
+              })
+          };
 
     return (
         <div className='min-h-screen'>

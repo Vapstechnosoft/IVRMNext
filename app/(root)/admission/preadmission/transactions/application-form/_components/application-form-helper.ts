@@ -1,6 +1,18 @@
 import { calculateAge } from '@/lib/utils';
 import type { IPreadmissionClassDropdown } from '@/types/admission/preadmission/transactions';
 
+export const firstNonEmptyArray = <T = any>(...values: unknown[]): T[] => {
+    for (const value of values) {
+        const array = Array.isArray(value)
+            ? value
+            : value && typeof value === 'object' && Array.isArray((value as { $values?: unknown[] }).$values)
+              ? (value as { $values: unknown[] }).$values
+              : [];
+        if (array.length > 0) return array as T[];
+    }
+    return [];
+};
+
 export const validateAgeForClass = (
     dob: Date,
     classData: IPreadmissionClassDropdown,
@@ -133,15 +145,6 @@ export const normalizePhoneForBind = (val: unknown): { raw: string; formatted: s
         return { raw: digits, formatted: str };
     }
 
-    // Bare 10-digit number (saved without country code) -> bind with default India +91
-    // so PhoneInput doesn't misinterpret leading digits like 968... as another country (Oman +968)
-    if (digits.length === 10) {
-        return { raw: `91${digits}`, formatted: `+91 ${digits}` };
-    }
-
-    if (digits.length === 12 && digits.startsWith('91')) {
-        return { raw: digits, formatted: `+91 ${digits.slice(2)}` };
-    }
-
-    return { raw: digits, formatted: `+${digits}` };
+    // Saved without '+' country dial code: return as-is without forcing India (+91) or guessing a prefix
+    return { raw: digits, formatted: str };
 };

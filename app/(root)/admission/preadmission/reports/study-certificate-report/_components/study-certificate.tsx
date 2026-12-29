@@ -138,7 +138,7 @@ const StudyCertificate = React.forwardRef<HTMLDivElement, CertificateProps>(
                 />
                 <div className='print-component-wrapper flex flex-col items-center gap-8 bg-gray-100 py-8 print:gap-0 print:bg-white print:py-0'>
                     {students.map((student, index) => {
-                        const logoBase64 = student.MI_Logo || '';
+                        const logoBase64 = student.MI_Logo || student.mi_logo || '';
 
                         // Address Logic
                         const perAddr =

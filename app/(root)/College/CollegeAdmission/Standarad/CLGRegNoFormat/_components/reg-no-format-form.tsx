@@ -6,6 +6,7 @@ import { GenericInputField } from '@/components/ui/form/input-fields';
 import { Save, X } from 'lucide-react';
 import { FormProvider, useForm } from 'react-hook-form';
 import { useEffect } from 'react';
+import { toast } from 'sonner';
 import { useClgRegNoFormat, useSaveClgRegNoFormat } from '@/hooks/college/useClgRegNoFormat';
 
 export function RegNoFormatForm() {
@@ -83,17 +84,17 @@ export function RegNoFormatForm() {
         
         saveRegNoFormat(payload, {
             onSuccess: (res) => {
-                if (res?.returnval) {
-                    alert('Data Saved Successfully');
+                if (res?.success || res?.returnval) {
+                    toast.success(res?.message || 'Data Saved Successfully');
                 } else if (res?.message) {
-                    alert(res.message);
+                    toast.error(res.message);
                 } else {
-                    alert('Failed to save data');
+                    toast.error('Failed to save data');
                 }
             },
             onError: (error: any) => {
                 console.error('Save failed:', error);
-                alert(error.message || 'Failed to save data');
+                toast.error(error.message || 'Failed to save data');
             }
         });
     };

@@ -170,9 +170,10 @@ export default function SalaryCertificatePage() {
     const calculateTotalDeductions = () => {
         if (!reportData) return 0;
         return reportData?.salaryHeads
-            .filter((item: any) => item.HRMED_EarnDedFlag === 'Deduction')
-            .reduce((sum: number, item: any) => sum + item.Amount, 0);
+            .filter((item: any) => item.hrmeD_EarnDedFlag === 'Deduction')
+            .reduce((sum: number, item: any) => sum + item.amount, 0);
     };
+    
 
     const calculateNetSalary = () => {
         return calculateGrossEarning() - calculateTotalDeductions();

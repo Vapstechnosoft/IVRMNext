@@ -31,7 +31,7 @@ import type {
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Loader2 } from 'lucide-react';
 import { parseAsInteger, parseAsString, useQueryState } from 'nuqs';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -54,6 +54,8 @@ type FormValues = z.infer<typeof formSchema>;
 
 export default function MasterMenuPageMappingInstitutionwisePage() {
     const [gridData, setGridData] = useState<GridDetailDTO[]>([]);
+    const [selectedDeleteItems, setSelectedDeleteItems] = useState<GridDetailDTO[]>([]);
+    const selectedDeleteItemsRef = useRef<GridDetailDTO[]>([]);
     const [deleteTarget, setDeleteTarget] = useState<GridDetailDTO[] | null>(null);
     const [isDeleting, setIsDeleting] = useState(false);
     const [totalItems, setTotalItems] = useState(0);
@@ -79,7 +81,18 @@ export default function MasterMenuPageMappingInstitutionwisePage() {
     const [isSetOrderLoading, setIsSetOrderLoading] = useState(false);
 
     const selectedPages = useMemo(() => masterPages.filter((p) => p.checked), [masterPages]);
-    const selectedDeleteItems = useMemo(() => gridData.filter((item) => item.checked), [gridData]);
+
+    const updateSelectedDeleteItems = (update: (items: GridDetailDTO[]) => GridDetailDTO[]) => {
+        const updatedItems = update(selectedDeleteItemsRef.current);
+        selectedDeleteItemsRef.current = updatedItems;
+        setSelectedDeleteItems(updatedItems);
+    };
+
+    const clearSelectedDeleteItems = () => {
+        selectedDeleteItemsRef.current = [];
+        setSelectedDeleteItems([]);
+        setGridData((current) => current.map((item) => ({ ...item, checked: false })));
+    };
 
     const withLoading = useCallback(async <T,>(request: () => Promise<T>): Promise<T> => {
         setActiveRequests((count) => count + 1);
@@ -184,8 +197,9 @@ export default function MasterMenuPageMappingInstitutionwisePage() {
             const response = await withLoading(() => getOnloadGrid(params));
 
             if (response.success) {
-                const gridDetails = response.data?.gridDetails || [];
-                setGridData(gridDetails);
+                const gridDetails: GridDetailDTO[] = response.data?.gridDetails || [];
+                const selectedIds = new Set(selectedDeleteItemsRef.current.map((item) => item.ivrmmmpmI_Id));
+                setGridData(gridDetails.map((item) => ({ ...item, checked: selectedIds.has(item.ivrmmmpmI_Id) })));
                 setTotalItems(response.total || gridDetails.length || 0);
             } else {
                 toast.error(response.message || 'Failed to load mapping grid');
@@ -205,10 +219,23 @@ export default function MasterMenuPageMappingInstitutionwisePage() {
     }, [fetchGrid]);
 
     const handleToggleRow = (row: GridDetailDTO) => {
-        setGridData((prev) => prev.map((item) => (item.ivrmmmpmI_Id === row.ivrmmmpmI_Id ? { ...item, checked: !item.checked } : item)));
+        const checked = !row.checked;
+        updateSelectedDeleteItems((items) =>
+            checked
+                ? [...items.filter((item) => item.ivrmmmpmI_Id !== row.ivrmmmpmI_Id), { ...row, checked: true }]
+                : items.filter((item) => item.ivrmmmpmI_Id !== row.ivrmmmpmI_Id)
+        );
+        setGridData((prev) =>
+            prev.map((item) => (item.ivrmmmpmI_Id === row.ivrmmmpmI_Id ? { ...item, checked } : item))
+        );
     };
 
     const handleToggleAll = (checked: boolean) => {
+        const currentPageIds = new Set(gridData.map((item) => item.ivrmmmpmI_Id));
+        updateSelectedDeleteItems((items) => {
+            const otherPageItems = items.filter((item) => !currentPageIds.has(item.ivrmmmpmI_Id));
+            return checked ? [...otherPageItems, ...gridData.map((item) => ({ ...item, checked: true }))] : otherPageItems;
+        });
         setGridData((prev) => prev.map((item) => ({ ...item, checked })));
     };
 
@@ -323,6 +350,7 @@ export default function MasterMenuPageMappingInstitutionwisePage() {
 
             if (response.success) {
                 toast.success(response.message || 'Mapping(s) deleted successfully');
+                clearSelectedDeleteItems();
                 await resetAfterMutation();
             } else {
                 const detail = response.message || 'Unknown error';
@@ -337,7 +365,6 @@ export default function MasterMenuPageMappingInstitutionwisePage() {
         } finally {
             setIsDeleting(false);
             setDeleteTarget(null);
-            handleToggleAll(false);
         }
     };
 
@@ -430,7 +457,7 @@ export default function MasterMenuPageMappingInstitutionwisePage() {
             {selectedDeleteItems.length > 0 && (
                 <Card className='w-full border-t-4 border-t-red-500 shadow-lg'>
                     <CardContent className='pt-6'>
-                        <DeleteMappingGrid data={selectedDeleteItems} onDelete={handleDelete} onCancel={() => handleToggleAll(false)} />
+                        <DeleteMappingGrid data={selectedDeleteItems} onDelete={handleDelete} onCancel={clearSelectedDeleteItems} />
                     </CardContent>
                 </Card>
             )}

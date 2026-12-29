@@ -91,8 +91,20 @@ export const feeTransactionColumns: ColumnDef<Ifeetransaction>[] = [
     }
 ];
 
+function isOnlinePayment(mode?: string | null): boolean {
+    if (!mode) return false;
+    return String(mode)
+        .split(',')
+        .map((part) => part.trim().toUpperCase())
+        .some((token) => token === 'O' || token === 'ONLINE');
+}
+
 function StatusCell({ rowData }: { rowData: Ifeetransaction }) {
     const { openStatus } = useFormContext<Ifeetransaction>();
+
+    if (!isOnlinePayment(rowData.fyP_Bank_Or_Cash)) {
+        return <div className='text-center text-muted-foreground'>-</div>;
+    }
 
     return (
         <div style={{ display: 'flex', justifyContent: 'center' }}>

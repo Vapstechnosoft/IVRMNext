@@ -98,20 +98,30 @@ export default function InstitutionModulePage() {
         // For a perfect sync, SavedGrid selection state should be lifted up, but for now this hides the grid.
     };
 
-    const handleAddToCart = (item: PageDTO) => {
-        // Prevent duplicates
-        if (!cartData.some((c) => c.ivrmP_Id === item.ivrmP_Id)) {
-            const newItem = {
-                ...item,
-                ivrmrP_AddFlag: false,
-                ivrmrP_DeleteFlag: false,
-                ivrmrP_UpdateFlag: false,
-                ivrmrP_ProcessFlag: false,
-                ivrmrP_ReportFlag: false,
-                ivrmrP_SearchFlag: false
-            };
-            setCartData([...cartData, newItem]);
-        }
+    const handlePageSelectionChange = (item: PageDTO, checked: boolean) => {
+        setCartData((currentCart) => {
+            if (!checked) {
+                return currentCart.filter((page) => page.ivrmP_Id !== item.ivrmP_Id);
+            }
+
+            if (currentCart.some((page) => page.ivrmP_Id === item.ivrmP_Id)) {
+                return currentCart;
+            }
+
+            return [
+                ...currentCart,
+                {
+                    ...item,
+                    checked: true,
+                    ivrmrP_AddFlag: false,
+                    ivrmrP_DeleteFlag: false,
+                    ivrmrP_UpdateFlag: false,
+                    ivrmrP_ProcessFlag: false,
+                    ivrmrP_ReportFlag: false,
+                    ivrmrP_SearchFlag: false
+                }
+            ];
+        });
     };
 
     const handleCartUpdate = (updatedCart: PageDTO[]) => {
@@ -201,7 +211,9 @@ export default function InstitutionModulePage() {
                             <div className='grid grid-cols-1 gap-6 md:grid-cols-2'>
                                 <div>
                                     {/* Page List Grid appears when Module is selected */}
-                                    {pageListData.length > 0 && <PageListGrid data={pageListData} onAddToCart={handleAddToCart} />}
+                                    {pageListData.length > 0 && (
+                                        <PageListGrid data={pageListData} onPageSelectionChange={handlePageSelectionChange} />
+                                    )}
                                     {/* Ideally showing empty grid or message if module selected but no pages? 
                                         User requirement: "ng-show='pagelist.length>0'" so we match that behavior. 
                                     */}

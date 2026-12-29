@@ -21,6 +21,7 @@ import DeleteMasterClassForm from './toggle-form';
 
 const StudentProfileCell = ({ row }: { row: any }) => {
     const [isOpen, setIsOpen] = useState(false);
+    const rowData = row.original;
     return (
         <div>
             <span className='cursor-pointer font-medium text-blue-600 hover:underline' onClick={() => setIsOpen(true)}>
@@ -30,9 +31,11 @@ const StudentProfileCell = ({ row }: { row: any }) => {
                 <StudentProfileDialog
                     isOpen={isOpen}
                     onClose={() => setIsOpen(false)}
-                    amstId={row.original?.amsT_Id || row.original?.AMST_Id || row.original?.id || 0}
-                    asmclId={row.original?.asmcL_Id || row.original?.ASMCL_Id || row.original?.classId || 0}
-                    asmsId={row.original?.asmS_Id || row.original?.ASMS_Id || row.original?.sectionId || 0}
+                    amstId={rowData?.amsT_Id || rowData?.AMST_Id || rowData?.id || 0}
+                    asmclId={rowData?.asmcL_Id || rowData?.ASMCL_Id || rowData?.classId || 0}
+                    asmsId={rowData?.asmS_Id || rowData?.ASMS_Id || rowData?.sectionId || 0}
+                    mobileNo={rowData?.mobileNo}
+                    emailId={rowData?.emailId}
                 />
             )}
         </div>

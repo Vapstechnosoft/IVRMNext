@@ -160,38 +160,6 @@ export function FilterForm({ initialData, onSubmit, onReset }: FilterFormProps) 
 
                         <FormField
                             control={form.control}
-                            name='admname'
-                            render={({ field }) => (
-                                <FormItem className='space-y-3'>
-                                    <Label className='font-semibold'>
-                                        Select Radio Button <span className='text-red-500'>*</span>
-                                    </Label>
-                                    <FormControl>
-                                        <RadioGroup
-                                            onValueChange={field.onChange}
-                                            defaultValue={field.value}
-                                            className='flex gap-4 rounded-md border bg-slate-50 p-3'>
-                                            <FormItem className='flex items-center space-x-2 space-y-0'>
-                                                <FormControl>
-                                                    <RadioGroupItem value='regno' />
-                                                </FormControl>
-                                                <Label className='cursor-pointer font-normal'>Adm.No.</Label>
-                                            </FormItem>
-                                            <FormItem className='flex items-center space-x-2 space-y-0'>
-                                                <FormControl>
-                                                    <RadioGroupItem value='stdname' />
-                                                </FormControl>
-                                                <Label className='cursor-pointer font-normal'>Name</Label>
-                                            </FormItem>
-                                        </RadioGroup>
-                                    </FormControl>
-                                    {errors.admname && <FormError>{errors.admname.message}</FormError>}
-                                </FormItem>
-                            )}
-                        />
-
-                        <FormField
-                            control={form.control}
                             name='asmcL_Id'
                             render={({ field }) => (
                                 <FormItem>
@@ -221,10 +189,7 @@ export function FilterForm({ initialData, onSubmit, onReset }: FilterFormProps) 
                                 </FormItem>
                             )}
                         />
-                    </div>
 
-                    {/* Right Column */}
-                    <div className='space-y-4'>
                         <FormField
                             control={form.control}
                             name='asmS_Id'
@@ -253,6 +218,60 @@ export function FilterForm({ initialData, onSubmit, onReset }: FilterFormProps) 
                                         </SelectContent>
                                     </Select>
                                     {errors.asmS_Id && <FormError>{errors.asmS_Id.message}</FormError>}
+                                </FormItem>
+                            )}
+                        />
+
+                        <FormField
+                            control={form.control}
+                            name='pervious'
+                            render={({ field }) => (
+                                <FormItem>
+                                    <Label className='font-semibold'>Previous School</Label>
+                                    <FormControl>
+                                        <Input
+                                            {...field}
+                                            placeholder='Enter previous school name'
+                                            className='h-9 bg-white'
+                                            maxLength={50}
+                                        />
+                                    </FormControl>
+                                    {errors.pervious && <FormError>{errors.pervious.message}</FormError>}
+                                </FormItem>
+                            )}
+                        />
+                    </div>
+
+                    {/* Right Column */}
+                    <div className='space-y-4'>
+                        <FormField
+                            control={form.control}
+                            name='admname'
+                            render={({ field }) => (
+                                <FormItem className='space-y-3'>
+                                    <Label className='font-semibold'>
+                                        Select Radio Button <span className='text-red-500'>*</span>
+                                    </Label>
+                                    <FormControl>
+                                        <RadioGroup
+                                            onValueChange={field.onChange}
+                                            defaultValue={field.value}
+                                            className='flex gap-4 rounded-md border bg-slate-50 p-3'>
+                                            <FormItem className='flex items-center space-x-2 space-y-0'>
+                                                <FormControl>
+                                                    <RadioGroupItem value='regno' />
+                                                </FormControl>
+                                                <Label className='cursor-pointer font-normal'>Adm.No.</Label>
+                                            </FormItem>
+                                            <FormItem className='flex items-center space-x-2 space-y-0'>
+                                                <FormControl>
+                                                    <RadioGroupItem value='stdname' />
+                                                </FormControl>
+                                                <Label className='cursor-pointer font-normal'>Name</Label>
+                                            </FormItem>
+                                        </RadioGroup>
+                                    </FormControl>
+                                    {errors.admname && <FormError>{errors.admname.message}</FormError>}
                                 </FormItem>
                             )}
                         />
@@ -327,25 +346,6 @@ export function FilterForm({ initialData, onSubmit, onReset }: FilterFormProps) 
                                             </div>
                                         )}
                                     </div>
-                                </FormItem>
-                            )}
-                        />
-
-                        <FormField
-                            control={form.control}
-                            name='pervious'
-                            render={({ field }) => (
-                                <FormItem>
-                                    <Label className='font-semibold'>Previous School</Label>
-                                    <FormControl>
-                                        <Input
-                                            {...field}
-                                            placeholder='Enter previous school name'
-                                            className='h-9 bg-white'
-                                            maxLength={50}
-                                        />
-                                    </FormControl>
-                                    {errors.pervious && <FormError>{errors.pervious.message}</FormError>}
                                 </FormItem>
                             )}
                         />

@@ -42,7 +42,7 @@ export const YearlyColoumnsColumns: ColumnDef<IMaasterFeesYearlyGrouping>[] = [
             if (typeof val === 'string') return <div>{val.trim() || 'N/A'}</div>;
             return <div />;
         },
-        enableSorting: false,
+        enableSorting: true,
         enableHiding: true
     },
 

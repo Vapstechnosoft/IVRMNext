@@ -21,8 +21,9 @@ export default function StudentApplicationPage(props: {
     searchParams: SearchParams;
 }) {
     const searchParams = (React as any).use(props.searchParams);
-    const { data: activePreadmission } = useGetAllAdmissionLists();
-    const { data: response, isLoading, error, refetch } = useGetAllAdmissionLists(searchParams);
+    const [selectedYear, setSelectedYear] = useQueryState('asmay_id', { defaultValue: '' });
+    const asmayId = Number(selectedYear || searchParams?.asmay_id) || 0;
+    const { data: response, isLoading, error, refetch } = useGetAllAdmissionLists(asmayId, searchParams);
     const { data: masterConfig } = useAcademicYearMasterConfiguration(0);
 
     return (
@@ -33,6 +34,8 @@ export default function StudentApplicationPage(props: {
                 error={error}
                 refetch={refetch}
                 masterConfig={masterConfig}
+                selectedYear={selectedYear}
+                setSelectedYear={setSelectedYear}
             />
         </FormProvider>
     );
@@ -42,13 +45,17 @@ function StudentApplicationPageContent({
     response,
     isLoading,
     error,
-    refetch
+    refetch,
+    selectedYear,
+    setSelectedYear
 }: {
     response: any;
     isLoading: boolean;
     error: any;
     refetch: () => void;
     masterConfig: any;
+    selectedYear: string;
+    setSelectedYear: (value: string) => void;
 }) {
     const { openAddForm } = useFormContext();
     const tableProps = useDataTableProps(
@@ -70,7 +77,6 @@ function StudentApplicationPageContent({
         setSuccessOpen(false);
         refetch();
     };
-    const [selectedYear, setSelectedYear] = useQueryState('asmay_id', { defaultValue: '' });
 
     return (
         <div className='min-h-screen'>

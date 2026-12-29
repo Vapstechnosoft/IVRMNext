@@ -6,15 +6,23 @@ import { FormProvider, useFormContext } from '@/components/ui/form/form-provider
 import { useMasterBank } from '@/hooks/hrms/useMasters';
 import type { IMasterBankList } from '@/types/hrms/hrms-config/master';
 import { Plus, X } from 'lucide-react';
-import { use } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { useMemo } from 'react';
 import AddBankForm from './_components/add-form';
 import { columns } from './_components/columns';
 import ToggleMasterBankForm from './_components/toggle-form';
 import UpdateBankForm from './_components/update-form';
-type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
 
-export default function MasterBankPage(props: { searchParams: SearchParams }) {
-    const searchParams = use(props.searchParams);
+export default function MasterBankPage() {
+    const urlSearchParams = useSearchParams();
+    const searchParams = useMemo(() => {
+        const values: Record<string, string | string[]> = {};
+        urlSearchParams.forEach((value, key) => {
+            const existing = values[key];
+            values[key] = existing === undefined ? value : Array.isArray(existing) ? [...existing, value] : [existing, value];
+        });
+        return values;
+    }, [urlSearchParams]);
     const { data: response, isLoading, error } = useMasterBank(searchParams);
 
     return (

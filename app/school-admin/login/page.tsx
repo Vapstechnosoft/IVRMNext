@@ -6,32 +6,40 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { login } from '@/server/user';
 import { Eye, EyeOff, Lock, ShieldCheck, User } from 'lucide-react';
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
 export default function SchoolAdminLoginPage() {
-    const router = useRouter();
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
 
-    const handleLogin = (e: React.FormEvent) => {
+    const handleLogin = async (e: React.FormEvent) => {
         e.preventDefault();
         setIsLoading(true);
 
-        // Static credential validation
-        setTimeout(() => {
-            if (username === 'admin' && password === 'admin123') {
+        try {
+            const result = await login({
+                values: { email: username.trim(), password },
+                callbackUrl: '/'
+            });
+
+            if (result?.error) {
+                toast.error(result.error);
+            } else if (result?.success && result.redirectTo) {
                 toast.success('Login successful! Redirecting...');
-                router.push('/school-admin');
+                window.location.assign(result.redirectTo);
             } else {
-                toast.error('Invalid credentials. Hint: admin / admin123');
-                setIsLoading(false);
+                toast.error('Unable to sign in. Please try again.');
             }
-        }, 800);
+        } catch (error) {
+            toast.error(error instanceof Error ? error.message : 'Unable to sign in. Please try again.');
+        } finally {
+            setIsLoading(false);
+        }
     };
 
     return (
@@ -102,8 +110,9 @@ export default function SchoolAdminLoginPage() {
 
                         <Button
                             type='submit'
+                            disabled={isLoading}
                             className='btn-gradient h-12 w-full rounded-2xl bg-primary font-black text-primary-foreground shadow-lg shadow-primary/20 transition-all hover:bg-primary/90 active:scale-[0.98]'>
-                            Sign In
+                            {isLoading ? 'Signing In...' : 'Sign In'}
                         </Button>
                     </form>
                 </CardContent>

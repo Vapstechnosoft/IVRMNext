@@ -7,16 +7,23 @@ import { FormProvider, useFormContext } from '@/components/ui/form/form-provider
 import { useReligionCategoryMapping } from '@/hooks/hrms/useMasters';
 import type { IMasterReligionCategoryMappingList } from '@/types/hrms/hrms-config/master';
 import { Plus, X } from 'lucide-react';
-import { use } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { useMemo } from 'react';
 import AddReligionCategoryMappingForm from './_components/add-form';
 import { religionCategoryMappingColumns } from './_components/columns';
 import ToggleReligionCategoryMappingForm from './_components/toggle-form';
 import UpdateReligionCategoryMappingForm from './_components/update-form';
 
-type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
-
-export default function ReligionCategoryMappingPage(props: { searchParams: SearchParams }) {
-    const searchParams = use(props.searchParams);
+export default function ReligionCategoryMappingPage() {
+    const urlSearchParams = useSearchParams();
+    const searchParams = useMemo(() => {
+        const values: Record<string, string | string[]> = {};
+        urlSearchParams.forEach((value, key) => {
+            const existing = values[key];
+            values[key] = existing === undefined ? value : Array.isArray(existing) ? [...existing, value] : [existing, value];
+        });
+        return values;
+    }, [urlSearchParams]);
     const { data: response, isLoading, error } = useReligionCategoryMapping(searchParams);
 
     return (

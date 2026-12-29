@@ -29,7 +29,7 @@ function MasterModulePageContent() {
 
     // Pagination State
     // Pagination State synced with URL
-    const [page] = useQueryState(tableSearchVariables.page, parseAsInteger.withOptions({ shallow: false }).withDefault(1));
+    const [page, setPage] = useQueryState(tableSearchVariables.page, parseAsInteger.withOptions({ shallow: false }).withDefault(1));
     const [pageSize] = useQueryState(tableSearchVariables.page_size, parseAsInteger.withOptions({ shallow: false }).withDefault(10));
     const [sortBy] = useQueryState(tableSearchVariables.sort_column, parseAsString.withOptions({ shallow: false }).withDefault(''));
     const [sortDirection] = useQueryState(
@@ -38,6 +38,16 @@ function MasterModulePageContent() {
     );
     const [searchQuery] = useQueryState(tableSearchVariables.search, parseAsString.withOptions({ shallow: false }).withDefault(''));
     const [totalItems, setTotalItems] = useState(0);
+    const previousSearchQuery = React.useRef(searchQuery);
+
+    useEffect(() => {
+        if (previousSearchQuery.current !== searchQuery) {
+            previousSearchQuery.current = searchQuery;
+            if (page !== 1) {
+                setPage(1);
+            }
+        }
+    }, [page, searchQuery, setPage]);
 
     // const fetchData = React.useCallback(async () => {
     //     setIsLoading(true);
@@ -105,6 +115,7 @@ function MasterModulePageContent() {
                             columns={columns}
                             isLoading={isLoading}
                             isPaginationRequired={true}
+                            manualPagination={true}
                             manualFiltering={true}
                             totalItems={totalItems}
                         />

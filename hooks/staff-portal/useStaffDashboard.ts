@@ -3,6 +3,7 @@ import {
     changeProfile,
     getAssetList,
     getDashboardDetails,
+    getDashboardDetailsPart1,
     getEvents,
     getMedicalRecords,
     getNoticeAttachments,
@@ -16,6 +17,17 @@ export const useStaffDashboard = () => {
         queryKey: [STAFF_PORTAL_QUERY_KEYS.STAFF_DASHBOARD],
         queryFn: async () => {
             const resp = await getDashboardDetails();
+            return resp.data;
+        },
+        staleTime: 5 * 60 * 1000
+    });
+};
+
+export const useStaffDashboardPart1 = () => {
+    return useQuery({
+        queryKey: [STAFF_PORTAL_QUERY_KEYS.STAFF_DASHBOARD_PARTONE],
+        queryFn: async () => {
+            const resp = await getDashboardDetailsPart1();
             return resp.data;
         },
         staleTime: 5 * 60 * 1000

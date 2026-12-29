@@ -35,6 +35,13 @@ export const paymentgatewaydetailsColumns: ColumnDef<IMasterPaymentGatewayList>[
         enableSorting: true,
         enableHiding: false
     },
+     {
+        accessorKey: 'mI_Name',
+        header: ({ column }) => <DataTableColumnHeader column={column} title='Institution Name' />,
+        cell: ({ row }) => <div>{row.getValue('mI_Name')}</div>,
+        enableSorting: true,
+        enableHiding: true
+    },
     {
         accessorKey: 'fpgD_MerchantId',
         header: ({ column }) => <DataTableColumnHeader column={column} title='Merchant Id' />,

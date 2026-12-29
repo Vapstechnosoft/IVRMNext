@@ -14,6 +14,32 @@ function unwrapArray(val: any): any[] {
     return [];
 }
 
+function extractAttendanceArray(res: any): any[] {
+    if (!res) return [];
+    const candidates = [
+        res?.data?.attList,
+        res?.data?.attlist,
+        res?.data?.attendanceList,
+        res?.data?.attendancelist,
+        res?.data?.attendanceDetails,
+        res?.data?.studentAttendanceList,
+        res?.data?.data,
+        res?.data,
+        res?.attList,
+        res?.attlist,
+        res?.attendanceList,
+        res?.attendancelist,
+        res?.attendanceDetails,
+        res?.studentAttendanceList,
+        res
+    ];
+    for (const candidate of candidates) {
+        const arr = unwrapArray(candidate);
+        if (arr.length > 0) return arr;
+    }
+    return [];
+}
+
 async function resolveStudentSessionIds(data?: any) {
     const session = await auth();
     let miId = Number(data?.MI_Id ?? data?.mI_Id ?? (session as any)?.mi_id ?? 0) || 0;
@@ -48,11 +74,32 @@ function normalizeYearList(raw: any[], defaultAmstId: number): IAttendanceYear[]
 
 function normalizeAttendanceRows(raw: any[]): IAttendanceData[] {
     return raw.map((row: any) => {
-        const classHeld = Number(row?.class_held ?? row?.CLASS_HELD ?? row?.Class_Held ?? row?.workingDays ?? 0) || 0;
-        const totalPresent = Number(row?.total_present ?? row?.TOTAL_PRESENT ?? row?.Total_Present ?? row?.presentDays ?? 0) || 0;
-        const rawAbsent = row?.absent_count ?? row?.ABSENT_COUNT ?? row?.Absent_Count;
+        const classHeld =
+            Number(
+                row?.class_held ??
+                    row?.CLASS_HELD ??
+                    row?.Class_Held ??
+                    row?.classHeld ??
+                    row?.classesHeld ??
+                    row?.workingDays ??
+                    row?.asA_ClassHeld ??
+                    row?.asa_classheld ??
+                    0
+            ) || 0;
+        const totalPresent =
+            Number(
+                row?.total_present ??
+                    row?.TOTAL_PRESENT ??
+                    row?.Total_Present ??
+                    row?.totalPresent ??
+                    row?.presentDays ??
+                    row?.asA_Class_Attended ??
+                    row?.asa_class_attended ??
+                    0
+            ) || 0;
+        const rawAbsent = row?.absent_count ?? row?.ABSENT_COUNT ?? row?.Absent_Count ?? row?.absentCount ?? row?.absentDays;
         const absentCount = rawAbsent !== undefined && rawAbsent !== null ? Number(rawAbsent) || 0 : Math.max(0, classHeld - totalPresent);
-        const rawScore = row?.score ?? row?.SCORE ?? row?.percentage ?? row?.PERCENTAGE;
+        const rawScore = row?.score ?? row?.SCORE ?? row?.percentage ?? row?.PERCENTAGE ?? row?.presentPercentage;
         const score =
             rawScore !== undefined && rawScore !== null && !Number.isNaN(Number(rawScore))
                 ? Number(Number(rawScore).toFixed(2))
@@ -61,12 +108,16 @@ function normalizeAttendanceRows(raw: any[]): IAttendanceData[] {
                   : 0;
 
         return {
-            month_name: String(row?.month_name ?? row?.MONTH_NAME ?? row?.Month_Name ?? row?.months ?? '').trim(),
+            month_name: String(
+                row?.month_name ?? row?.MONTH_NAME ?? row?.Month_Name ?? row?.monthName ?? row?.months ?? row?.month ?? row?.asA_MonthName ?? ''
+            ).trim(),
             class_held: classHeld,
             total_present: totalPresent,
             absent_count: absentCount,
             score,
-            absent_dates: String(row?.absent_dates ?? row?.ABSENT_DATES ?? row?.Absent_Dates ?? '').trim()
+            absent_dates: String(
+                row?.absent_dates ?? row?.ABSENT_DATES ?? row?.Absent_Dates ?? row?.absentDates ?? ''
+            ).trim()
         };
     });
 }
@@ -128,7 +179,7 @@ export async function getAttendanceData(data: any) {
     try {
         const url = '/AttendanceDetails/attendance-list';
         const response = await api.post<any>('portal', url, payload);
-        const rawList = unwrapArray(response?.data ?? response?.attList ?? response);
+        const rawList = extractAttendanceArray(response);
         if (rawList.length > 0) {
             return {
                 ...response,
@@ -137,13 +188,34 @@ export async function getAttendanceData(data: any) {
             } as IApiResponse<IAttendanceData[]>;
         }
     } catch {
-        // Fallback to AttendanceDetailsFacade/getAttdata
+        // Fallback to GET /AttendanceDetails/attendance-list or AttendanceDetailsFacade/getAttdata
+    }
+
+    if (ids.ASMAY_Id > 0) {
+        try {
+            const query = new URLSearchParams({
+                ASMAY_Id: String(ids.ASMAY_Id),
+                ...(ids.AMST_Id > 0 ? { AMST_Id: String(ids.AMST_Id) } : {}),
+                ...(ids.MI_Id > 0 ? { MI_Id: String(ids.MI_Id) } : {})
+            }).toString();
+            const getRes = await api.get<any>('portal', `/AttendanceDetails/attendance-list?${query}`);
+            const rawList = extractAttendanceArray(getRes);
+            if (rawList.length > 0) {
+                return {
+                    ...getRes,
+                    success: true,
+                    data: normalizeAttendanceRows(rawList)
+                } as IApiResponse<IAttendanceData[]>;
+            }
+        } catch {
+            // Fallback to AttendanceDetailsFacade/getAttdata
+        }
     }
 
     if (ids.MI_Id > 0 && ids.AMST_Id > 0 && ids.ASMAY_Id > 0) {
         try {
             const legacyRes = await api.post<any>('portal', '/AttendanceDetailsFacade/getAttdata', payload);
-            const rawList = unwrapArray(legacyRes?.attList ?? legacyRes?.data);
+            const rawList = extractAttendanceArray(legacyRes);
             return {
                 success: true,
                 message: 'Success',

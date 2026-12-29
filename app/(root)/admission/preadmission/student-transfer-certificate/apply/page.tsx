@@ -125,16 +125,30 @@ export default function StudentTCApplyPage() {
     const [isTemporaryTC, setIsTemporaryTC] = useState<boolean>(false);
     const [searchOrder, setSearchOrder] = useState<string>('admno_name');
 
+    const toLocalDateInputValue = (value?: string | Date | null): string => {
+        if (!value) return '';
+        if (typeof value === 'string') {
+            const trimmed = value.trim();
+            if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+        }
+        const date = value instanceof Date ? value : new Date(value);
+        if (Number.isNaN(date.getTime())) return '';
+        const y = date.getFullYear();
+        const m = String(date.getMonth() + 1).padStart(2, '0');
+        const d = String(date.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+    };
+
     // Form Data for TC Application
     const [formData, setFormData] = useState<ITCFormData>({
         tc_no: '',
         reason: '',
         last_class: '',
         sts_no: '',
-        app_date: new Date().toISOString().split('T')[0],
-        tc_date: new Date().toISOString().split('T')[0],
-        last_date_attendance: new Date().toISOString().split('T')[0], // New field
-        left_date: new Date().toISOString().split('T')[0], // New field
+        app_date: toLocalDateInputValue(new Date()),
+        tc_date: toLocalDateInputValue(new Date()),
+        last_date_attendance: toLocalDateInputValue(new Date()), // New field
+        left_date: toLocalDateInputValue(new Date()), // New field
         admission_date: '',
         caste: '',
         mediumOfInstruction: '',
@@ -153,7 +167,7 @@ export default function StudentTCApplyPage() {
         remarks: '',
         scholarship: '',
         electives_stud: '',
-        promotion_date: new Date().toISOString().split('T')[0],
+        promotion_date: toLocalDateInputValue(new Date()),
 
         // Initialize Personal Details
         dob: '',
@@ -337,6 +351,7 @@ export default function StudentTCApplyPage() {
         // Use detailsMutation (getStudentTCDetails POST)
         detailsMutation.mutate(payload, {
             onSuccess: (response: any) => {
+                console.log('[StudentTC] gettcDetails full response:', response);
                 if (response?.success === false && !response?.data) {
                     toast.error(response?.message || 'No details found for the selected student.');
                     return;
@@ -357,7 +372,11 @@ export default function StudentTCApplyPage() {
                     });
 
                     // --- 1. Dues Check ---
-                    const feeDueAmount = actualData.fee_Due_Amnt || 0;
+                    const feeDueAmount =
+                        actualData.fee_Due_Amnt ||
+                        resolvedStudentList[0]?.fss_tobepaid ||
+                        resolvedStudentListById[0]?.fss_tobepaid ||
+                        0;
                     const libraryDueCount = actualData.library_Due_Amnt || 0;
                     const pdaDueAmount = actualData.pdA_Due || 0;
 
@@ -367,11 +386,11 @@ export default function StudentTCApplyPage() {
                         actualData.admissioncongigurationList?.[0] ||
                         actualData.transnumconfigsettings?.[0];
 
-                    // IF admC_TCAllowBalanceFlg is 0, it means balance is NOT allowed (paymentTcFlag = 1)
-                    // IF it is 1, balance IS allowed (paymentTcFlag = 0)
-                    const paymentTcFlag = config?.transnumconfigsettings_Payment_TC_Flag ?? (config?.admC_TCAllowBalanceFlg === 0 ? 1 : 0);
+                    // IF admC_TCAllowBalanceFlg is 1, balance IS allowed (paymentTcFlag = 0)
+                    // Otherwise (0 or not present), default to checking dues (paymentTcFlag = 1)
+                    const paymentTcFlag = config?.transnumconfigsettings_Payment_TC_Flag ?? (config?.admC_TCAllowBalanceFlg === 1 ? 0 : 1);
                     const libraryTcFlag =
-                        config?.transnumconfigsettings_Library_TC_Flag ?? (config?.asC_LibraryAllowBalanceFlg === 0 ? 1 : 0);
+                        config?.transnumconfigsettings_Library_TC_Flag ?? (config?.asC_LibraryAllowBalanceFlg === 1 ? 0 : 1);
 
                     let blockMessage = '';
 
@@ -464,21 +483,21 @@ export default function StudentTCApplyPage() {
 
                             // Dates
                             app_date: joinedInfo?.astC_TCApplicationDate
-                                ? new Date(joinedInfo.astC_TCApplicationDate).toISOString().split('T')[0]
-                                : new Date().toISOString().split('T')[0],
+                                ? toLocalDateInputValue(joinedInfo.astC_TCApplicationDate)
+                                : toLocalDateInputValue(new Date()),
                             tc_date: joinedInfo?.astC_TCIssueDate
-                                ? new Date(joinedInfo.astC_TCIssueDate).toISOString().split('T')[0]
-                                : new Date().toISOString().split('T')[0],
+                                ? toLocalDateInputValue(joinedInfo.astC_TCIssueDate)
+                                : toLocalDateInputValue(new Date()),
                             last_date_attendance: actualData.todateatt
-                                ? new Date(actualData.todateatt).toISOString().split('T')[0]
-                                : new Date().toISOString().split('T')[0],
+                                ? toLocalDateInputValue(actualData.todateatt)
+                                : toLocalDateInputValue(new Date()),
                             left_date: joinedInfo?.astC_TCDate
-                                ? new Date(joinedInfo.astC_TCDate).toISOString().split('T')[0]
-                                : new Date().toISOString().split('T')[0],
+                                ? toLocalDateInputValue(joinedInfo.astC_TCDate)
+                                : toLocalDateInputValue(new Date()),
                             promotion_date: joinedInfo?.astC_PromotionDate
-                                ? new Date(joinedInfo.astC_PromotionDate).toISOString().split('T')[0]
-                                : new Date().toISOString().split('T')[0],
-                            admission_date: studentInfo.amst_date ? new Date(studentInfo.amst_date).toISOString().split('T')[0] : '',
+                                ? toLocalDateInputValue(joinedInfo.astC_PromotionDate)
+                                : toLocalDateInputValue(new Date()),
+                            admission_date: toLocalDateInputValue(studentInfo.amst_date),
                             working_days:
                                 joinedInfo?.astC_WorkingDays || actualData.studentList1?.[0]?.Classes || actualData.totalworkingdays || 0,
                             present_days:
@@ -505,7 +524,7 @@ export default function StudentTCApplyPage() {
                             Medically_Exam_Flag: joinedInfo?.astC_MedicallyExam || 'no',
                             qual_class: joinedInfo?.astC_Qual_Class || '',
                             // Personal Details (Mapping from studentInfo)
-                            dob: studentInfo.amst_dob ? new Date(studentInfo.amst_dob).toISOString().split('T')[0] : '',
+                            dob: toLocalDateInputValue(studentInfo.amst_dob),
                             dob_words: studentInfo.amst_dob_words || '',
                             bank_ifsc: studentInfo.amst_stubankifsc_code || '',
                             birth_place: studentInfo.amst_birthplace || '',
@@ -680,8 +699,8 @@ export default function StudentTCApplyPage() {
                 formData.Medically_Exam_Flag === 'yes'
                     ? 'Fit'
                     : formData.Medically_Exam_Flag === 'no'
-                      ? 'Unfit'
-                      : formData.Medically_Exam_Flag,
+                        ? 'Unfit'
+                        : formData.Medically_Exam_Flag,
             astC_NCCDetails: formData.ncc_cadet === 'yes' ? 'Yes' : 'No',
             astC_ExtraActivities: formData.extracurricular,
             astC_Conduct: formData.conduct,
@@ -844,8 +863,8 @@ export default function StudentTCApplyPage() {
                                                     {searchText.length === 0
                                                         ? 'Please type to search student...'
                                                         : searchFilterMutation.isPending
-                                                          ? 'Searching...'
-                                                          : 'No student found.'}
+                                                            ? 'Searching...'
+                                                            : 'No student found.'}
                                                 </CommandEmpty>
                                                 <CommandGroup>
                                                     {studentList?.map((student: any, index: number) => {
@@ -1144,86 +1163,136 @@ export default function StudentTCApplyPage() {
                         </Tabs>
 
                         {/* Preview Modal */}
-                        {openPreview && (
-                            <div className='fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4'>
-                                <div className='max-h-[80vh] w-[800px] overflow-y-auto rounded-lg bg-white p-6 shadow-xl'>
-                                    <div className='mb-4 flex items-center justify-between border-b pb-2'>
-                                        <h2 className='font-bold text-xl'>Student TC Details - Preview</h2>
-                                        <Button variant='ghost' size='icon' onClick={() => setOpenPreview(false)}>
-                                            <XCircle className='h-5 w-5' />
-                                        </Button>
-                                    </div>
-                                    <div className='grid grid-cols-2 gap-4 text-sm'>
-                                        {/* Row 1 */}
-                                        <div className='font-semibold'>Current Class:</div>
-                                        <div>{selectedStudent?.class || formData.last_class}</div>
-                                        <div className='font-semibold'>TC No.:</div>
-                                        <div>{formData.tc_no}</div>
+                        {openPreview &&
+                            (() => {
+                                const previewStudent =
+                                    selectedStudentDetails?.studentList?.[0] ||
+                                    selectedStudentDetails?.studentListById?.[0] ||
+                                    {};
+                                const previewSection =
+                                    selectedStudent?.section ||
+                                    previewStudent?.asmc_sectionname ||
+                                    previewStudent?.asmC_SectionName ||
+                                    previewStudent?.ASMC_SectionName ||
+                                    previewStudent?.asms_sectionname ||
+                                    previewStudent?.asmS_SectionName ||
+                                    previewStudent?.ASMS_SectionName ||
+                                    (typeof formData.last_class === 'string' && formData.last_class.includes(':')
+                                        ? formData.last_class.split(':').slice(1).join(':').trim()
+                                        : '') ||
+                                    '-';
+                                const previewFatherName =
+                                    previewStudent?.father ||
+                                    previewStudent?.amsT_FatherName ||
+                                    previewStudent?.amst_fathername ||
+                                    previewStudent?.AMST_FatherName ||
+                                    '-';
+                                const previewCategory =
+                                    previewStudent?.amC_Name ||
+                                    previewStudent?.amc_name ||
+                                    previewStudent?.AMC_Name ||
+                                    previewStudent?.imcC_CategoryName ||
+                                    previewStudent?.imcc_categoryname ||
+                                    previewStudent?.IMCC_CategoryName ||
+                                    previewStudent?.categoryName ||
+                                    previewStudent?.categoryname ||
+                                    '-';
+                                const previewRegistrationNo =
+                                    previewStudent?.amst_registrationno ||
+                                    previewStudent?.amsT_RegistrationNo ||
+                                    previewStudent?.AMST_RegistrationNo ||
+                                    '-';
+                                const previewAdmissionDate =
+                                    formData.admission_date ||
+                                    toLocalDateInputValue(
+                                        previewStudent?.amst_date || previewStudent?.amsT_Date || previewStudent?.AMST_Date
+                                    ) ||
+                                    '-';
+                                const previewCaste =
+                                    formData.caste ||
+                                    previewStudent?.imc_castename ||
+                                    previewStudent?.imC_CasteName ||
+                                    previewStudent?.IMC_CasteName ||
+                                    '-';
+                                const previewFeeDue = previewStudent?.feetobepaid ?? selectedStudentDetails?.fee_Due_Amnt ?? 0;
 
-                                        {/* Row 2 */}
-                                        <div className='font-semibold'>Section:</div>
-                                        <div>{selectedStudent?.section}</div>
-                                        <div className='font-semibold'>TC Application Date:</div>
-                                        <div>{formData.app_date}</div>
+                                return (
+                                    <div className='fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4'>
+                                        <div className='max-h-[80vh] w-[800px] overflow-y-auto rounded-lg bg-white p-6 shadow-xl'>
+                                            <div className='mb-4 flex items-center justify-between border-b pb-2'>
+                                                <h2 className='font-bold text-xl'>Student TC Details - Preview</h2>
+                                                <Button variant='ghost' size='icon' onClick={() => setOpenPreview(false)}>
+                                                    <XCircle className='h-5 w-5' />
+                                                </Button>
+                                            </div>
+                                            <div className='grid grid-cols-2 gap-4 text-sm'>
+                                                {/* Row 1 */}
+                                                <div className='font-semibold'>Current Class:</div>
+                                                <div>{selectedStudent?.class || formData.last_class}</div>
+                                                <div className='font-semibold'>TC No.:</div>
+                                                <div>{formData.tc_no}</div>
 
-                                        {/* Row 3 */}
-                                        <div className='font-semibold'>Father Name:</div>
-                                        <div>{selectedStudentDetails?.studentListById?.[0]?.father || '-'}</div>
-                                        <div className='font-semibold'>Leaving Reason:</div>
-                                        <div>{formData.reason}</div>
+                                                {/* Row 2 */}
+                                                <div className='font-semibold'>Section:</div>
+                                                <div>{previewSection}</div>
+                                                <div className='font-semibold'>TC Application Date:</div>
+                                                <div>{formData.app_date}</div>
 
-                                        {/* Row 4 */}
-                                        <div className='font-semibold'>Category:</div>
-                                        <div>{selectedStudentDetails?.studentListById?.[0]?.AMC_Name || '-'}</div>
-                                        <div className='font-semibold'>TC Date:</div>
-                                        <div>{formData.tc_date}</div>
+                                                {/* Row 3 */}
+                                                <div className='font-semibold'>Father Name:</div>
+                                                <div>{previewFatherName}</div>
+                                                <div className='font-semibold'>Leaving Reason:</div>
+                                                <div>{formData.reason}</div>
 
-                                        {/* Row 5 */}
-                                        <div className='font-semibold'>Admission Academic Year:</div>
-                                        <div>{formData.academic_year_join}</div>
-                                        <div className='font-semibold'>Last Date Of Attendance:</div>
-                                        <div>{formData.last_date_attendance}</div>
+                                                {/* Row 4 */}
+                                                <div className='font-semibold'>Category:</div>
+                                                <div>{previewCategory}</div>
+                                                <div className='font-semibold'>TC Date:</div>
+                                                <div>{formData.tc_date}</div>
 
-                                        {/* Row 6 */}
-                                        <div className='font-semibold'>Registration No.:</div>
-                                        <div>{selectedStudentDetails?.studentListById?.[0]?.AMST_RegistrationNo || '-'}</div>
-                                        <div className='font-semibold'>No. Of School Days:</div>
-                                        <div>{formData.working_days}</div>
+                                                {/* Row 5 */}
+                                                <div className='font-semibold'>Admission Academic Year:</div>
+                                                <div>{formData.academic_year_join}</div>
+                                                <div className='font-semibold'>Last Date Of Attendance:</div>
+                                                <div>{formData.last_date_attendance}</div>
 
-                                        {/* Row 7 */}
-                                        <div className='font-semibold'>Date Of Admission:</div>
-                                        <div>
-                                            {selectedStudentDetails?.studentListById?.[0]?.AMST_Date
-                                                ? new Date(selectedStudentDetails.studentListById[0].AMST_Date).toLocaleDateString()
-                                                : '-'}
+                                                {/* Row 6 */}
+                                                <div className='font-semibold'>Registration No.:</div>
+                                                <div>{previewRegistrationNo}</div>
+                                                <div className='font-semibold'>No. Of School Days:</div>
+                                                <div>{formData.working_days}</div>
+
+                                                {/* Row 7 */}
+                                                <div className='font-semibold'>Date Of Admission:</div>
+                                                <div>{previewAdmissionDate}</div>
+                                                <div className='font-semibold'>No. Of Attended Days:</div>
+                                                <div>{formData.present_days}</div>
+
+                                                {/* Row 8 */}
+                                                <div className='font-semibold'>Date Of Promotion:</div>
+                                                <div>{formData.promotion_date}</div>
+                                                <div className='font-semibold'>Qualified for which class:</div>
+                                                <div>{formData.qual_class}</div>
+
+                                                {/* Row 9 */}
+                                                <div className='font-semibold'>Last Class Studied:</div>
+                                                <div>{formData.last_class}</div>
+                                                <div className='font-semibold'>Conduct / Character:</div>
+                                                <div>{formData.conduct}</div>
+
+                                                {/* Row 10 */}
+                                                <div className='font-semibold'>Caste:</div>
+                                                <div>{previewCaste}</div>
+                                                <div className='font-semibold'>Fee Due:</div>
+                                                <div>{previewFeeDue}</div>
+                                            </div>
+                                            <div className='mt-6 flex justify-end'>
+                                                <Button onClick={() => setOpenPreview(false)}>Close</Button>
+                                            </div>
                                         </div>
-                                        <div className='font-semibold'>No. Of Attended Days:</div>
-                                        <div>{formData.present_days}</div>
-
-                                        {/* Row 8 */}
-                                        <div className='font-semibold'>Date Of Promotion:</div>
-                                        <div>{formData.promotion_date}</div>
-                                        <div className='font-semibold'>Qualified for which class:</div>
-                                        <div>{formData.qual_class}</div>
-
-                                        {/* Row 9 */}
-                                        <div className='font-semibold'>Last Class Studied:</div>
-                                        <div>{formData.last_class}</div>
-                                        <div className='font-semibold'>Conduct / Character:</div>
-                                        <div>{formData.conduct}</div>
-
-                                        {/* Row 10 */}
-                                        <div className='font-semibold'>Caste:</div>
-                                        <div>{selectedStudentDetails?.studentListById?.[0]?.IMC_CasteName || '-'}</div>
-                                        <div className='font-semibold'>Fee Due:</div>
-                                        <div>{selectedStudentDetails?.studentListById?.[0]?.feetobepaid || 0}</div>
                                     </div>
-                                    <div className='mt-6 flex justify-end'>
-                                        <Button onClick={() => setOpenPreview(false)}>Close</Button>
-                                    </div>
-                                </div>
-                            </div>
-                        )}
+                                );
+                            })()}
                     </CollapsibleSection>
                 )}
             </div>

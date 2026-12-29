@@ -103,6 +103,7 @@ export function RolePrivilegesList({
                     totalItems={totalItems}
                     isSearchRequired={false}
                     isPaginationRequired={true}
+                    searchQuery=''
                     onPageChange={pagination?.onPageChange}
                 />
             </div>

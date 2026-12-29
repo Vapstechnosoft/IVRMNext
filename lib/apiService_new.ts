@@ -87,9 +87,10 @@ class ApiServiceNew {
             async (error) => {
                 if (error.response?.status === 401 && key !== 'signage') {
                     try {
-                        await signOut();
+                        await signOut({ redirect: false });
                         if (typeof window !== 'undefined') {
-                            window.location.href = '/sign-in';
+                            const { logoutToLoginPage } = await import('@/lib/session-logout');
+                            await logoutToLoginPage(true);
                         }
                     } catch (refreshError) {
                         console.error('Error refreshing session:', refreshError);

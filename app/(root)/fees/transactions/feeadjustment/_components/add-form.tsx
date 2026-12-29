@@ -81,16 +81,19 @@ export default function AddFeeAdjustmentForm({
         classId ? Number(classId) : 0
     );
 
-    const { data: groupdata, isLoading: loadingGroup } = useFeeAdjustmentGroupDropDown(
-        refundableType,
-        academicYearId ? Number(academicYearId) : 0,
-        studentWise ? Number(studentWise) : 0
-    );
+    const parsedAcademicYearId = Number(academicYearId);
+    const safeAcademicYearId = Number.isFinite(parsedAcademicYearId) && parsedAcademicYearId > 0 ? parsedAcademicYearId : 0;
+    const parsedStudentId = Number(studentWise);
+    const safeStudentId = Number.isFinite(parsedStudentId) && parsedStudentId > 0 ? parsedStudentId : 0;
 
-    const { data: toGroupdata, isLoading: loadingToGroup } = useFeeAdjustmentToGroupDropDown(
-        academicYearId ? Number(academicYearId) : 0,
-        studentWise ? Number(studentWise) : 0
-    );
+    const { data: groupdata, isLoading: loadingGroup } = useFeeAdjustmentGroupDropDown(refundableType, safeAcademicYearId, safeStudentId);
+
+    const {
+        data: toGroupdata,
+        isLoading: loadingToGroup,
+        isError: isToGroupError,
+        error: toGroupError
+    } = useFeeAdjustmentToGroupDropDown(safeAcademicYearId, safeStudentId);
 
     const selectedFromGroupId = useMemo(() => {
         return fromGroupSelections.size > 0 ? [...fromGroupSelections][0] : undefined;
@@ -102,14 +105,14 @@ export default function AddFeeAdjustmentForm({
 
     const { data: headdata, isLoading: loadingHead } = useFeeAdjustmentHeadDropDown(
         refundableType,
-        academicYearId ? Number(academicYearId) : 0,
-        studentWise ? Number(studentWise) : 0,
+        safeAcademicYearId,
+        safeStudentId,
         selectedFromGroupId ?? 0
     );
 
     const { data: toHeaddata, isLoading: loadingToHead } = useFeeAdjustmentToHead(
-        academicYearId ? Number(academicYearId) : 0,
-        studentWise ? Number(studentWise) : 0,
+        safeAcademicYearId,
+        safeStudentId,
         selectedToGroupId ?? 0
     );
 
@@ -162,7 +165,7 @@ export default function AddFeeAdjustmentForm({
 
                 if (res?.data && Array.isArray(res.data)) {
                     const formatted = res.data.map((s: any) => ({
-                        value: String(s.amst_Id || s.AMST_Id || s.studentId),
+                        value: String(s.amsT_Id || s.amst_Id || s.AMST_Id || s.studentId || ''),
                         label:
                             [s.amsT_FirstName || s.firstName, s.amsT_MiddleName || s.middleName, s.amsT_LastName || s.lastName]
                                 .filter(Boolean)
@@ -660,8 +663,12 @@ export default function AddFeeAdjustmentForm({
                             <div className={`min-h-48 bg-gray-50 p-6 ${!canSelectTo ? 'opacity-50' : ''}`}>
                                 {loadingToGroup ? (
                                     <p className='text-center text-gray-500'>Loading To Groups...</p>
+                                ) : isToGroupError ? (
+                                    <p className='text-center text-red-500'>
+                                        {(toGroupError as Error)?.message || 'Failed to load Adjustment To Groups'}
+                                    </p>
                                 ) : !toGroupdata?.data || toGroupdata.data.length === 0 ? (
-                                    <p className='text-center text-gray-500'>No fee heads available</p>
+                                    <p className='text-center text-gray-500'>No fee groups available</p>
                                 ) : (
                                     toGroupdata.data.map((head: any) => (
                                         <div key={head.fsA_To_FMG_Id} className='mb-3 flex items-center space-x-3'>

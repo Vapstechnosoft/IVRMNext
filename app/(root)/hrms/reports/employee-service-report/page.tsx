@@ -17,7 +17,7 @@ import {
 import { cn } from '@/lib/utils';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { format } from 'date-fns';
-import { CalendarIcon, RefreshCw, Search } from 'lucide-react';
+import { CalendarIcon, Printer, RefreshCw, Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
@@ -187,6 +187,10 @@ export default function SalaryCertificatePage() {
         toast.info('Form has been reset');
     };
     const handlePrint = () => {
+        if (!reportData) {
+            toast.error('No report data to print');
+            return;
+        }
         window.print();
         toast.success('Print dialog opened');
     };
@@ -225,7 +229,38 @@ export default function SalaryCertificatePage() {
     const certificateHandler = () => {};
 
     return (
-        <div className='min-h-screen p-8'>
+        <div className=' p-8'>
+            <style jsx global>{`
+                @media print {
+                    @page {
+                        size: A4 portrait;
+                        margin: 12mm;
+                    }
+
+                    body * {
+                        visibility: hidden;
+                    }
+
+                    #employee-service-report-print,
+                    #employee-service-report-print * {
+                        visibility: visible;
+                    }
+
+                    #employee-service-report-print {
+                        position: absolute;
+                        left: 0;
+                        top: 0;
+                        width: 100%;
+                        margin: 0;
+                        padding: 0;
+                        background: white;
+                    }
+
+                    #employee-service-report-print .no-print {
+                        display: none !important;
+                    }
+                }
+            `}</style>
             <div className='container space-y-4 p-1'>
                 <CollapsibleSection
                     title='Salary Certificate'
@@ -896,22 +931,47 @@ export default function SalaryCertificatePage() {
 
                 {reportData && (
                     <CollapsibleSection title='Employee service Report' defaultOpen={true}>
-                        <div className='mt-20 flex justify-end gap-2 text-sm'>
-                            <p className='font-semibold text-gray-600'>Date : {getTodayDate()}</p>
-                        </div>
-                        <div className='mt-8 flex flex-col justify-center'>
-                            <p className='text-center font-semibold text-blue-900 text-lg leading-relaxed'>TO WHOMSOEVER IT MAY CONCERN</p>
-                            <p className='mt-6 text-center text-base leading-relaxed'>
-                                This is to certify that{' '}
-                                {reportData.empgender === 'Female' ? (reportData.maritalstate === 'Married' ? 'Mrs. ' : 'Ms. ') : 'Mr. '}{' '}
-                                <span className='font-semibold text-md'>{fullName}</span> is a Permanent/Probationary employee of <br />
-                                Our Institution working as a <span className='font-semibold text-md'>{reportData.designationName}</span>{' '}
-                                since {reportData?.currentemployeeDetails?.hrmE_DOJ?.split('T')[0]}.
-                            </p>
-                        </div>
-                        <div className='mt-20 flex justify-between'>
-                            <p>{}</p>
-                            <p>MANAGER</p>
+                        <div id='employee-service-report-print'>
+                            <div className='mt-20 flex justify-end gap-2 text-sm'>
+                                <p className='font-semibold text-gray-600'>Date : {getTodayDate()}</p>
+                            </div>
+                            <div className='mt-8 flex flex-col justify-center'>
+                                <p className='text-center font-semibold text-blue-900 text-lg leading-relaxed'>
+                                    TO WHOMSOEVER IT MAY CONCERN
+                                </p>
+                                <p className='mt-6 text-center text-base leading-relaxed'>
+                                    This is to certify that{' '}
+                                    {reportData.empgender === 'Female'
+                                        ? reportData.maritalstate === 'Married'
+                                            ? 'Mrs. '
+                                            : 'Ms. '
+                                        : 'Mr. '}
+                                    <span className='font-semibold text-md'>{fullName}</span> is a Permanent/Probationary employee of <br />
+                                    Our Institution working as a <span className='font-semibold text-md'>{reportData.designationName}</span>{' '}
+                                    since {reportData?.currentemployeeDetails?.hrmE_DOJ?.split('T')[0]}.
+                                </p>
+                            </div>
+                            <div className='mt-20 flex justify-between'>
+                                <p>{}</p>
+                                <p>MANAGER</p>
+                            </div>
+
+                            <div className='no-print flex flex-col gap-3 border-t pt-4 sm:flex-row sm:justify-center'>
+                                <Button
+                                    type='button'
+                                    variant='outline'
+                                    onClick={handleReset}
+                                    className='order-2 w-fit transition-all duration-200 hover:scale-105 sm:order-1'>
+                                    Cancel
+                                </Button>
+                                <Button
+                                    type='button'
+                                    onClick={handlePrint}
+                                    className='no-print order-1 w-fit transition-all duration-200 hover:scale-105 sm:order-2'>
+                                    <Printer className='mr-2 h-4 w-4' />
+                                    Print
+                                </Button>
+                            </div>
                         </div>
                     </CollapsibleSection>
                 )}

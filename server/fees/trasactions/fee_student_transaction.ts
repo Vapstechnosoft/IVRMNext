@@ -2,10 +2,15 @@
 
 import { api, getSearchParamsUrl } from '@/lib/apiService';
 import type { ApiSearchparams } from '@/types';
-import type { IFeePreAdmissionTransactionDetails, Ifeetransaction, IFeeTransactionStatusData } from '@/types/fees/transactions/transactions';
+import type {
+    IFeePreAdmissionTransactionDetails,
+    IFeeTransactionStatusData,
+    Ifeetransaction
+} from '@/types/fees/transactions/transactions';
 
 export async function getFeeStudentTransactionDetails(asmaY_Id: number, searchParams?: ApiSearchparams) {
-    const urlParams = getSearchParamsUrl(searchParams ?? {});
+    const { search_query: _sq, search_columns: _scs, search_column: _sc, ...backendParams } = searchParams ?? {};
+    const urlParams = getSearchParamsUrl(backendParams);
     const url = `/FeeStudentTransaction/fee-details?ASMAY_Id=${asmaY_Id || 0}&${urlParams}`;
     return await api.post<Ifeetransaction[]>('fees', url);
 }

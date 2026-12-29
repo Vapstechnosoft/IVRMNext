@@ -183,6 +183,7 @@ export default function SubMenuList({ data: initialData, onSelectionChange, onSa
                         <div className='flex justify-center gap-4'>
                             <Button
                                 className='bg-blue-600 text-white hover:bg-blue-700'
+                                // biome-ignore lint/complexity/useOptionalChain: <explanation>
                                 onClick={() => onSave && onSave(data.filter((i) => i.checked))}>
                                 <Save className='mr-2 h-4 w-4' /> Save
                             </Button>

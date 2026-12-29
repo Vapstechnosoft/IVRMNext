@@ -11,7 +11,7 @@ import { useEmployeeDailyTimetable, useEmployeeTimetable } from '@/hooks/staff-p
 import { useStaffDashboard } from '@/hooks/staff-portal/useStaffDashboard';
 import { ArrowLeft, Calendar, Clock, PieChart as PieChartIcon, Printer, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useReactToPrint } from 'react-to-print';
 import { Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import { toast } from 'sonner';
@@ -24,10 +24,13 @@ export default function EmployeeTimetablePage() {
     const printRef = useRef<HTMLDivElement>(null);
 
     const { data: timetableData, isLoading: isLoadingInitial, refetch: refetchTimetable } = useEmployeeTimetable();
+    console.log('Timetable Data:', timetableData, 'Loading:', isLoadingInitial);
     const { data: dashboardData } = useStaffDashboard();
 
     const dayIdNumber = selectedDayId ? Number(selectedDayId) : null;
+    console.log('Selected Day ID:', selectedDayId, 'Converted to Number:', dayIdNumber);
     const { data: dailyData, isLoading: isLoadingDaily, refetch: refetchDaily } = useEmployeeDailyTimetable(dayIdNumber);
+    console.log('Daily Data:', dailyData, 'Loading:', isLoadingDaily);
 
     // Merge or fallback to dashboard data if initial endpoint did not return allperiods
     const allPeriods = useMemo(() => {
@@ -45,15 +48,6 @@ export default function EmployeeTimetablePage() {
     const ttFinalGeneration = useMemo(() => {
         return timetableData?.tT_final_generation || dashboardData?.tT_final_generation || [];
     }, [timetableData?.tT_final_generation, dashboardData?.tT_final_generation]);
-
-    // Set default selected day when allPeriods loads
-    useEffect(() => {
-        if (!selectedDayId && allPeriods.length > 0) {
-            const preselected = allPeriods.find((d: any) => d.Selected === true);
-            const defaultId = preselected ? String(preselected) : String(allPeriods[0]);
-            setSelectedDayId(defaultId);
-        }
-    }, [allPeriods, selectedDayId]);
 
     const handleModeChange = (newMode: 'daily' | 'weekly') => {
         if (newMode === 'weekly') {
@@ -100,11 +94,23 @@ export default function EmployeeTimetablePage() {
 
     // Daily Chart Data: Class-Section vs Period Count
     const dailyChartData = useMemo(() => {
+        const dailyCounts = dailyData?.tT_final_generation;
+        if (dailyCounts) {
+            return dailyCounts.map((item) => {
+                const cls = item.asmcL_ClassName || '';
+                const sec = item.asmC_SectionName || '';
+                return {
+                    name: sec ? `${cls}-${sec}` : cls || 'Period',
+                    value: Number(item.periodCount) || 0
+                };
+            });
+        }
+
         if (!dailyItems || dailyItems.length === 0) return [];
 
         const map = new Map<string, number>();
         dailyItems.forEach((item: any) => {
-            const cls = item.asmcL_ClassName || '';
+            const cls = item.asmcl_classname || item.asmcL_ClassName || '';
             const sec = item.asmC_SectionName || '';
             const label = sec ? `${cls}-${sec}` : cls || 'Period';
             const current = map.get(label) || 0;
@@ -254,20 +260,20 @@ export default function EmployeeTimetablePage() {
                                         </div>
                                     ) : (
                                         <div className='overflow-x-auto'>
-                                            <Table className='min-w-[650px] border-collapse'>
+                                            <Table className='min-w-[650px] table-fixed border-collapse'>
                                                 <TableHeader className='bg-slate-100/80'>
                                                     <TableRow>
-                                                        <TableHead className='w-16 border-r text-center font-bold text-slate-700 text-xs uppercase'>
+                                                        <TableHead className='w-12 border-r text-center font-bold text-slate-700 text-xs uppercase'>
                                                             SL.NO
                                                         </TableHead>
-                                                        <TableHead className='w-32 border-r text-center font-bold text-slate-700 text-xs uppercase'>
+                                                        <TableHead className='w-14 border-r text-center font-bold text-slate-700 text-xs uppercase'>
                                                             Day
                                                         </TableHead>
-                                                        {periodsList.map((period: any) => (
+                                                        {periodsList.map((period: any, periodIdx: number) => (
                                                             <TableHead
                                                                 key={period.ttmP_Id || period.ttmP_PeriodName}
                                                                 className='border-r text-center font-bold text-slate-700 text-xs uppercase'>
-                                                                {period.ttmP_PeriodName}
+                                                                {period.ttmP_PeriodOrder || periodIdx + 1}
                                                             </TableHead>
                                                         ))}
                                                     </TableRow>
@@ -275,34 +281,47 @@ export default function EmployeeTimetablePage() {
                                                 <TableBody>
                                                     {allPeriods.map((day: any, idx: number) => (
                                                         <TableRow key={day.ttmD_Id || idx} className='transition-colors hover:bg-slate-50'>
-                                                            <TableCell className='border-r text-center font-medium text-slate-600 text-xs'>
+                                                            <TableCell className='border text-center font-medium text-slate-600 text-xs'>
                                                                 {idx + 1}
                                                             </TableCell>
-                                                            <TableCell className='border-r bg-slate-50/40 text-center font-semibold text-slate-800 text-xs'>
-                                                                {day.ttmD_DayName}
+                                                            <TableCell className='border bg-slate-50/40 text-center font-semibold text-slate-800 text-xs'>
+                                                                {day.ttmD_DayName?.slice(0, 3) || '-'}
                                                             </TableCell>
-                                                            {periodsList.map((period: any) => {
+                                                            {periodsList.map((period: any, periodIdx: number) => {
+                                                                const periodName = String(period.ttmP_PeriodName || '')
+                                                                    .trim()
+                                                                    .toLowerCase()
+                                                                    .replace(/^period\s*/, '');
+                                                                const periodNumber = String(period.ttmP_PeriodOrder || periodIdx + 1);
                                                                 const matches = classSectionAllocations.filter((item: any) => {
-                                                                    const periodName = period.ttmP_PeriodName;
                                                                     const itemPeriod = item.period || item.Period;
-                                                                    const itemDay = item.p_Days || item.P_Days || item.dayName;
+                                                                    const normalizedItemPeriod = String(itemPeriod || '')
+                                                                        .trim()
+                                                                        .toLowerCase()
+                                                                        .replace(/^period\s*/, '');
+                                                                    const itemDay = item.p_days || item.p_Days || item.P_Days || item.dayName;
                                                                     return (
-                                                                        String(itemPeriod).trim() === String(periodName).trim() &&
-                                                                        String(itemDay).trim().toLowerCase() ===
-                                                                            String(day.ttmD_DayName).trim().toLowerCase()
+                                                                        (normalizedItemPeriod === periodName || normalizedItemPeriod === periodNumber) &&
+                                                                        String(itemDay || '')
+                                                                            .trim()
+                                                                            .slice(0, 3)
+                                                                            .toLowerCase() ===
+                                                                            String(day.ttmD_DayName).trim().slice(0, 3).toLowerCase()
                                                                     );
                                                                 });
 
                                                                 return (
                                                                     <TableCell
                                                                         key={period.ttmP_Id || period.ttmP_PeriodName}
-                                                                        className='min-w-[130px] border-r p-2 text-center align-middle text-xs'>
+                                                                        className='border p-2 text-center align-middle text-xs'>
                                                                         {matches.length > 0 ? (
                                                                             <div className='flex flex-col gap-1.5'>
                                                                                 {matches.map((m: any, mIdx: number) => {
-                                                                                    const cls = m.asmcL_ClassName || '';
-                                                                                    const sec = m.asmC_SectionName || '';
-                                                                                    const sub = m.ismS_SubjectName || '';
+                                                                                    const cls =
+                                                                                        m.asmcL_ClassName || m.ASMCL_ClassName || m.asmcl_classname || '';
+                                                                                    const sec = m.asmC_SectionName || m.ASMC_SectionName || '';
+                                                                                    const sub =
+                                                                                        m.ismS_SubjectName || m.ISMS_SubjectName || m.isms_subjectname || '';
                                                                                     return (
                                                                                         <div
                                                                                             key={mIdx}
@@ -359,7 +378,7 @@ export default function EmployeeTimetablePage() {
                                                         outerRadius={85}
                                                         innerRadius={30}
                                                         paddingAngle={3}
-                                                        label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}>
+                                                        label={({ name, percent }) => `${name?.slice(0, 3)} (${(percent * 100).toFixed(0)}%)`}>
                                                         {weeklyChartData.map((_, index) => (
                                                             <Cell key={`cell-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
                                                         ))}
@@ -467,42 +486,34 @@ export default function EmployeeTimetablePage() {
                                                         <TableHead className='border-r text-center font-bold text-slate-700 text-xs uppercase'>
                                                             Class - Section
                                                         </TableHead>
-                                                        {dailyItems.some((item: any) => item.ismS_SubjectName) && (
-                                                            <TableHead className='text-center font-bold text-slate-700 text-xs uppercase'>
-                                                                Subject
-                                                            </TableHead>
-                                                        )}
                                                     </TableRow>
                                                 </TableHeader>
                                                 <TableBody>
                                                     {dailyItems.map((item: any, idx: number) => {
-                                                        const cls = item.asmcL_ClassName || '';
+                                                        const cls = item.asmcl_classname || item.asmcL_ClassName || '';
                                                         const sec = item.asmC_SectionName || '';
                                                         const classSectionStr = sec ? `${cls} - ${sec}` : cls || '-';
+                                                        const startTime = item.ttmdpT_StartTime || item.ttmdt_starttime;
+                                                        const endTime = item.ttmdpT_EndTime || item.ttmdt_endtime;
                                                         const timePeriod =
-                                                            item.ttmdpT_StartTime && item.ttmdpT_EndTime
-                                                                ? `${item.ttmdpT_StartTime} - ${item.ttmdpT_EndTime}`
-                                                                : item.ttmdpT_StartTime || item.ttmdpT_EndTime || '-';
+                                                            startTime && endTime
+                                                                ? `${startTime} - ${endTime}`
+                                                                : startTime || endTime || '-';
 
                                                         return (
                                                             <TableRow key={idx} className='transition-colors hover:bg-slate-50'>
-                                                                <TableCell className='border-r text-center font-medium text-slate-600 text-xs'>
+                                                                <TableCell className='border text-center font-medium text-slate-600 text-xs'>
                                                                     {idx + 1}
                                                                 </TableCell>
-                                                                <TableCell className='border-r text-center font-semibold text-purple-900 text-xs'>
+                                                                <TableCell className='border text-center font-semibold text-purple-900 text-xs'>
                                                                     {timePeriod}
                                                                 </TableCell>
-                                                                <TableCell className='border-r text-center font-medium text-slate-800 text-xs'>
+                                                                <TableCell className='border text-center font-medium text-slate-800 text-xs'>
                                                                     {item.period || '-'}
                                                                 </TableCell>
-                                                                <TableCell className='border-r text-center font-semibold text-slate-800 text-xs'>
+                                                                <TableCell className='border text-center font-semibold text-slate-800 text-xs'>
                                                                     {classSectionStr}
                                                                 </TableCell>
-                                                                {dailyItems.some((d: any) => d.ismS_SubjectName) && (
-                                                                    <TableCell className='text-center font-medium text-slate-600 text-xs'>
-                                                                        {item.ismS_SubjectName || '-'}
-                                                                    </TableCell>
-                                                                )}
                                                             </TableRow>
                                                         );
                                                     })}

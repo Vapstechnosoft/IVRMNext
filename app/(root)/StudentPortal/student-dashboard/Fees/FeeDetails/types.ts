@@ -16,6 +16,7 @@ export interface FeeHeadData {
     fsS_ToBePaid: number;
     fsS_PaidAmount: number;
     fsS_ConcessionAmount: number;
+    fsS_AdjustedAmount?: number;
 }
 
 // Legacy API response structure often uses PascalCase or mixed case, matching the user's provided code

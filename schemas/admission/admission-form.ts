@@ -138,14 +138,21 @@ export const studentAdmissionFormSchema = {
                     if (!val) return false;
                     // Strip country code (e.g. "+91 ") and spaces/dashes, keep only digits after dial code
                     const digitsOnly = val.replace(/\D/g, '');
-                    // For India (+91) the national number is the last 10 digits
                     // For other countries the number stored as "+(dialCode) (nationalNumber)"
-                    // We validate by checking national number part length is exactly 10
                     const spaceIdx = val.indexOf(' ');
                     const nationalPart = spaceIdx !== -1 ? val.slice(spaceIdx + 1).replace(/\D/g, '') : digitsOnly;
-                    return nationalPart.length === 10;
+                    return nationalPart.length >= 6 && nationalPart.length <= 15;
                 },
-                { message: 'Mobile number must be exactly 10 digits' }
+                { message: 'Mobile number must be between 6 and 15 digits' }
+            )
+            .refine(
+                (val) => {
+                    const digitsOnly = (val || '').replace(/\D/g, '');
+                    const spaceIdx = (val || '').indexOf(' ');
+                    const nationalPart = spaceIdx !== -1 ? val.slice(spaceIdx + 1).replace(/\D/g, '') : digitsOnly;
+                    return !/^0+$/.test(nationalPart);
+                },
+                { message: 'Mobile number cannot be all zeros' }
             ),
 
         amsT_BirthPlace: createStringOnlyOptionalSchema('Student Birth Place', 1, 100),
@@ -247,7 +254,8 @@ export const studentAdmissionFormSchema = {
             .union([z.string(), z.number()])
             .optional()
             .nullable()
-            .transform((val) => (val === undefined || val === null || val === '' ? undefined : String(val))),
+            .transform((val) => (val === undefined || val === null || val === '' ? undefined : String(val)))
+            .refine((val) => !val || /^\d{1,6}$/.test(val), { message: 'Pin code must not exceed 6 digits' }),
 
         // Permanent Address
         amsT_PerStreet: z.string().optional().nullable(),
@@ -269,7 +277,8 @@ export const studentAdmissionFormSchema = {
             .union([z.string(), z.number()])
             .optional()
             .nullable()
-            .transform((val) => (val === undefined || val === null || val === '' ? undefined : String(val))),
+            .transform((val) => (val === undefined || val === null || val === '' ? undefined : String(val)))
+            .refine((val) => !val || /^\d{1,6}$/.test(val), { message: 'Pin code must not exceed 6 digits' }),
 
         //step=3
 
@@ -311,7 +320,8 @@ export const studentAdmissionFormSchema = {
                     .union([z.string(), z.number()])
                     .optional()
                     .nullable()
-                    .transform((val) => (val ? String(val) : '')),
+                    .transform((val) => (val ? String(val) : ''))
+                    .refine((val) => !val || /^\d{1,6}$/.test(val), { message: 'Pin code must not exceed 6 digits' }),
                 po: z.string().optional().nullable().or(z.literal('')),
                 country: z.preprocess((val) => (val === '' || val === null ? 0 : Number(val)), z.number().optional()),
                 ps: z.string().optional().nullable().or(z.literal(''))
@@ -328,7 +338,8 @@ export const studentAdmissionFormSchema = {
                     .union([z.string(), z.number()])
                     .optional()
                     .nullable()
-                    .transform((val) => (val ? String(val) : '')),
+                    .transform((val) => (val ? String(val) : ''))
+                    .refine((val) => !val || /^\d{1,6}$/.test(val), { message: 'Pin code must not exceed 6 digits' }),
                 po: z.string().optional().nullable().or(z.literal('')),
                 ps: z.string().optional().nullable().or(z.literal('')),
                 country: z.preprocess((val) => (val === '' || val === null ? 0 : Number(val)), z.number().optional())
@@ -399,7 +410,8 @@ export const studentAdmissionFormSchema = {
                     .union([z.string(), z.number()])
                     .optional()
                     .nullable()
-                    .transform((val) => (val ? String(val) : '')),
+                    .transform((val) => (val ? String(val) : ''))
+                    .refine((val) => !val || /^\d{1,6}$/.test(val), { message: 'Pin code must not exceed 6 digits' }),
                 ps: z.string().optional().nullable().or(z.literal(''))
             })
             .optional()
@@ -416,7 +428,8 @@ export const studentAdmissionFormSchema = {
                     .union([z.string(), z.number()])
                     .optional()
                     .nullable()
-                    .transform((val) => (val ? String(val) : '')),
+                    .transform((val) => (val ? String(val) : ''))
+                    .refine((val) => !val || /^\d{1,6}$/.test(val), { message: 'Pin code must not exceed 6 digits' }),
                 ps: z.string().optional().nullable().or(z.literal(''))
             })
             .optional()

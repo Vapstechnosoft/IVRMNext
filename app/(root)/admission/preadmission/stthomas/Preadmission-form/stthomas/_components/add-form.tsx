@@ -339,18 +339,16 @@ export default function AddStudentApplicationForm({ onSuccess, className = '' }:
                 return;
             }
             const fieldName = 'pasR_MobileNo';
-            const info = phoneExpectedInfo[fieldName];
-            const rawVal = String(watch(fieldName) ?? '');
+            const rawVal = String(watch(fieldName) ?? '').replace(/\D/g, '');
 
-            if (!rawVal || rawVal === '') {
+            if (!rawVal) {
                 setError(fieldName, { type: 'manual', message: 'Mobile number is required' });
                 toast.error('Mobile number is required');
                 return;
             }
 
-            const phoneCheck = validateMobileNumber(rawVal, info?.dial, info?.expected, info?.name);
-            if (!phoneCheck.isValid) {
-                const msg = phoneCheck.message || 'Please enter a valid 10-digit mobile number';
+            if (rawVal.length < 6 || rawVal.length > 15) {
+                const msg = 'Mobile number must be between 6 and 15 digits';
                 setError(fieldName, { type: 'manual', message: msg });
                 toast.error(msg);
                 return;
@@ -390,13 +388,11 @@ export default function AddStudentApplicationForm({ onSuccess, className = '' }:
             ];
 
             for (const phoneField of phoneFieldsToCheck) {
-                const rawVal = String(watch(phoneField.name as any) ?? '');
-                const info = phoneExpectedInfo[phoneField.name];
+                const rawVal = String(watch(phoneField.name as any) ?? '').replace(/\D/g, '');
 
-                if (rawVal && rawVal !== '') {
-                    const phoneCheck = validateMobileNumber(rawVal, info?.dial, info?.expected, info?.name);
-                    if (!phoneCheck.isValid) {
-                        const msg = phoneCheck.message || `${phoneField.label} is invalid`;
+                if (rawVal) {
+                    if (rawVal.length < 6 || rawVal.length > 15) {
+                        const msg = `${phoneField.label} must be between 6 and 15 digits`;
                         setError(phoneField.name as any, { type: 'manual', message: msg });
                         toast.error(msg);
                         return;
@@ -1577,46 +1573,54 @@ export default function AddStudentApplicationForm({ onSuccess, className = '' }:
                                                                 Mobile No.
                                                                 <span className='ml-1 text-red-500'>*</span>
                                                             </Label>
-                                                            <PhoneInput
-                                                                country='in'
-                                                                value={
-                                                                    phoneValues.pasR_MobileNo ??
-                                                                    (field.value != null ? String(field.value) : null)
-                                                                }
-                                                                onChange={(phone: any, countryData: any) =>
-                                                                    handlePhoneChange(phone, countryData, 'pasR_MobileNo')
-                                                                }
-                                                                onBlur={() => handlePhoneBlur('pasR_MobileNo')}
-                                                                inputProps={{
-                                                                    id: 'pasR_MobileNo',
-                                                                    name: 'pasR_MobileNo',
-                                                                    maxLength: 15,
-                                                                    required: false,
-                                                                    style: {
-                                                                        width: '87%',
-                                                                        height: '36px',
-                                                                        marginLeft: '40px',
-                                                                        boxSizing: 'border-box',
-                                                                        borderRadius: '4px',
-                                                                        padding: '16.5px 14px',
-                                                                        fontSize: '16px'
+                                                            <InputText
+                                                                id='pasR_MobileNo'
+                                                                name='pasR_MobileNo'
+                                                                type='text'
+                                                                inputMode='numeric'
+                                                                maxLength={15}
+                                                                placeholder='Enter up to 15-digit mobile number'
+                                                                value={(() => {
+                                                                    const d = String(field.value ?? '').replace(/\D/g, '');
+                                                                    return d.length > 15 ? d.slice(-15) : d;
+                                                                })()}
+                                                                onChange={(e) => {
+                                                                    const rawDigits = e.target.value.replace(/\D/g, '');
+                                                                    const trimmed = rawDigits.slice(0, 15);
+                                                                    field.onChange(trimmed);
+                                                                    if (rawDigits.length > 15) {
+                                                                        setError('pasR_MobileNo', {
+                                                                            type: 'manual',
+                                                                            message: 'Mobile number cannot exceed 15 digits'
+                                                                        });
+                                                                    } else if (trimmed.length > 0 && trimmed.length < 6) {
+                                                                        setError('pasR_MobileNo', {
+                                                                            type: 'manual',
+                                                                            message: 'Mobile number must be at least 6 digits'
+                                                                        });
+                                                                    } else {
+                                                                        clearErrors('pasR_MobileNo');
+                                                                        trigger('pasR_MobileNo');
                                                                     }
                                                                 }}
-                                                                containerClass='w-full'
-                                                                inputClass='w-full px-4 py-2 rounded border text-sm focus:outline-none focus:ring-2 focus:ring-blue-500'
-                                                                enableSearch
-                                                                disableCountryCode={false}
-                                                                enableLongNumbers={true}
-                                                                isValid={!errors.pasR_MobileNo}
-                                                                preserveOrder={['country', 'nationalNumber']}
+                                                                onBlur={() => {
+                                                                    const d = String(field.value ?? '').replace(/\D/g, '');
+                                                                    if (!d) {
+                                                                        setError('pasR_MobileNo', {
+                                                                            type: 'manual',
+                                                                            message: 'Mobile number is required'
+                                                                        });
+                                                                    } else if (d.length < 6 || d.length > 15) {
+                                                                        setError('pasR_MobileNo', {
+                                                                            type: 'manual',
+                                                                            message: 'Mobile number must be between 6 and 15 digits'
+                                                                        });
+                                                                    } else {
+                                                                        clearErrors('pasR_MobileNo');
+                                                                        trigger('pasR_MobileNo');
+                                                                    }
+                                                                }}
                                                             />
-                                                            {phoneExpectedInfo.pasR_MobileNo?.expected && (
-                                                                <span className='mt-1 text-muted-foreground text-xs'>
-                                                                    {`Mobile number must be exactly ${phoneExpectedInfo.pasR_MobileNo.expected} digits for ${
-                                                                        phoneExpectedInfo.pasR_MobileNo.name ?? 'selected country'
-                                                                    }`}
-                                                                </span>
-                                                            )}
                                                         </div>
                                                     )}
                                                 />
@@ -2676,47 +2680,38 @@ export default function AddStudentApplicationForm({ onSuccess, className = '' }:
                                                             render={({ field }) => (
                                                                 <div>
                                                                     <Label htmlFor='pasR_FatherMobleNo'>Mobile No.</Label>
-                                                                    <PhoneInput
-                                                                        country='in'
-                                                                        value={
-                                                                            phoneValues.pasR_FatherMobleNo ??
-                                                                            (field.value != null ? String(field.value) : null)
-                                                                        }
-                                                                        onChange={(phone: any, countryData: any) =>
-                                                                            handlePhoneChange(phone, countryData, 'pasR_FatherMobleNo')
-                                                                        }
-                                                                        onBlur={() => trigger('pasR_FatherMobleNo')}
-                                                                        inputProps={{
-                                                                            id: 'pasR_FatherMobleNo',
-                                                                            name: 'pasR_FatherMobleNo',
-                                                                            maxLength:15,
-                                                                            required: false,
-                                                                            style: {
-                                                                                width: '87%',
-                                                                                height: '36px',
-                                                                                marginLeft: '40px',
-                                                                                boxSizing: 'border-box',
-                                                                                borderRadius: '4px',
-                                                                                padding: '16.5px 14px',
-                                                                                fontSize: '16px'
+                                                                    <InputText
+                                                                        id='pasR_FatherMobleNo'
+                                                                        name='pasR_FatherMobleNo'
+                                                                        type='text'
+                                                                        inputMode='numeric'
+                                                                        maxLength={15}
+                                                                        placeholder='Enter up to 15-digit mobile number'
+                                                                        value={(() => {
+                                                                            const d = String(field.value ?? '').replace(/\D/g, '');
+                                                                            return d.length > 15 ? d.slice(-15) : d;
+                                                                        })()}
+                                                                        onChange={(e) => {
+                                                                            const rawDigits = e.target.value.replace(/\D/g, '');
+                                                                            const trimmed = rawDigits.slice(0, 15);
+                                                                            field.onChange(trimmed);
+                                                                            if (rawDigits.length > 15) {
+                                                                                setError('pasR_FatherMobleNo', {
+                                                                                    type: 'manual',
+                                                                                    message: 'Mobile number cannot exceed 15 digits'
+                                                                                });
+                                                                            } else if (trimmed.length > 0 && trimmed.length < 6) {
+                                                                                setError('pasR_FatherMobleNo', {
+                                                                                    type: 'manual',
+                                                                                    message: 'Mobile number must be at least 6 digits'
+                                                                                });
+                                                                            } else {
+                                                                                clearErrors('pasR_FatherMobleNo');
+                                                                                trigger('pasR_FatherMobleNo');
                                                                             }
                                                                         }}
-                                                                        containerClass='w-full'
-                                                                        inputClass='w-full px-4 py-2 rounded border text-sm focus:outline-none focus:ring-2 focus:ring-blue-500'
-                                                                        enableSearch
-                                                                        disableCountryCode={false}
-                                                                        enableLongNumbers={true}
-                                                                        isValid={true}
-                                                                        preserveOrder={['country', 'nationalNumber']}
+                                                                        onBlur={() => trigger('pasR_FatherMobleNo')}
                                                                     />
-                                                                    {phoneExpectedInfo.pasR_FatherMobleNo?.expected && (
-                                                                        <span className='mt-1 text-muted-foreground text-xs'>
-                                                                            {`Mobile number must be exactly ${phoneExpectedInfo.pasR_FatherMobleNo.expected} digits for ${
-                                                                                phoneExpectedInfo.pasR_FatherMobleNo.name ??
-                                                                                'selected country'
-                                                                            }`}
-                                                                        </span>
-                                                                    )}
                                                                 </div>
                                                             )}
                                                         />
@@ -3118,47 +3113,38 @@ export default function AddStudentApplicationForm({ onSuccess, className = '' }:
                                                             render={({ field }) => (
                                                                 <div>
                                                                     <Label htmlFor='pasR_MotherMobleNo'>Mobile No.</Label>
-                                                                    <PhoneInput
-                                                                        country='in'
-                                                                        value={
-                                                                            phoneValues.pasR_MotherMobleNo ??
-                                                                            (field.value != null ? String(field.value) : null)
-                                                                        }
-                                                                        onChange={(phone: any, countryData: any) =>
-                                                                            handlePhoneChange(phone, countryData, 'pasR_MotherMobleNo')
-                                                                        }
-                                                                        onBlur={() => trigger('pasR_MotherMobleNo')}
-                                                                        inputProps={{
-                                                                            id: 'pasR_MotherMobleNo',
-                                                                            name: 'pasR_MotherMobleNo',
-                                                                            maxLength: 25,
-                                                                            required: false,
-                                                                            style: {
-                                                                                width: '87%',
-                                                                                height: '36px',
-                                                                                marginLeft: '40px',
-                                                                                boxSizing: 'border-box',
-                                                                                borderRadius: '4px',
-                                                                                padding: '16.5px 14px',
-                                                                                fontSize: '16px'
+                                                                    <InputText
+                                                                        id='pasR_MotherMobleNo'
+                                                                        name='pasR_MotherMobleNo'
+                                                                        type='text'
+                                                                        inputMode='numeric'
+                                                                        maxLength={15}
+                                                                        placeholder='Enter up to 15-digit mobile number'
+                                                                        value={(() => {
+                                                                            const d = String(field.value ?? '').replace(/\D/g, '');
+                                                                            return d.length > 15 ? d.slice(-15) : d;
+                                                                        })()}
+                                                                        onChange={(e) => {
+                                                                            const rawDigits = e.target.value.replace(/\D/g, '');
+                                                                            const trimmed = rawDigits.slice(0, 15);
+                                                                            field.onChange(trimmed);
+                                                                            if (rawDigits.length > 15) {
+                                                                                setError('pasR_MotherMobleNo', {
+                                                                                    type: 'manual',
+                                                                                    message: 'Mobile number cannot exceed 15 digits'
+                                                                                });
+                                                                            } else if (trimmed.length > 0 && trimmed.length < 6) {
+                                                                                setError('pasR_MotherMobleNo', {
+                                                                                    type: 'manual',
+                                                                                    message: 'Mobile number must be at least 6 digits'
+                                                                                });
+                                                                            } else {
+                                                                                clearErrors('pasR_MotherMobleNo');
+                                                                                trigger('pasR_MotherMobleNo');
                                                                             }
                                                                         }}
-                                                                        containerClass='w-full'
-                                                                        inputClass='w-full px-4 py-2 rounded border text-sm focus:outline-none focus:ring-2 focus:ring-blue-500'
-                                                                        enableSearch
-                                                                        disableCountryCode={false}
-                                                                        enableLongNumbers={true}
-                                                                        isValid={true}
-                                                                        preserveOrder={['country', 'nationalNumber']}
+                                                                        onBlur={() => trigger('pasR_MotherMobleNo')}
                                                                     />
-                                                                    {phoneExpectedInfo.pasR_MotherMobleNo?.expected && (
-                                                                        <span className='mt-1 text-muted-foreground text-xs'>
-                                                                            {`Mobile number must be exactly ${phoneExpectedInfo.pasR_MotherMobleNo.expected} digits for ${
-                                                                                phoneExpectedInfo.pasR_MotherMobleNo.name ??
-                                                                                'selected country'
-                                                                            }`}
-                                                                        </span>
-                                                                    )}
                                                                 </div>
                                                             )}
                                                         />
@@ -3333,38 +3319,37 @@ export default function AddStudentApplicationForm({ onSuccess, className = '' }:
                                                             render={({ field }) => (
                                                                 <div>
                                                                     <Label htmlFor='pasR_AltContactNo'>Mobile No.</Label>
-                                                                    <PhoneInput
-                                                                        country='in'
-                                                                        value={
-                                                                            phoneValues.pasR_AltContactNo ??
-                                                                            (field.value != null ? String(field.value) : null)
-                                                                        }
-                                                                        onChange={(phone: any, countryData: any) =>
-                                                                            handlePhoneChange(phone, countryData, 'pasR_AltContactNo')
-                                                                        }
-                                                                        onBlur={() => trigger('pasR_AltContactNo')}
-                                                                        inputProps={{
-                                                                            id: 'pasR_AltContactNo',
-                                                                            name: 'pasR_AltContactNo',
-                                                                            maxLength: 25,
-                                                                            required: false,
-                                                                            style: {
-                                                                                width: '87%',
-                                                                                height: '36px',
-                                                                                marginLeft: '40px',
-                                                                                boxSizing: 'border-box',
-                                                                                borderRadius: '4px',
-                                                                                padding: '16.5px 14px',
-                                                                                fontSize: '16px'
+                                                                    <InputText
+                                                                        id='pasR_AltContactNo'
+                                                                        name='pasR_AltContactNo'
+                                                                        type='text'
+                                                                        inputMode='numeric'
+                                                                        maxLength={15}
+                                                                        placeholder='Enter up to 15-digit mobile number'
+                                                                        value={(() => {
+                                                                            const d = String(field.value ?? '').replace(/\D/g, '');
+                                                                            return d.length > 15 ? d.slice(-15) : d;
+                                                                        })()}
+                                                                        onChange={(e) => {
+                                                                            const rawDigits = e.target.value.replace(/\D/g, '');
+                                                                            const trimmed = rawDigits.slice(0, 15);
+                                                                            field.onChange(trimmed);
+                                                                            if (rawDigits.length > 15) {
+                                                                                setError('pasR_AltContactNo', {
+                                                                                    type: 'manual',
+                                                                                    message: 'Mobile number cannot exceed 15 digits'
+                                                                                });
+                                                                            } else if (trimmed.length > 0 && trimmed.length < 6) {
+                                                                                setError('pasR_AltContactNo', {
+                                                                                    type: 'manual',
+                                                                                    message: 'Mobile number must be at least 6 digits'
+                                                                                });
+                                                                            } else {
+                                                                                clearErrors('pasR_AltContactNo');
+                                                                                trigger('pasR_AltContactNo');
                                                                             }
                                                                         }}
-                                                                        containerClass='w-full'
-                                                                        inputClass='w-full px-4 py-2 rounded border text-sm focus:outline-none focus:ring-2 focus:ring-blue-500'
-                                                                        enableSearch
-                                                                        disableCountryCode={false}
-                                                                        enableLongNumbers={true}
-                                                                        isValid={true}
-                                                                        preserveOrder={['country', 'nationalNumber']}
+                                                                        onBlur={() => trigger('pasR_AltContactNo')}
                                                                     />
                                                                 </div>
                                                             )}

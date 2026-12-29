@@ -12,10 +12,12 @@ import type {
 } from '@/types/fees/transactions/transactions';
 
 export async function getAmountEntry(searchParams?: ApiSearchparams) {
-    const urlParams = getSearchParamsUrl(
-        searchParams ?? {},
-        'fmA_Amount,fmG_GroupName,asmay_Year,fmcC_ClassCategoryName,fmH_FeeName,ftI_Name'
-    );
+    const params: ApiSearchparams = {
+        ...searchParams,
+        sort_column: searchParams?.sort_column || 'fmA_Id',
+        sort_direction: searchParams?.sort_column ? searchParams?.sort_direction || 'asc' : searchParams?.sort_direction || 'desc'
+    };
+    const urlParams = getSearchParamsUrl(params, 'fmA_Amount,fmG_GroupName,asmay_Year,fmcC_ClassCategoryName,fmH_FeeName,ftI_Name');
     const url = `/fee_amount_entry/getdata?${urlParams}`;
     return await api.get<IFeeAmountEntryList[]>('fees', url);
 }

@@ -340,32 +340,30 @@ export default function UpdateYearlyGroupForm({ onSuccess, selectedRow }: Update
                                     // disabled={isEditMode}
                                 >
                                     <SelectTrigger className='w-full'>
-                                        <SelectValue placeholder='Select Term' />
+                                        <SelectValue placeholder='Select Academic Year' />
                                     </SelectTrigger>
                                     <SelectContent>
-                                        <SelectContent>
-                                            {isAcademicYearLoading ? (
-                                                <SelectItem value='loading' disabled>
-                                                    Loading Academic Years...
+                                        {isAcademicYearLoading ? (
+                                            <SelectItem value='loading' disabled>
+                                                Loading Academic Years...
+                                            </SelectItem>
+                                        ) : academicYearError ? (
+                                            <SelectItem value='error' disabled>
+                                                Error loading Academic Years
+                                            </SelectItem>
+                                        ) : academicYearOptions?.data &&
+                                          Array.isArray(academicYearOptions.data) &&
+                                          academicYearOptions.data.length > 0 ? (
+                                            academicYearOptions.data.map((item) => (
+                                                <SelectItem key={item.asmaY_Id} value={item.asmaY_Id.toString()}>
+                                                    {item.asmaY_Year}
                                                 </SelectItem>
-                                            ) : academicYearError ? (
-                                                <SelectItem value='error' disabled>
-                                                    Error loading Academic Years
-                                                </SelectItem>
-                                            ) : academicYearOptions?.data &&
-                                              Array.isArray(academicYearOptions.data) &&
-                                              academicYearOptions.data.length > 0 ? (
-                                                academicYearOptions.data.map((item) => (
-                                                    <SelectItem key={item.asmaY_Id} value={item.asmaY_Id.toString()}>
-                                                        {item.asmaY_Year}
-                                                    </SelectItem>
-                                                ))
-                                            ) : (
-                                                <SelectItem value='no-data' disabled>
-                                                    No academic years available
-                                                </SelectItem>
-                                            )}
-                                        </SelectContent>
+                                            ))
+                                        ) : (
+                                            <SelectItem value='no-data' disabled>
+                                                No academic years available
+                                            </SelectItem>
+                                        )}
                                     </SelectContent>
                                 </Select>
                             )}

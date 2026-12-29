@@ -30,17 +30,17 @@ export const BaseExamSubjectSchema = {
             eyceS_MaxMarks: z.preprocess((val) => {
                 if (val === '' || val === undefined || val === null) return undefined;
                 const num = Number(val);
-                return Number.isNaN(num) ? undefined : num;
+                return Number.isNaN(num) ? Number.NaN : num;
             }, z.number().min(0).max(100).optional()),
             eyceS_MinMarks: z.preprocess((val) => {
                 if (val === '' || val === undefined || val === null) return undefined;
                 const num = Number(val);
-                return Number.isNaN(num) ? undefined : num;
+                return Number.isNaN(num) ? Number.NaN : num;
             }, z.number().min(0).max(100).optional()),
             eyceS_MarksEntryMax: z.preprocess((val) => {
                 if (val === '' || val === undefined || val === null) return undefined;
                 const num = Number(val);
-                return Number.isNaN(num) ? undefined : num;
+                return Number.isNaN(num) ? Number.NaN : num;
             }, z.number().min(0).max(100).optional()),
             // -------------------------------------
 
@@ -133,9 +133,9 @@ type NormalizedSubject = {
     ismS_Id: number;
     ismS_SubjectName?: string;
     ismS_SubjectCode?: string;
-    eyceS_MaxMarks: number | '';
-    eyceS_MinMarks: number | '';
-    eyceS_MarksEntryMax: number | '';
+    eyceS_MaxMarks: number | string | '';
+    eyceS_MinMarks: number | string | '';
+    eyceS_MarksEntryMax: number | string | '';
     eyceS_MarksGradeEntryFlg: 'M' | 'G' | string;
     eyceS_MarksDisplayFlg: boolean;
     eyceS_GradeDisplayFlg: boolean;
@@ -241,8 +241,10 @@ const SubjectTableRow = React.memo(
                                 : String(s.eyceS_MaxMarks)
                         }
                         onChange={(e) => {
-                            const raw = e.target.value.replace(/\D/g, '');
-                            updateSubjectField(s.ismS_Id, 'eyceS_MaxMarks', raw === '' ? '' : Number(raw));
+                            const raw = e.target.value;
+                            if (/^\d*\.?\d*$/.test(raw)) {
+                                updateSubjectField(s.ismS_Id, 'eyceS_MaxMarks', raw);
+                            }
                             setErrors((prev) => ({
                                 ...prev,
                                 [s.ismS_Id]: {
@@ -261,7 +263,7 @@ const SubjectTableRow = React.memo(
                             }));
                         }}
                         placeholder='Enter Max Marks'
-                        inputMode='numeric'
+                        inputMode='decimal'
                         className={`text-center ${isChecked && errors?.eyceS_MaxMarks ? 'border-red-500' : ''}`}
                     />
                     {renderFieldError('eyceS_MaxMarks')}
@@ -277,8 +279,10 @@ const SubjectTableRow = React.memo(
                                 : String(s.eyceS_MinMarks)
                         }
                         onChange={(e) => {
-                            const raw = e.target.value.replace(/\D/g, '');
-                            updateSubjectField(s.ismS_Id, 'eyceS_MinMarks', raw === '' ? '' : Number(raw));
+                            const raw = e.target.value;
+                            if (/^\d*\.?\d*$/.test(raw)) {
+                                updateSubjectField(s.ismS_Id, 'eyceS_MinMarks', raw);
+                            }
                             setErrors((prev) => ({
                                 ...prev,
                                 [s.ismS_Id]: {
@@ -296,7 +300,7 @@ const SubjectTableRow = React.memo(
                             }));
                         }}
                         placeholder='Enter Min Marks'
-                        inputMode='numeric'
+                        inputMode='decimal'
                         className={`text-center ${isChecked && errors?.eyceS_MinMarks ? 'border-red-500' : ''}`}
                     />
                     {renderFieldError('eyceS_MinMarks')}
@@ -312,8 +316,10 @@ const SubjectTableRow = React.memo(
                                 : String(s.eyceS_MarksEntryMax)
                         }
                         onChange={(e) => {
-                            const raw = e.target.value.replace(/\D/g, '');
-                            updateSubjectField(s.ismS_Id, 'eyceS_MarksEntryMax', raw === '' ? '' : Number(raw));
+                            const raw = e.target.value;
+                            if (/^\d*\.?\d*$/.test(raw)) {
+                                updateSubjectField(s.ismS_Id, 'eyceS_MarksEntryMax', raw);
+                            }
                             setErrors((prev) => ({
                                 ...prev,
                                 [s.ismS_Id]: {
@@ -331,7 +337,7 @@ const SubjectTableRow = React.memo(
                             }));
                         }}
                         placeholder='Enter Max Entry'
-                        inputMode='numeric'
+                        inputMode='decimal'
                         className={`text-center ${isChecked && errors?.eyceS_MarksEntryMax ? 'border-red-500' : ''}`}
                     />
                     {renderFieldError('eyceS_MarksEntryMax')}
@@ -519,9 +525,13 @@ export default function SubjectTableWithValidation({
     });
 
     // ---------- helpers ----------
-    const firstDefinedNumber = (...vals: any[]) => {
+    const firstDefinedNumericValue = (...vals: any[]): number | string | '' => {
         for (const v of vals) {
-            if (v !== undefined && v !== null && v !== '') return Number(v);
+            if (v !== undefined && v !== null && v !== '') {
+                if (typeof v === 'string') return v;
+                const numberValue = Number(v);
+                return Number.isFinite(numberValue) ? numberValue : '';
+            }
         }
         return '';
     };
@@ -537,9 +547,9 @@ export default function SubjectTableWithValidation({
     const normalizeSubject = (raw: SubjectRowRaw, idx = 0): NormalizedSubject => {
         const checked = Boolean(raw.checkedvalue ?? raw.checkedValue ?? raw.checked ?? false);
 
-        const maxMarks = firstDefinedNumber(raw.eyceS_MaxMarks, raw.ECYSES_MaxMarks);
-        const minMarks = firstDefinedNumber(raw.eyceS_MinMarks, raw.ECYSES_MinMarks);
-        const marksEntry = firstDefinedNumber(raw.eyceS_MarksEntryMax, raw.ECYSES_MarksEntryMax);
+        const maxMarks = firstDefinedNumericValue(raw.eyceS_MaxMarks, raw.ECYSES_MaxMarks);
+        const minMarks = firstDefinedNumericValue(raw.eyceS_MinMarks, raw.ECYSES_MinMarks);
+        const marksEntry = firstDefinedNumericValue(raw.eyceS_MarksEntryMax, raw.ECYSES_MarksEntryMax);
 
         const marksGradeFlag = (raw.eyceS_MarksGradeEntryFlg ?? raw.ECYSES_MarksGradeEntryFlg ?? 'M') as 'M' | 'G' | string;
 
@@ -906,6 +916,7 @@ export default function SubjectTableWithValidation({
                 row.eyceS_MaxMarks === '' ||
                 row.eyceS_MaxMarks === null ||
                 row.eyceS_MaxMarks === undefined ||
+                !Number.isFinite(Number(row.eyceS_MaxMarks)) ||
                 Number(row.eyceS_MaxMarks) < 0
             ) {
                 errorsForRow.eyceS_MaxMarks = 'Max marks is required';
@@ -915,6 +926,7 @@ export default function SubjectTableWithValidation({
                 row.eyceS_MinMarks === '' ||
                 row.eyceS_MinMarks === null ||
                 row.eyceS_MinMarks === undefined ||
+                !Number.isFinite(Number(row.eyceS_MinMarks)) ||
                 Number(row.eyceS_MinMarks) < 0
             ) {
                 errorsForRow.eyceS_MinMarks = 'Min marks is required';
@@ -924,6 +936,7 @@ export default function SubjectTableWithValidation({
                 row.eyceS_MarksEntryMax === '' ||
                 row.eyceS_MarksEntryMax === null ||
                 row.eyceS_MarksEntryMax === undefined ||
+                !Number.isFinite(Number(row.eyceS_MarksEntryMax)) ||
                 Number(row.eyceS_MarksEntryMax) < 0
             ) {
                 errorsForRow.eyceS_MarksEntryMax = 'Max entry marks is required';
@@ -1091,10 +1104,10 @@ export default function SubjectTableWithValidation({
                                             value={globalHeader.maxMarks}
                                             onChange={(e) => {
                                                 const val = e.target.value;
-                                                if (/^\d*$/.test(val)) handleHeaderChange('maxMarks', val);
+                                                if (/^\d*\.?\d*$/.test(val)) handleHeaderChange('maxMarks', val);
                                             }}
                                             className='h-7 text-center text-sm'
-                                            inputMode='numeric'
+                                            inputMode='decimal'
                                             placeholder='Max Marks'
                                         />
                                     </div>
@@ -1107,10 +1120,10 @@ export default function SubjectTableWithValidation({
                                             value={globalHeader.minMarks}
                                             onChange={(e) => {
                                                 const val = e.target.value;
-                                                if (/^\d*$/.test(val)) handleHeaderChange('minMarks', val);
+                                                if (/^\d*\.?\d*$/.test(val)) handleHeaderChange('minMarks', val);
                                             }}
                                             className='h-7 text-center text-sm'
-                                            inputMode='numeric'
+                                            inputMode='decimal'
                                             placeholder='Min Marks'
                                         />
                                     </div>
@@ -1123,10 +1136,10 @@ export default function SubjectTableWithValidation({
                                             value={globalHeader.maxEntry}
                                             onChange={(e) => {
                                                 const val = e.target.value;
-                                                if (/^\d*$/.test(val)) handleHeaderChange('maxEntry', val);
+                                                if (/^\d*\.?\d*$/.test(val)) handleHeaderChange('maxEntry', val);
                                             }}
                                             className='h-7 text-center text-sm'
-                                            inputMode='numeric'
+                                            inputMode='decimal'
                                             placeholder='Max Entry'
                                         />
                                     </div>

@@ -13,13 +13,13 @@ import { toast } from 'sonner';
 const QUERY_KEY = 'admission_login_privileges';
 
 export const useLoginPrivileges = (
-    params: { entryType: number; hrmeId: number; enabled?: boolean } = { entryType: 2, hrmeId: 0 }
+    params: { entryType: number; hrmeId: number; asmayId?: number; enabled?: boolean } = { entryType: 2, hrmeId: 0, asmayId: 0 }
 ) => {
     const queryClient = useQueryClient();
 
     const query = useQuery({
-        queryKey: [QUERY_KEY, params.entryType, params.hrmeId],
-        queryFn: () => getStaffWiseGrid(params.entryType, params.hrmeId),
+        queryKey: [QUERY_KEY, params.entryType, params.hrmeId, params.asmayId ?? 0],
+        queryFn: () => getStaffWiseGrid(params.entryType, params.hrmeId, params.asmayId ?? 0),
         staleTime: 0,
         enabled: params.enabled ?? false
     });

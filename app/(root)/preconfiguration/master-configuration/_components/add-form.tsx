@@ -239,7 +239,10 @@ export default function MasterConfigurationForm({
                                         <FormLabel>
                                             Academic Year <span className='text-red-500'>*</span>
                                         </FormLabel>
-                                        <Select onValueChange={(val) => field.onChange(Number(val))} value={field.value?.toString()}>
+                                        <Select
+                                            key={`academic-year-${response?.academicList?.map((y) => y.asmaY_Id).join('-') ?? 'empty'}`}
+                                            onValueChange={(val) => field.onChange(Number(val))}
+                                            value={field.value && Number(field.value) > 0 ? String(field.value) : ''}>
                                             <FormControl>
                                                 <SelectTrigger>
                                                     <SelectValue placeholder='Select Academic Year' />

@@ -7,9 +7,10 @@ import { useReactToPrint } from 'react-to-print';
 import type { IMasterInstitution, Institution } from '@/types/exam/exam-module/report';
 
 /* ---------- Performance Chart Component ---------- */
-function PerformanceChart({ studentId, chartData, onChartReady }: {
+function PerformanceChart({ studentId, chartData, maxMarks, onChartReady }: {
     studentId: number;
     chartData?: { subjects: string[]; marks: number[] };
+    maxMarks?: number;
     onChartReady?: (id: number, dataUrl: string) => void;
 }) {
     const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -47,7 +48,7 @@ function PerformanceChart({ studentId, chartData, onChartReady }: {
                     scales: {
                         y: {
                             beginAtZero: true,
-                            max: 100,
+                            max: maxMarks && maxMarks > 0 ? maxMarks : 100,
                             ticks: { font: { size: 10 } }
                         },
                         x: {
@@ -78,7 +79,7 @@ function PerformanceChart({ studentId, chartData, onChartReady }: {
                 chartInstance.destroy();
             }
         };
-    }, [chartData, studentId, onChartReady]);
+    }, [chartData, maxMarks, studentId, onChartReady]);
 
     if (!chartData || chartData.subjects.length === 0) return null;
 
@@ -196,7 +197,7 @@ export default function MESProgressCardReport({
             `}</style>
 
             <div className="flex justify-end mb-4 no-print">
-                <Button onClick={() => handlePrint()} className="flex items-center gap-2">
+                <Button onClick={() => handlePrint()} size="sm" className="w-auto flex items-center gap-2 px-5">
                     <Printer className="h-4 w-4" />
                     Print All Progress Cards
                 </Button>
@@ -204,21 +205,26 @@ export default function MESProgressCardReport({
 
             <div id="mes-print-area" ref={printRef} className="mes-report-container">
                 {reportData.map((report, index) => {
-                    const studentId = report.amsT_Id ?? report.AMST_Id;
+                    const studentId = Number(report.amsT_Id ?? report.AMST_Id);
                     const studentMarks = saveList.filter(m => {
-                        const mStuId = m.amsT_Id ?? m.AMST_Id;
+                        const mStuId = Number(m.amsT_Id ?? m.AMST_Id);
                         return Boolean(mStuId && mStuId === studentId);
                     });
                     const scholasticMarks = studentMarks.filter(m => (m.eyceS_AplResultFlg ?? m.EYCES_AplResultFlg) !== false);
                     const coScholasticMarks = studentMarks.filter(m => (m.eyceS_AplResultFlg ?? m.EYCES_AplResultFlg) === false);
 
+                    const chartMaxMarks = Math.max(
+                        ...scholasticMarks.map(m => Number(m.eyceS_MaxMarks ?? m.EYCES_MaxMarks ?? m.estmpS_MaxMarks ?? 0)),
+                        0
+                    ) || 100;
+
                     const chartData = {
                         subjects: scholasticMarks.map(m => m.ismS_SubjectName || m.ISMS_SubjectName || ''),
-                        marks: scholasticMarks.map(m => m.estmpS_ObtainedMarks ?? m.ESTMPS_ObtainedMarks ?? 0)
+                        marks: scholasticMarks.map(m => Number(m.estmpS_ObtainedMarks ?? m.ESTMPS_ObtainedMarks ?? 0))
                     };
 
                     return (
-                        <div key={report.amsT_Id} className="mes-card p-8 shadow-sm mx-auto" style={{ width: '210mm', minHeight: '290mm' }}>
+                        <div key={studentId} className="mes-card p-8 shadow-sm mx-auto" style={{ width: '210mm', minHeight: '290mm' }}>
 
                             {/* Header Image */}
                             <div className="text-center mb-6">
@@ -261,10 +267,14 @@ export default function MESProgressCardReport({
                                         <td style={{ border: 'none', textAlign: 'left' }}>
                                             <span className="mes-info-label">Attendance :</span>
                                             {(() => {
-                                                const workAtt = workAttendance.find(att => (att.AMST_Id ?? att.amsT_Id) === report.amsT_Id);
-                                                const presAtt = presentAttendance.find(att => (att.AMST_Id ?? att.amsT_Id) === report.amsT_Id);
-                                                const presDays = presAtt ? (presAtt.TotalPresentDays ?? presAtt.totalPresentDays ?? presAtt.presentDays ?? 0) : null;
-                                                const workDays = workAtt ? (workAtt.TotalWorkingDays ?? workAtt.totalWorkingDays ?? workAtt.workingDays ?? 0) : null;
+                                                const workAtt = workAttendance.find(att => Number(att.studentId ?? att.AMST_Id ?? att.amsT_Id) === studentId);
+                                                const presAtt = presentAttendance.find(att => Number(att.studentId ?? att.AMST_Id ?? att.amsT_Id) === studentId);
+                                                const presDays = presAtt
+                                                    ? (presAtt.totalPresentDays ?? presAtt.TotalPresentDays ?? presAtt.presentDays ?? null)
+                                                    : (report.asA_Class_Attended ?? report.ASA_Class_Attended ?? null);
+                                                const workDays = workAtt
+                                                    ? (workAtt.totalWorkingDays ?? workAtt.TotalWorkingDays ?? workAtt.totalSchoolDays ?? workAtt.TotalSchoolDays ?? workAtt.workingDays ?? null)
+                                                    : (report.asA_ClassHeld ?? report.ASA_ClassHeld ?? null);
                                                 return presDays !== null && workDays !== null ? ` ${presDays} / ${workDays}` : ' -';
                                             })()}
                                         </td>
@@ -309,7 +319,7 @@ export default function MESProgressCardReport({
                                         <tr className="mes-header-bg font-bold">
                                             <td colSpan={2} className="text-right px-4 uppercase">GRAND TOTAL</td>
                                             <td>{report.estmP_TotalMaxMarks ?? report.ESTMP_TotalMaxMarks ?? 0}</td>
-                                            <td>{report.estmP_MinMarks ?? report.ESTMP_MinMarks ?? 0}</td>
+                                            <td>{report.estmP_MinMarks ?? report.ESTMP_MinMarks ?? report.stu_grandmin_marks ?? 0}</td>
                                             <td>{report.estmP_TotalObtMarks ?? report.ESTMP_TotalObtMarks ?? 0}</td>
                                             <td>{report.estmP_TotalGrade || report.ESTMP_TotalGrade || '-'}</td>
                                         </tr>
@@ -335,8 +345,8 @@ export default function MESProgressCardReport({
                                         <tbody>
                                             {coScholasticMarks.map((marks, mIndex) => (
                                                 <tr key={mIndex}>
-                                                    <td className="text-left px-4">{marks.ismS_SubjectName}</td>
-                                                    <td className="font-bold">{marks.estmpS_ObtainedGrade}</td>
+                                                    <td className="text-left px-4">{marks.ismS_SubjectName || '-'}</td>
+                                                    <td className="font-bold">{marks.estmpS_ObtainedGrade || '-'}</td>
                                                 </tr>
                                             ))}
                                         </tbody>
@@ -349,15 +359,16 @@ export default function MESProgressCardReport({
                                         {/* Canvas for screen */}
                                         <div className="no-print">
                                             <PerformanceChart
-                                                studentId={report.amsT_Id}
+                                                studentId={studentId}
                                                 chartData={chartData}
+                                                maxMarks={chartMaxMarks}
                                                 onChartReady={handleChartReady}
                                             />
                                         </div>
                                         {/* Image for print */}
-                                        {chartImages[report.amsT_Id] && (
+                                        {chartImages[studentId] && (
                                             <img
-                                                src={chartImages[report.amsT_Id]}
+                                                src={chartImages[studentId]}
                                                 alt="Performance Analysis"
                                                 className="hidden print:block w-full h-auto object-contain"
                                                 style={{ maxHeight: '200px' }}
@@ -371,7 +382,7 @@ export default function MESProgressCardReport({
                             <div className="mb-8">
                                 <div className="bg-blue-900 text-white px-4 py-1 font-bold text-xs uppercase inline-block mb-2">Class Teacher's Remarks</div>
                                 <div className="border-b-2 border-dotted border-gray-400 pb-2 italic text-sm">
-                                    {promotionRemarks.find(p => p.amsT_Id === report.amsT_Id)?.emeR_Remarks || 'Satisfactory progress shown in all subjects.'}
+                                    {promotionRemarks.find(p => Number(p.amsT_Id ?? p.AMST_Id ?? p.studentId) === studentId)?.emeR_Remarks || '-'}
                                 </div>
                             </div>
 

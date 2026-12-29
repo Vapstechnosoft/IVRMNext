@@ -1,5 +1,7 @@
 import { PORTAL_QUERY_KEYS } from '@/constants/query-keys';
+import { getAttendanceData } from '@/server/student-portal/masters/attendance-details';
 import { getStudentDashboardClasswork, getStudentDashboardNoticeBoard } from '@/server/student-portal/student-dashboard';
+import type { IAttendanceData } from '@/types/student-portal/masters/attendance-details';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 export const useNoticeBoard = (amstId?: number, yearId?: number, miId?: number) => {
@@ -84,6 +86,30 @@ export const useClasswork = (amstId?: number, yearId?: number, miId?: number) =>
         refetchAll: () =>
             queryClient.invalidateQueries({
                 queryKey: [PORTAL_QUERY_KEYS.CLASSWORK_LIST]
+            })
+    };
+};
+
+export const useStudentAttendance = (amstId?: number, yearId?: number, miId?: number) => {
+    const queryClient = useQueryClient();
+
+    return {
+        ...useQuery<IAttendanceData[]>({
+            queryKey: [PORTAL_QUERY_KEYS.ATTENDANCE_DETAILS, amstId, yearId, miId],
+            queryFn: async () => {
+                const res = await getAttendanceData({
+                    ASMAY_Id: yearId ?? 0,
+                    AMST_Id: amstId ?? 0,
+                    MI_Id: miId ?? 0
+                });
+                return Array.isArray(res?.data) ? res.data : [];
+            },
+            enabled: Boolean(yearId || amstId),
+            staleTime: 0
+        }),
+        refetchAll: () =>
+            queryClient.invalidateQueries({
+                queryKey: [PORTAL_QUERY_KEYS.ATTENDANCE_DETAILS]
             })
     };
 };

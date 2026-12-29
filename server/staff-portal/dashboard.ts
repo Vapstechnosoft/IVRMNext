@@ -4,6 +4,8 @@ import { api } from '@/lib/apiService';
 import type {
     IAssetFilterRequest,
     IEmployeeDashboardResponse,
+    IEmployeeDashboardPart1Response,
+    IEvent,
     IMedicalRecordRequest,
     INoticeFilterRequest
 } from '@/types/staff-portal/dashboard';
@@ -13,7 +15,12 @@ import type {
  */
 export async function getDashboardDetails() {
     const url = '/EmployeePortal/get-portal_dashboard-asset-list-data';
-    return await api.post<IEmployeeDashboardResponse>('portal', url);
+    return await api.get<IEmployeeDashboardResponse>('portal', url);
+}
+
+export async function getDashboardDetailsPart1() {
+    const url = '/EmployeePortal/get-portal_dashboard-asset-list-data_part1';
+    return await api.get<IEmployeeDashboardPart1Response>('portal', url);
 }
 
 /**
@@ -28,8 +35,8 @@ export async function getNoticeBoard(data: INoticeFilterRequest) {
  * Fetch calendar of events
  */
 export async function getEvents(data: { flag: string; OnClickOrOnChange: string }) {
-    const url = '/EmployeePortal/staff-onclick-events';
-    return await api.post<IEmployeeDashboardResponse>('portal', url, data);
+    const url = `/EmployeePortal/staff-onclick-events/${data.flag}/${data.OnClickOrOnChange}`;
+    return await api.post<IEvent[]>('portal', url);
 }
 
 /**

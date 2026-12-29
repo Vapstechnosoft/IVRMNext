@@ -1,16 +1,19 @@
 import { Button } from '@/components/ui/button';
 import { FormError } from '@/components/ui/extension/field';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { useacademicyerdropdowndatafee } from '@/hooks/fees/useTrasactions';
+import { usemastersettinglist } from '@/hooks/fees/useReports';
+import { useFeeMasterConfiguration, useacademicyerdropdowndatafee } from '@/hooks/fees/useTrasactions';
 import { feePreadmissionTransactionSchema } from '@/schemas/fees/trasactions';
 import {
     addOrUpdatepaymentgatewaydetails,
     getPreadmissionStudentDropdownData,
     getPreadmissionStudentInformation,
     getPreadmissionStudentTermsData,
-    getPreadmissionStudentTrasactionData
+    getPreadmissionStudentTrasactionData,
+    getgroupdrodown
 } from '@/server/fees/trasactions/feepreadmissiontrasaction';
 import type {
+    IFeeGroupDropDownList,
     IFeePreAdmissionStudentInformation,
     IFeePreAdmissionStudentTermsDetails,
     IFeePreAdmissionStudentsDropDownList,
@@ -35,18 +38,34 @@ type SelectableStudentTerm = IFeePreAdmissionStudentTermsDetails & {
     selected?: boolean;
 };
 
+type SelectableGroup = IFeeGroupDropDownList & {
+    selected?: boolean;
+};
+
 export default function AddFeePreAdmissionTransactionForm({ onSuccess }: AddFeePreAdmissionTransactionProps) {
     const today = new Date().toISOString().split('T')[0];
     const { data: academicYeardata, isLoading: academicYearLoading, error: academicYearError } = useacademicyerdropdowndatafee();
+    const { data: mastersettingList } = usemastersettinglist();
+    const { data: masterConfiguration } = useFeeMasterConfiguration();
+    const feeConfig = mastersettingList?.data?.[0] ?? masterConfiguration?.data?.[0];
+    const groupOrTerm: string = String(feeConfig?.fmC_GroupOrTermFlg ?? '').toUpperCase();
+    const autoReceiptFlag = Number(
+        feeConfig?.fmC_AutoReceiptFeeGroupFlag ?? masterConfiguration?.data?.[0]?.fmC_AutoReceiptFeeGroupFlag ?? 0
+    );
+    const showReceiptNo = autoReceiptFlag !== 1;
 
     const [date, setDate] = useState(today); // Dynamic: today
-    const [admissionType, setAdmissionType] = useState<'prospectus' | 'Preadmission'>('prospectus');
+    const [admissionType, setAdmissionType] = useState<'prospectus' | 'Preadmission'>('Preadmission');
     const [termName, setTermName] = useState(false);
+    const [groupName, setGroupName] = useState(false);
+    const [receiptNo, setReceiptNo] = useState('');
     const [studentSearch, setStudentSearch] = useState('');
     const [selectedStudent, setSelectedStudent] = useState<IFeePreAdmissionStudentsDropDownList | null>(null);
     const [studentInfo, setStudentInfo] = useState<IFeePreAdmissionStudentInformation | null>(null);
     const [selectedStudentTerms, setSelectedStudentTerms] = useState<SelectableStudentTerm[]>([]);
+    const [selectedGroups, setSelectedGroups] = useState<SelectableGroup[]>([]);
     const [loadingStudentTerms, setLoadingStudentTerms] = useState(false);
+    const [loadingGroups, setLoadingGroups] = useState(false);
     const [loadingStudentInfo, setLoadingStudentInfo] = useState(false);
     const [selectedAcademicYear, setSelectedAcademicYear] = useState<number | null>(null);
     const [transactionData, setTransactionData] = useState<IFeePreAdmissionTransactionDetails[]>([]);
@@ -138,20 +157,24 @@ export default function AddFeePreAdmissionTransactionForm({ onSuccess }: AddFeeP
         };
 
         fetchStudents();
-    }, [studentSearch, admissionType]);
+    }, [studentSearch, admissionType, selectedAcademicYear]);
 
     useEffect(() => {
         setSelectedStudent(null);
         setStudents([]);
         setStudentInfo(null);
         setSelectedStudentTerms([]);
+        setSelectedGroups([]);
+        setTermName(false);
+        setGroupName(false);
         setTransactionData([]);
         setSelectedRows([]);
     }, [admissionType]);
 
     useEffect(() => {
-        if (!selectedStudent) {
+        if (!selectedStudent || groupOrTerm !== 'T') {
             setSelectedStudentTerms([]);
+            setTermName(false);
             return;
         }
 
@@ -173,7 +196,31 @@ export default function AddFeePreAdmissionTransactionForm({ onSuccess }: AddFeeP
         };
 
         fetchStudentTerms();
-    }, [selectedStudent]);
+    }, [selectedStudent, groupOrTerm]);
+
+    useEffect(() => {
+        if (!selectedStudent || !selectedAcademicYear || groupOrTerm !== 'G') {
+            setSelectedGroups([]);
+            setGroupName(false);
+            return;
+        }
+
+        const fetchGroups = async () => {
+            setLoadingGroups(true);
+            try {
+                const res = await getgroupdrodown(Number(selectedAcademicYear));
+                const list = Array.isArray(res?.data) ? res.data : res?.data ? [res.data] : [];
+                setSelectedGroups(list.map((group) => ({ ...group, selected: false })));
+            } catch (error) {
+                console.error('Failed to fetch fee groups:', error);
+                setSelectedGroups([]);
+            } finally {
+                setLoadingGroups(false);
+            }
+        };
+
+        fetchGroups();
+    }, [selectedStudent, selectedAcademicYear, groupOrTerm]);
 
     useEffect(() => {
         if (!selectedStudent) {
@@ -203,26 +250,25 @@ export default function AddFeePreAdmissionTransactionForm({ onSuccess }: AddFeeP
     }, [selectedStudent, selectedAcademicYear, admissionType]);
 
     useEffect(() => {
-        const selectedTermIds = selectedStudentTerms.filter((t) => t.selected).map((t) => t.fmT_Id);
+        const selectedIds =
+            groupOrTerm === 'G'
+                ? selectedGroups.filter((g) => g.selected).map((g) => g.fmG_Id)
+                : selectedStudentTerms.filter((t) => t.selected).map((t) => t.fmT_Id);
 
-        if (!selectedStudent || selectedTermIds.length === 0) {
+        if (!selectedStudent || selectedIds.length === 0 || (groupOrTerm !== 'T' && groupOrTerm !== 'G')) {
             setTransactionData([]);
             setSelectedRows([]);
             return;
         }
-        const termgrpflag = 'T';
 
         const fetchTransactions = async () => {
             setLoadingTransactions(true);
             try {
-                // CORRECTED: Pass both student ID and selected term IDs
                 const res = await getPreadmissionStudentTrasactionData(
                     Number(selectedStudent.amsT_Id),
-                    selectedTermIds,
-
+                    selectedIds,
                     admissionType,
-                    termgrpflag
-                    // if your API expects this too, otherwise remove
+                    groupOrTerm
                 );
 
                 const initialized = (res || []).map((item) => ({
@@ -231,8 +277,6 @@ export default function AddFeePreAdmissionTransactionForm({ onSuccess }: AddFeeP
                 }));
 
                 setTransactionData(initialized);
-                // Optionally auto-select all rows
-                //setSelectedRows(initialized.map((_, i) => i));
             } catch (err) {
                 console.error('Failed to fetch transactions', err);
                 toast.error('Failed to load fee details');
@@ -243,7 +287,7 @@ export default function AddFeePreAdmissionTransactionForm({ onSuccess }: AddFeeP
         };
 
         fetchTransactions();
-    }, [selectedStudentTerms, selectedStudent, admissionType]); // Add dependencies
+    }, [selectedStudentTerms, selectedGroups, selectedStudent, admissionType, groupOrTerm]);
     const handleRowSelect = (index: number) => {
         setSelectedRows((prev) => (prev.includes(index) ? prev.filter((i) => i !== index) : [...prev, index]));
     };
@@ -269,6 +313,11 @@ export default function AddFeePreAdmissionTransactionForm({ onSuccess }: AddFeeP
                 return;
             }
 
+            if (showReceiptNo && !receiptNo.trim()) {
+                toast.error('Please enter Receipt No');
+                return;
+            }
+
             const selectedTransactions = transactionData.filter((_, idx) => selectedRows.includes(idx));
 
             const headInstallments = selectedTransactions.map((row) => ({
@@ -286,8 +335,9 @@ export default function AddFeePreAdmissionTransactionForm({ onSuccess }: AddFeeP
 
             const payload = {
                 asmaY_Id: data.asmaY_Id ?? selectedAcademicYear ?? 0,
-                auto_receipt_flag: 1,
+                auto_receipt_flag: autoReceiptFlag,
                 automanualreceiptno: '',
+                fyP_Receipt_No: showReceiptNo ? receiptNo.trim() : '',
                 filterInitialData: admissionType,
                 fyP_Bank_Name: paymentMode !== 'Cash' ? paymentData.bankName : '',
                 fyP_Bank_Or_Cash: paymentMode,
@@ -321,6 +371,11 @@ export default function AddFeePreAdmissionTransactionForm({ onSuccess }: AddFeeP
     const handleReset = () => {
         reset();
         setSelectedRows([]);
+        setTermName(false);
+        setGroupName(false);
+        setReceiptNo('');
+        setSelectedStudentTerms((prev) => prev.map((t) => ({ ...t, selected: false })));
+        setSelectedGroups((prev) => prev.map((g) => ({ ...g, selected: false })));
         setPaymentData((prev) => ({ ...prev, narration: '', chequeNo: '', bankName: '' }));
     };
 
@@ -467,57 +522,131 @@ export default function AddFeePreAdmissionTransactionForm({ onSuccess }: AddFeeP
                             </div>
                         </div>
 
-                        <div className='mt-14'>
-                            <div className='mt-10 flex items-start space-x-4'>
-                                <div className='flex items-center space-x-2'>
-                                    <label htmlFor='termName' className='whitespace-nowrap font-semibold'>
-                                        Term Name:
-                                    </label>
-                                    <input
-                                        type='checkbox'
-                                        id='termName'
-                                        checked={termName}
-                                        onChange={(e) => {
-                                            const checked = e.target.checked;
-                                            setTermName(checked);
-                                            setSelectedStudentTerms((prev) => prev.map((t) => ({ ...t, selected: checked })));
-                                        }}
-                                        className='cursor-pointer'
-                                    />
-                                </div>
+                        {groupOrTerm === 'T' && (
+                            <div className='mt-14'>
+                                <div className='mt-10 flex items-start space-x-4'>
+                                    <div className='flex items-center space-x-2'>
+                                        <label htmlFor='termName' className='whitespace-nowrap font-semibold'>
+                                            Term Name:
+                                        </label>
+                                        <input
+                                            type='checkbox'
+                                            id='termName'
+                                            checked={termName}
+                                            onChange={(e) => {
+                                                const checked = e.target.checked;
+                                                setTermName(checked);
+                                                setSelectedStudentTerms((prev) => prev.map((t) => ({ ...t, selected: checked })));
+                                            }}
+                                            className='cursor-pointer'
+                                        />
+                                    </div>
 
-                                <div className='max-h-40 w-72 overflow-y-auto rounded-md border border-blue-300 bg-white p-2 shadow-sm'>
-                                    {loadingStudentTerms ? (
-                                        <p className='text-gray-500 italic'>Loading terms...</p>
-                                    ) : selectedStudentTerms.length === 0 ? (
-                                        <p className='text-gray-500 italic'>No terms available</p>
-                                    ) : (
-                                        selectedStudentTerms.map((term, index) => (
-                                            <div key={term.fmT_Id || index} className='flex items-center space-x-2'>
-                                                <input
-                                                    type='checkbox'
-                                                    id={`term-${term.fmT_Id}`}
-                                                    checked={term.selected || false}
-                                                    onChange={(e) => {
-                                                        const checked = e.target.checked;
-                                                        const updated = selectedStudentTerms.map((t) =>
-                                                            t.fmT_Id === term.fmT_Id ? { ...t, selected: checked } : t
-                                                        );
-                                                        setSelectedStudentTerms(updated);
-                                                        const allChecked = updated.every((t) => t.selected);
-                                                        setTermName(allChecked);
-                                                    }}
-                                                    className='cursor-pointer'
-                                                />
-                                                <label htmlFor={`term-${term.fmT_Id}`} className='cursor-pointer'>
-                                                    {term.fmT_Name}
-                                                </label>
-                                            </div>
-                                        ))
-                                    )}
+                                    <div className='max-h-40 w-72 overflow-y-auto rounded-md border border-blue-300 bg-white p-2 shadow-sm'>
+                                        {loadingStudentTerms ? (
+                                            <p className='text-gray-500 italic'>Loading terms...</p>
+                                        ) : selectedStudentTerms.length === 0 ? (
+                                            <p className='text-gray-500 italic'>No terms available</p>
+                                        ) : (
+                                            selectedStudentTerms.map((term, index) => (
+                                                <div key={term.fmT_Id || index} className='flex items-center space-x-2'>
+                                                    <input
+                                                        type='checkbox'
+                                                        id={`term-${term.fmT_Id}`}
+                                                        checked={term.selected || false}
+                                                        onChange={(e) => {
+                                                            const checked = e.target.checked;
+                                                            const updated = selectedStudentTerms.map((t) =>
+                                                                t.fmT_Id === term.fmT_Id ? { ...t, selected: checked } : t
+                                                            );
+                                                            setSelectedStudentTerms(updated);
+                                                            const allChecked = updated.every((t) => t.selected);
+                                                            setTermName(allChecked);
+                                                        }}
+                                                        className='cursor-pointer'
+                                                    />
+                                                    <label htmlFor={`term-${term.fmT_Id}`} className='cursor-pointer'>
+                                                        {term.fmT_Name}
+                                                    </label>
+                                                </div>
+                                            ))
+                                        )}
+                                    </div>
                                 </div>
                             </div>
-                        </div>
+                        )}
+
+                        {groupOrTerm === 'G' && (
+                            <div className='mt-14'>
+                                <div className='mt-10 flex items-start space-x-4'>
+                                    <div className='flex items-center space-x-2'>
+                                        <label htmlFor='groupName' className='whitespace-nowrap font-semibold'>
+                                            Group Name:
+                                        </label>
+                                        <input
+                                            type='checkbox'
+                                            id='groupName'
+                                            checked={groupName}
+                                            disabled={selectedGroups.length === 0}
+                                            onChange={(e) => {
+                                                const checked = e.target.checked;
+                                                setGroupName(checked);
+                                                setSelectedGroups((prev) => prev.map((g) => ({ ...g, selected: checked })));
+                                            }}
+                                            className='cursor-pointer'
+                                        />
+                                    </div>
+
+                                    <div className='max-h-40 w-72 overflow-y-auto rounded-md border border-blue-300 bg-white p-2 shadow-sm'>
+                                        {loadingGroups ? (
+                                            <p className='text-gray-500 italic'>Loading groups...</p>
+                                        ) : selectedGroups.length === 0 ? (
+                                            <p className='text-gray-500 italic'>No groups available</p>
+                                        ) : (
+                                            selectedGroups.map((group, index) => (
+                                                <div key={group.fmG_Id || index} className='flex items-center space-x-2'>
+                                                    <input
+                                                        type='checkbox'
+                                                        id={`group-${group.fmG_Id}`}
+                                                        checked={group.selected || false}
+                                                        onChange={(e) => {
+                                                            const checked = e.target.checked;
+                                                            const updated = selectedGroups.map((g) =>
+                                                                g.fmG_Id === group.fmG_Id ? { ...g, selected: checked } : g
+                                                            );
+                                                            setSelectedGroups(updated);
+                                                            const allChecked = updated.every((g) => g.selected);
+                                                            setGroupName(allChecked);
+                                                        }}
+                                                        className='cursor-pointer'
+                                                    />
+                                                    <label htmlFor={`group-${group.fmG_Id}`} className='cursor-pointer'>
+                                                        {group.fmG_GroupName}
+                                                    </label>
+                                                </div>
+                                            ))
+                                        )}
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
+                        {showReceiptNo && (
+                            <div className='mt-4 flex items-center space-x-4'>
+                                <label htmlFor='receiptNoInput' className='whitespace-nowrap font-semibold'>
+                                    Receipt No:<span className='ml-1 text-red-600'>*</span>
+                                </label>
+                                <input
+                                    id='receiptNoInput'
+                                    type='text'
+                                    value={receiptNo}
+                                    onChange={(e) => setReceiptNo(e.target.value)}
+                                    placeholder='Enter Receipt No'
+                                    className='w-72 rounded border px-3 py-2'
+                                    autoComplete='off'
+                                />
+                            </div>
+                        )}
                     </div>
 
                     {/* Third Column: Student Info Panel */}
@@ -621,7 +750,7 @@ export default function AddFeePreAdmissionTransactionForm({ onSuccess }: AddFeeP
 
                                                 {/* Installment */}
                                                 <td className='select-none border border-gray-400 px-2 py-2 text-right'>
-                                                    {row.ftI_Id ?? ''}
+                                                    {row.ftI_Name || row.ftI_Id || ''}
                                                 </td>
 
                                                 {/* Current Year Charges */}

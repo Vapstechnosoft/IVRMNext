@@ -35,6 +35,7 @@ interface DataTableProps<TData, TValue> {
     showViewOptions?: boolean;
     columnPinning?: ColumnPinningState | undefined;
     isSearchRequired?: boolean;
+    searchQuery?: string;
     isPaginationRequired?: boolean;
     maxSelectableRows?: number;
     onRowSelectionChange?: (selectedRows: TData[]) => void;
@@ -68,6 +69,7 @@ function DataTableInner<TData, TValue>(
         showViewOptions = true,
         columnPinning,
         isSearchRequired = true,
+        searchQuery: searchQueryOverride,
         isPaginationRequired = true,
         maxSelectableRows = 0,
         onRowSelectionChange,
@@ -109,7 +111,8 @@ function DataTableInner<TData, TValue>(
             .withOptions({ shallow: false })
             .withDefault('asc')
     );
-    const [searchQuery] = useQueryState(tableSearchVariables.search, parseAsString.withOptions({ shallow: false }).withDefault(''));
+    const [urlSearchQuery] = useQueryState(tableSearchVariables.search, parseAsString.withOptions({ shallow: false }).withDefault(''));
+    const searchQuery = searchQueryOverride ?? urlSearchQuery;
 
     const currentSorting = sortBy ? [{ id: sortBy, desc: order === 'desc' }] : [];
 

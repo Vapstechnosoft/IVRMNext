@@ -1,8 +1,10 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { Printer } from 'lucide-react';
+import { FileSpreadsheet, Printer } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
+import * as XLSX from 'xlsx';
 
 interface BCOEDIIReportViewProps {
     reportData: any[];
@@ -41,6 +43,76 @@ export default function BCOEDIIReportView({
         window.print();
     };
 
+    const handleExportExcel = () => {
+        if (!reportData.length) {
+            toast.error('No report data available to export');
+            return;
+        }
+
+        try {
+            const rows = reportData.flatMap((report) => {
+                const workAt = getAttendance(attendanceWork, report.student_id);
+                const presentAt = getAttendance(attendancePresent, report.student_id);
+                const subjects = Array.isArray(report.sub_list) && report.sub_list.length > 0 ? report.sub_list : [{}];
+
+                return subjects.map((subject: any) => {
+                    const isResultSubject =
+                        subject.eyceS_AplResultFlg === true ||
+                        subject.eyceS_AplResultFlg === 'true' ||
+                        subject.eyceS_AplResultFlg === 1;
+                    const isAbsent = subject.estmpS_PassFailFlg === 'AB';
+
+                    return {
+                        'Academic Year': academicYear,
+                        Exam: examName,
+                        'Student Name': report.amsT_FirstName || '',
+                        'Admission Number': report.amsT_AdmNo || '',
+                        Class: report.asmcL_ClassName || '',
+                        Section: report.asmC_SectionName || '',
+                        'Roll Number': report.amaY_RollNo || '',
+                        'Class Teacher': classTeacher,
+                        Subject: subject.ismS_SubjectName || '',
+                        'Max Marks': isResultSubject ? subject.eyceS_MaxMarks || '' : '',
+                        'Min Marks': isResultSubject ? subject.eyceS_MinMarks || '' : '',
+                        'Obtained Marks': isResultSubject
+                            ? isAbsent
+                                ? 'AB'
+                                : (subject.estM_Marks ?? subject.estmpS_ObtainedMarks ?? '')
+                            : '',
+                        Grade: isAbsent
+                            ? isResultSubject
+                                ? ''
+                                : 'AB'
+                            : subject.EYCES_GradeDisplayFlg
+                              ? subject.estmpS_ObtainedGrade || ''
+                              : '',
+                        Remarks: showRemarks && !isAbsent ? getSubjectRemark(subject) : '',
+                        'Grand Total Max Marks': report.estmP_TotalMaxMarks || '',
+                        'Grand Total Min Marks': calculateGrandTotalMin(report.sub_list || []),
+                        'Grand Total Obtained Marks': report.estmP_TotalObtMarks || '',
+                        Percentage: hidePercentage ? '' : report.estmP_Percentage || '',
+                        'Section Rank':
+                            showRank && report.estmP_SectionRank && report.estmP_SectionRank !== '0'
+                                ? report.estmP_SectionRank
+                                : '',
+                        'Working Days': workAt.totalSchoolDays || '',
+                        'Present Days': presentAt.totalWorkingDays || '',
+                        "Class Teacher's Remarks": report.estmP_TotalGradeRemark || ''
+                    };
+                });
+            });
+
+            const worksheet = XLSX.utils.json_to_sheet(rows);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, 'Progress Report');
+            const fileYear = academicYear.replace(/[^\w-]/g, '_');
+            XLSX.writeFile(workbook, `BCOEDII_Progress_Report_${fileYear || 'Report'}.xlsx`);
+        } catch (error) {
+            console.error('Failed to export BCOEDII report', error);
+            toast.error('Failed to export report to Excel');
+        }
+    };
+
     const getSubjectRemark = (sub: any) => {
         if (sub.emgD_Remarks) return sub.emgD_Remarks;
         if (!gradeRemarks || !Array.isArray(gradeRemarks) || gradeRemarks.length === 0) return '';
@@ -64,7 +136,7 @@ export default function BCOEDIIReportView({
     };
 
     return (
-        <div className='space-y-6'>
+        <div className='space-y-6 rounded-md border p-4'>
             <style
                 dangerouslySetInnerHTML={{
                     __html: `
@@ -106,6 +178,13 @@ export default function BCOEDIIReportView({
                     padding: 20px;
                 }
 
+                .header h3 {
+                    border: 1px solid hsl(var(--primary) / 0.25);
+                    border-radius: 6px;
+                    padding: 8px;
+                    color: hsl(var(--primary));
+                }
+
                 .table-bordered {
                     width: 100%;
                     border-collapse: collapse;
@@ -113,10 +192,19 @@ export default function BCOEDIIReportView({
                 }
 
                 .table-bordered th, .table-bordered td {
-                    border: 1px solid black;
-                    padding: 4px;
+                    border: 1px solid hsl(var(--primary) / 0.25);
+                    padding: 6px;
                     text-align: center;
-                    font-size: 14px;
+                    font-size: 12px;
+                }
+
+                .table-bordered thead th,
+                .table-bordered thead td {
+                    background-color: hsl(var(--primary));
+                    color: hsl(var(--primary-foreground));
+                    font-weight: bold;
+                    -webkit-print-color-adjust: exact !important;
+                    print-color-adjust: exact !important;
                 }
 
                 .text-left { text-align: left !important; }
@@ -144,11 +232,22 @@ export default function BCOEDIIReportView({
                 }}
             />
 
-            <div className='no-print flex justify-end'>
-                <Button onClick={handlePrint} className='flex items-center gap-2'>
-                    <Printer className='h-4 w-4' />
-                    Print All Reports
-                </Button>
+            <div className='no-print mb-4 rounded-md border p-4 text-center'>
+                <h2 className='font-bold text-2xl text-primary'>BCOEDII Progress Report</h2>
+                <div className='mt-3 flex justify-end gap-2'>
+                    <Button size='sm' className='h-8 w-auto px-3 text-xs' onClick={handleExportExcel}>
+                        <FileSpreadsheet className='mr-2 h-4 w-4' />
+                        Export Excel
+                    </Button>
+                    <Button
+                        size='sm'
+                        variant='outline'
+                        className='h-8 w-auto px-3 text-xs'
+                        onClick={handlePrint}>
+                        <Printer className='mr-2 h-4 w-4' />
+                        Print All Reports
+                    </Button>
+                </div>
             </div>
 
             <div id='bcoedii-report-print-area' className='bcoedii-report-container'>
@@ -265,9 +364,7 @@ export default function BCOEDIIReportView({
                                                     <td>{subj.eyceS_MinMarks || ''}</td>
                                                     <td>
                                                         {subj.estmpS_PassFailFlg !== 'AB'
-                                                            ? subj.EYCES_MarksDisplayFlg
-                                                                ? subj.estmpS_ObtainedMarks
-                                                                : ''
+                                                            ? (subj.estM_Marks ?? subj.estmpS_ObtainedMarks ?? '')
                                                             : 'AB'}
                                                     </td>
                                                     <td>

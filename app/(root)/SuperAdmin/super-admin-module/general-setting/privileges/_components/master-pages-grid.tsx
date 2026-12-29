@@ -57,6 +57,7 @@ export function MasterPagesGrid({ data, onSelect }: MasterPagesGridProps) {
                 const item = row.original;
                 return (
                     <div className='flex justify-center'>
+                        {/* biome-ignore lint/a11y/noLabelWithoutControl: <explanation> */}
                         <label title='Add Cart' className='cursor-pointer'>
                             <Checkbox checked={item.checked || false} onCheckedChange={(c) => onSelect(item, c as boolean)} />
                         </label>
