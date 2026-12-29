@@ -1,5 +1,5 @@
 'use client';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { CollapsibleSection } from '@/components/ui/form/collapsible-section';
 import { Checkbox } from '@/components/ui/checkbox';
 import type { IMasterPageRecord } from '@/types/super-admin/configuration-setting/mobileroleprivileges';
 
@@ -25,28 +25,27 @@ export function MasterPagesGlobalGrid({ data, totalCount, onSelect, isLoading }:
     const totalPages = Math.ceil(totalCount / pageSize);
 
     return (
-        <Card className='w-full border-blue-500 border-t-4 shadow-lg transition-all duration-300 hover:shadow-xl'>
-            <CardHeader className='bg-slate-50/50 pb-4'>
-                <div className='flex flex-col justify-between gap-4 md:flex-row md:items-center'>
-                    <CardTitle className='flex items-center font-bold text-slate-800 text-xl'>
-                        <div className='mr-3 h-8 w-2 rounded-full bg-blue-500' />
-                        Master Pages
-                    </CardTitle>
-                    <div className='relative w-full md:w-72'>
-                        <Search className='-translate-y-1/2 absolute top-1/2 left-3 h-4 w-4 text-slate-400' />
-                        <InputText
-                            placeholder='Search master pages...'
-                            value={search}
-                            onChange={(e) => {
-                                setSearch(e.target.value);
-                                setPage(1); // Reset to first page on search
-                            }}
-                            className='border-slate-200 bg-white pl-10'
-                        />
-                    </div>
+        <CollapsibleSection
+            title='Master Pages'
+            description='Select pages to assign to the selected institution role.'
+            defaultOpen={true}
+            variant='default'
+            size='lg'
+            className='shadow-lg transition-shadow duration-300 hover:shadow-xl'
+            rightElement={
+                <div className='relative w-full md:w-72'>
+                    <Search className='-translate-y-1/2 absolute top-1/2 left-3 h-4 w-4 text-slate-400' />
+                    <InputText
+                        placeholder='Search master pages...'
+                        value={search}
+                        onChange={(e) => {
+                            setSearch(e.target.value);
+                            setPage(1);
+                        }}
+                        className='border-slate-200 bg-white pl-10'
+                    />
                 </div>
-            </CardHeader>
-            <CardContent className='p-0'>
+            }>
                 <div className='overflow-x-auto'>
                     <Table>
                         <TableHeader>
@@ -122,7 +121,6 @@ export function MasterPagesGlobalGrid({ data, totalCount, onSelect, isLoading }:
                         </Button>
                     </div>
                 </div>
-            </CardContent>
-        </Card>
+        </CollapsibleSection>
     );
 }

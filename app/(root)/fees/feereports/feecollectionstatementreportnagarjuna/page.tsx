@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAcademicYearDropdown } from '@/hooks/fees/useMasters';
 import { feeCollectionstatementNagarjunaSchema } from '@/schemas/fees/reports';
-import { feeClassWiseDueListreportSophia } from '@/server/fees/reports/sophia_reports';
+import { feeCollectionStatementReportNPUC } from '@/server/fees/reports/sophia_reports';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect, useState } from 'react';
 import { Controller, type SubmitHandler, useForm } from 'react-hook-form';
@@ -36,6 +36,17 @@ export interface IFeeItemWiseReportofSophia {
     asmcL_Order: any;
     asmS_Id: any;
     asmC_SectionName: any;
+    branchname: string;
+    amb_id: number;
+    stcount: number;
+    feefixed: number;
+    concession: number;
+    netfee: number;
+    collected: number;
+    netdue: number;
+    mi_schoolcollegeflag: string;
+    flag: string;
+    stud_year: number;
 }
 export default function FeeCollectionStatementReportNagarjuna() {
     const {
@@ -93,13 +104,13 @@ export default function FeeCollectionStatementReportNagarjuna() {
                 fmT_Ids: [],
                 customflag: 'ITEMWISE',
                 asmaY_Id: data.academicYearId,
-                radioval: '',
+                radioval: data.radio_val,
                 active: 0,
                 deactive: 0,
                 left: 0
             };
 
-            const apiData = await feeClassWiseDueListreportSophia(payload);
+            const apiData = await feeCollectionStatementReportNPUC(data.academicYearId, data.radio_val);
             // biome-ignore lint/suspicious/noConsoleLog: <explanation>
             console.log('apiData', apiData);
             const responseJson = typeof apiData === 'string' ? JSON.parse(apiData) : apiData;
@@ -119,7 +130,19 @@ export default function FeeCollectionStatementReportNagarjuna() {
                         asmcL_ClassName: item.asmcL_ClassName,
                         asmS_Id: item.asmS_Id,
                         asmC_SectionName: item.asmC_SectionName,
-                        asmcL_Order: item.asmcL_Order
+                        asmcL_Order: item.asmcL_Order,
+                        branchname: item.branchname,
+                        amb_id: item.amb_id,
+                        stcount: item.stcount,
+                        feefixed: item.feefixed,
+                        concession: item.concession,
+                        netfee: item.netfee,
+                        collected: item.collected,
+                        netdue: item.netdue,
+                        stud_years: item.stud_years,
+                        mi_schoolcollegeflag: item.mi_schoolcollegeflag,
+                        flag: item.flag,
+                        stud_year: item.stud_year
                     }));
                 };
                 const list = mapApiToReportRows(report);
@@ -152,11 +175,11 @@ export default function FeeCollectionStatementReportNagarjuna() {
         const printableRows = reportData.map((row, index) => {
             const baseRow = {
                 'Sl No': index + 1,
-                'Item Name': row.fee_ItemName || '',
-                'Actual Amount': row.actual || '',
-                'Paid Amount': row.paid || '',
+                'Item Name': row.branchname || '',
+                'Actual Amount': row.feefixed || '',
+                'Paid Amount': row.collected || '',
                 Fine: row.fine || '',
-                Discount: row.discount || '',
+                Discount: row.concession || '',
                 Excess: row.excess || ''
             };
             return baseRow;
@@ -192,8 +215,8 @@ export default function FeeCollectionStatementReportNagarjuna() {
                                                                     Loading...
                                                                 </SelectItem>
                                                             ) : (
-                                                                organizationList?.map((item: any, index) => (
-                                                                    <SelectItem key={index + 1} value={index.toString()}>
+                                                                organizationList.map((item, index) => (
+                                                                    <SelectItem key={index + 1} value={(index + 1).toString()}>
                                                                         {item}
                                                                     </SelectItem>
                                                                 ))
@@ -335,21 +358,27 @@ export default function FeeCollectionStatementReportNagarjuna() {
                                                     {reportData.map((row, index) => (
                                                         <tr key={row.id} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
                                                             <td className='border px-2 py-2 text-center'>{index + 1}</td>
-                                                            <td className='border px-2 py-2 text-left'>{row.fee_ItemName}</td>
+                                                            <td className='border px-2 py-2 text-left'>{row.branchname}</td>
                                                             <td className='border px-2 py-2 text-right'>
-                                                                {row.actual?.toLocaleString() || '-'}
+                                                                {row.stud_year?.toLocaleString() || '-'}
                                                             </td>
                                                             <td className='border px-2 py-2 text-right'>
-                                                                {row.paid?.toLocaleString() || '-'}
+                                                                {row.stcount?.toLocaleString() || '-'}
                                                             </td>
                                                             <td className='border px-2 py-2 text-right'>
-                                                                {row.fine?.toLocaleString() || '-'}
+                                                                {row.feefixed?.toLocaleString() || '-'}
                                                             </td>
                                                             <td className='border px-2 py-2 text-right'>
-                                                                {row.discount?.toLocaleString() || '-'}
+                                                                {row.concession?.toLocaleString() || '-'}
                                                             </td>
                                                             <td className='border px-2 py-2 text-right'>
-                                                                {row.excess?.toLocaleString() || '-'}
+                                                                {row.netfee?.toLocaleString() || '-'}
+                                                            </td>
+                                                            <td className='border px-2 py-2 text-right'>
+                                                                {row.collected?.toLocaleString() || '-'}
+                                                            </td>
+                                                            <td className='border px-2 py-2 text-right'>
+                                                                {row.netdue?.toLocaleString() || '-'}
                                                             </td>
                                                         </tr>
                                                     ))}

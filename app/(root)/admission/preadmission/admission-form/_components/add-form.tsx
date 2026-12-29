@@ -14,7 +14,7 @@ import { MultiSelect } from '@/components/ui/multi-select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
-import { useConcessionDropdown, useMasterDocument, useStudentCategoryByClass } from '@/hooks/admission/preadmission/useMasters';
+import { useConcessionDropdown, useStudentCategoryByClass } from '@/hooks/admission/preadmission/useMasters';
 
 import { useAdmissionFormDetails, useGetCasteByCasteCategory, useOnChangeStream } from '@/hooks/admission/admissionForm';
 import { useDistrictDropdown } from '@/hooks/admission/preadmission/useTransactions';
@@ -43,12 +43,16 @@ import { Controller, useFieldArray, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import Swal from 'sweetalert2';
 import type { z } from 'zod';
+import { buildAcademicYearOrderMap, extractAcademicYears, pickField, resolveAcademicYear, sortAcademicYearsDesc } from './application-form-helper';
 
 type FormFields = z.infer<typeof studentAdmissionFormSchema.add>;
 
 interface AddStudentApplicationFormProps {
     onSuccess?: (response?: any) => void;
     className?: string;
+    selectedAsmayId?: number | null;
+    selectedAcademicYear?: string;
+    academicYearList?: any[];
 }
 
 const steps = [
@@ -90,7 +94,11 @@ const steps = [
     }
 ];
 
-export default function AddStudentAdmissionForm({ onSuccess, className = '' }: AddStudentApplicationFormProps) {
+export default function AddStudentAdmissionForm({
+    onSuccess,
+    className = '',
+    academicYearList = []
+}: AddStudentApplicationFormProps) {
     const [currentStep, setCurrentStep] = useState(1);
     const [openPopover, setOpenPopover] = useState<string | null>(null);
     const [showStep3Errors, setShowStep3Errors] = useState(false);
@@ -139,6 +147,7 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
             amsT_MotherTongue: '',
             amsT_AadharNo: '',
             amsT_ApparNo: '',
+            amsT_APAARId: 0,
             amsT_BirthCertNO: '',
             amsT_BirthPlace: '',
             amsT_Nationality: 0,
@@ -282,6 +291,7 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
     // Watch class and academic year for the class-based student category API
     const classIdForCategory = watch('asmcL_Id');
     const asmaYId = watch('asmaY_Id' as any);
+    const asmaYYear = watch('asmaY_Year' as any);
     const { data: categoryByClass } = useStudentCategoryByClass(Number(classIdForCategory) || 0, Number(asmaYId) || 0, 'adm');
 
     useEffect(() => {
@@ -294,15 +304,23 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
         }
     }, [categoryByClass]);
 
+    const resolvedAcademicYear = useMemo(
+        () =>
+            resolveAcademicYear({
+                academicYearList,
+                admissionDetails
+            }),
+        [academicYearList, admissionDetails]
+    );
+
     useEffect(() => {
-        const activeYear =
-            (admissionDetails as any)?.allAcademicYear?.[0] ||
-            (admissionDetails as any)?.academicYearOnLoad?.find((y: any) => y.asmaY_ActiveFlag === 1);
-        if (activeYear) {
-            setValue('asmaY_Year' as any, activeYear.asmaY_Year);
-            setValue('asmaY_Id' as any, activeYear.asmaY_Id);
+        if (resolvedAcademicYear.id > 0 && Number(getValues('asmaY_Id' as any) ?? 0) !== resolvedAcademicYear.id) {
+            setValue('asmaY_Id' as any, resolvedAcademicYear.id, { shouldValidate: true });
         }
-    }, [admissionDetails, setValue]);
+        if (resolvedAcademicYear.year && getValues('asmaY_Year' as any) !== resolvedAcademicYear.year) {
+            setValue('asmaY_Year' as any, resolvedAcademicYear.year);
+        }
+    }, [resolvedAcademicYear, asmaYId, asmaYYear, getValues, setValue]);
 
     const religion = useMemo(
         () => ({
@@ -347,7 +365,12 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
     );
     const source = useMemo(() => ({ data: (admissionDetails as any)?.allSources || [] }), [admissionDetails]);
     const reference = useMemo(() => ({ data: (admissionDetails as any)?.allReference || [] }), [admissionDetails]);
-    const academicYears = useMemo(() => ({ data: (admissionDetails as any)?.allAcademicYear || [] }), [admissionDetails]);
+    const academicYears = useMemo(() => {
+        const orderMap = buildAcademicYearOrderMap(academicYearList);
+        const detailYears = sortAcademicYearsDesc(extractAcademicYears(admissionDetails), orderMap);
+        const fallbackYears = sortAcademicYearsDesc(academicYearList || [], orderMap);
+        return { data: detailYears.length > 0 ? detailYears : fallbackYears };
+    }, [admissionDetails, academicYearList]);
 
     const genderOptions = (admissionDetails as any)?.allGender?.map((g: any) => ({
         id: g.ivrmmG_GenderName,
@@ -688,11 +711,6 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
 
             let conditionalValid = true;
             if (Number(v.isEmisBpl || 0) === 1 && !checkFilled(v.amsT_BPLCardNo)) conditionalValid = false;
-            if (
-                Number(v.amsT_ECSFlag || 0) === 1 &&
-                (!checkFilled(v.asecS_AccountNo) || !checkFilled(v.asecS_AccountHolderName) || !checkFilled(v.asecS_BankName))
-            )
-                conditionalValid = false;
 
             return basicValid && photoValid && conditionalValid && contactValid;
         }
@@ -726,10 +744,7 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
             const trimmedRegNo = regNo.trim();
             const currentAmsTId = Number(getValues('amsT_Id' as any)) || savedAmsTId || 0;
 
-            const response = await getAllAdmissionLists({
-                search_query: trimmedRegNo,
-                search_columns: 'registrationNo'
-            });
+            const response = await getAllAdmissionLists(0);
 
             interface AdmissionData {
                 registrationNo?: string;
@@ -777,10 +792,7 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
             const trimmedAdmissionNo = admissionNo.trim();
             const currentAmsTId = Number(getValues('amsT_Id' as any)) || savedAmsTId || 0;
 
-            const response = await getAllAdmissionLists({
-                search_query: trimmedAdmissionNo,
-                search_columns: 'admissionNo'
-            });
+            const response = await getAllAdmissionLists(0);
 
             interface AdmissionData {
                 admissionNo?: string;
@@ -853,24 +865,6 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
                 }
             }
 
-            // ECS conditional: check nested or flat fields
-            if (Number(formData.amsT_ECSFlag ?? getValues('amsT_ECSFlag') ?? 0) === 1) {
-                const ecs = formData.adm_M_Student_ECS ?? {};
-                const flat = formData;
-                const acctNo = String(ecs.asecS_AccountNo ?? flat.asecS_AccountNo ?? getValues('asecS_AccountNo') ?? '').trim();
-                const holder = String(
-                    ecs.asecS_AccountHolderName ?? flat.asecS_AccountHolderName ?? getValues('asecS_AccountHolderName') ?? ''
-                ).trim();
-                const bank = String(ecs.asecS_BankName ?? flat.asecS_BankName ?? getValues('asecS_BankName') ?? '').trim();
-                const type = String(ecs.asecS_AccountType ?? flat.asecS_AccountType ?? getValues('asecS_AccountType') ?? '').trim();
-                const micr = String(ecs.asecS_MICRNo ?? flat.asecS_MICRNo ?? getValues('asecS_MICRNo') ?? '').trim();
-                const branch = String(ecs.asecS_Branch ?? flat.asecS_Branch ?? getValues('asecS_Branch') ?? '').trim();
-                if (!acctNo || !holder || !bank || !type || !micr || !branch) {
-                    toast.error('Please fill all ECS account details');
-                    console.warn('[Admission] saveFirstTab aborted - missing ECS details');
-                    throw new Error('Validation failed: missing ECS details');
-                }
-            }
             const amsTIdToUse = Number(formData.amsT_Id ?? getValues('amsT_Id' as any) ?? 0);
             // Build payload expected by server for first tab
             const payload = {
@@ -908,7 +902,8 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
                 amsT_BirthPlace: formData.amsT_BirthPlace ?? '',
                 amsT_BirthCertNO: formData.amsT_BirthCertNO ?? '',
                 amsT_AadharNo: Number(formData.amsT_AadharNo) || 0,
-                amsT_ApparNo: formData.amsT_ApparNo ?? '',
+                amsT_ApparNo: formData.amsT_ApparNo ?? (formData.amsT_APAARId ? String(formData.amsT_APAARId) : ''),
+                amsT_APAARId: Number(formData.amsT_APAARId || formData.amsT_ApparNo || 0) || 0,
                 amsT_BiometricId: formData.amsT_BiometricId ?? '',
                 amsT_RFCardNo: formData.amsT_RFCardNo ?? '',
                 isEmisBpl: !!formData.isEmisBpl,
@@ -979,7 +974,7 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
                 amsT_MediumOfInstruction: formData.amsT_MediumOfInstruction ?? '',
                 amsT_Nationality: Number(formData.amsT_Nationality ?? 0),
                 amsT_State: Number(formData.amsT_State ?? 0),
-                amsT_PENNo: formData.amsT_PENNo || '',
+                amsT_PENNo: String(formData.amsT_PENNo ?? getValues('amsT_PENNo') ?? ''),
                 amsT_Tribe: formData.amsT_Tribe || '',
                 amsT_GovtAdmno: formData.amsT_GovtAdmno || '',
                 amsT_Income: formData.amsT_Income || '',
@@ -1202,10 +1197,36 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
         } catch (e) {
             console.error('nextStep logging failed', e);
         }
-        // Pre-validate student photo for Step 1 so user sees immediate warning
+        // Step 1: enforce the exact mobile-number length before any schema
+        // validation or API call. react-hook-form's schema validation can clear
+        // a manual setError(), so this check must be performed directly here.
         if (currentStep === 1) {
+            const mobileValue = String(getValues('amsT_MobileNo') ?? phoneValues.amsT_MobileNo ?? '');
+            const mobileInfo = phoneExpectedInfo.amsT_MobileNo;
+            const dialCode = String(mobileInfo?.dial ?? '91').replace(/\D/g, '');
+            const expectedLength = mobileInfo?.expected ?? 10;
+
+            let mobileDigits = mobileValue.replace(/\D/g, '');
+            if (dialCode && mobileDigits.startsWith(dialCode)) {
+                mobileDigits = mobileDigits.slice(dialCode.length);
+            }
+
+            if (mobileDigits.length !== expectedLength) {
+                const countryName = mobileInfo?.name ?? 'India';
+                const message = `Mobile number must be exactly ${expectedLength} digits for ${countryName}`;
+
+                setError('amsT_MobileNo', {
+                    type: 'manual',
+                    message
+                });
+                toast.error(message);
+                setIsSavingStep(false);
+                return;
+            }
+
             if (!studentPhoto?.amsT_Photoname) {
                 toast.error('Please upload student photo');
+                setIsSavingStep(false);
                 return;
             }
         }
@@ -1603,24 +1624,6 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
                     }
                 }
 
-                // If ECS flag checked, require ECS bank details
-                if (Number(getValues('amsT_ECSFlag') ?? 0) === 1) {
-                    const requiredEcsFields = [
-                        'asecS_AccountNo',
-                        'asecS_AccountHolderName',
-                        'asecS_BankName',
-                        'asecS_AccountType',
-                        'asecS_MICRNo',
-                        'asecS_Branch'
-                    ] as const;
-                    const missing = requiredEcsFields.filter((f) => !String(getValues(f as any) ?? '').trim());
-                    if (missing.length > 0) {
-                        toast.error('Please fill all ECS account details');
-                        setIsSavingStep(false);
-                        return;
-                    }
-                }
-
                 try {
                     const formData = getValues();
                     const res = await saveFirstTab({
@@ -1693,7 +1696,6 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
 
             // If validation passed for Step 2, persist Step 2 to server (ensure schema validated)
             if (isValid && Number(currentStep) === 2) {
-
                 try {
                     const values = getValues();
 
@@ -2159,18 +2161,23 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
     const getExpectedPhoneLength = (countryData: any): number | undefined => {
         if (!countryData) return undefined;
         const format = countryData?.format;
+        const dialCode = String(countryData?.dialCode ?? '').replace(/\D/g, '');
+        const dialCodeLength = dialCode.length;
+
         if (format && typeof format === 'string') {
             const placeholders = (format.match(/[0-9xX\.\#9]/g) || []).length;
-            if (placeholders > 0) return placeholders;
+            if (placeholders > 0) {
+                return placeholders > dialCodeLength ? placeholders - dialCodeLength : placeholders;
+            }
         }
-        const dial = String(countryData?.dialCode ?? '').replace(/\D/g, '');
+
         const fallback: Record<string, number> = {
             '91': 10,
             '1': 10,
             '44': 10,
             '61': 9
         };
-        return fallback[dial] ?? undefined;
+        return fallback[dialCode] ?? undefined;
     };
     const handlePhoneChange = (phone: string, countryData: any, fieldName: string) => {
         if (!phone || phone === countryData?.dialCode) {
@@ -2211,11 +2218,16 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
                 dial: String(countryData?.dialCode ?? '')
             }
         }));
-        if (expected !== undefined && numberPart.length > 0) {
-            if (numberPart.length < expected) {
+        if (expected !== undefined) {
+            if (numberPart.length === 0) {
                 setError(fieldName as any, {
                     type: 'manual',
-                    message: `Mobile number must be at least ${expected} digits for ${countryData?.name ?? countryData?.country ?? 'selected country'}`
+                    message: 'Mobile Number is required'
+                });
+            } else if (numberPart.length < expected) {
+                setError(fieldName as any, {
+                    type: 'manual',
+                    message: `Mobile number must be exactly ${expected} digits for ${countryData?.name ?? countryData?.country ?? 'selected country'}`
                 });
             } else if (numberPart.length > expected) {
                 setError(fieldName as any, {
@@ -2450,7 +2462,6 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
         }
     }, [previousSchoolFields.length, appendPreviousSchool]);
 
-    // Store selected document files locally until final submit (no immediate API calls)
     const _handleDocumentUpload = async (amsmD_Id: number, file: File, documentName: string) => {
         // Restrict file size and types
         if (file.size > 5 * 1024 * 1024) {
@@ -2463,18 +2474,16 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
             return;
         }
 
-        // Create a local preview URL for the file
-        const localUrl = URL.createObjectURL(file);
-
+        const idNum = Number(amsmD_Id);
         setUploadedDocuments((prev) => {
-            const existingIndex = prev.findIndex((doc) => doc.amsmD_Id === amsmD_Id);
+            const existingIndex = prev.findIndex((doc) => Number(doc.amsmD_Id ?? (doc as any).AMSMD_Id) === idNum);
             const newDoc = {
                 pasrD_Id: 0,
                 pasR_Id: 0,
-                amsmD_Id,
-                document_Path: localUrl,
+                amsmD_Id: idNum,
+                document_Path: '',
                 documentName,
-                isUploading: false,
+                isUploading: true,
                 file
             } as any;
 
@@ -2486,28 +2495,42 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
             return [...prev, newDoc];
         });
 
+        try {
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('SubContainerName', 'preadmission_student_documents');
+
+            const response = await uploadDocument(formData);
+            if (response.success && response.data) {
+                const blobUrl = response.data as string;
+                setUploadedDocuments((prev) =>
+                    prev.map((doc) =>
+                        Number(doc.amsmD_Id ?? (doc as any).AMSMD_Id) === idNum
+                            ? { ...doc, document_Path: blobUrl, isUploading: false }
+                            : doc
+                    )
+                );
+                toast.success(`${documentName} uploaded successfully`);
+            } else {
+                throw new Error(response.message || 'Upload failed');
+            }
+        } catch (err: any) {
+            setUploadedDocuments((prev) =>
+                prev.filter((doc) => Number(doc.amsmD_Id ?? (doc as any).AMSMD_Id) !== idNum)
+            );
+            toast.error(`Failed to upload ${documentName}: ${err.message || 'Upload failed'}`);
+        }
+
         setDocumentErrors((prev) => {
             const copy = { ...prev };
             delete copy[amsmD_Id];
             return copy;
         });
-
-        toast.success(`${documentName} added (will be submitted with final form)`);
     };
 
     const handleDocumentDelete = (amsmD_Id: number, _blobUrl: string, documentName: string) => {
-        // Remove local document entry (no server call)
-        setUploadedDocuments((prev) => {
-            const target = prev.find((d) => d.amsmD_Id === amsmD_Id);
-            if (target?.file && target.document_Path) {
-                try {
-                    URL.revokeObjectURL(target.document_Path);
-                } catch (_) {
-                    //ignore
-                }
-            }
-            return prev.filter((doc) => doc.amsmD_Id !== amsmD_Id);
-        });
+        const idNum = Number(amsmD_Id);
+        setUploadedDocuments((prev) => prev.filter((doc) => Number(doc.amsmD_Id ?? (doc as any).AMSMD_Id) !== idNum));
         // Clear any errors
         setDocumentErrors((prev) => {
             const copy = { ...prev };
@@ -3072,6 +3095,16 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
             fd.append('FatherSignatureUrl', '');
             fd.append('MotherSignatureUrl', '');
 
+            // Append DocumentListJson for backend SaveLastTabAsync
+            const documentListPayload = uploadedDocuments
+                .filter((d: any) => Boolean(d.document_Path || d.Document_Path))
+                .map((d: any) => ({
+                    AMSMD_Id: Number(d.amsmD_Id ?? d.AMSMD_Id),
+                    AMSMD_DocumentName: d.documentName || d.AMSMD_DocumentName || '',
+                    Document_Path: d.document_Path || d.Document_Path || ''
+                }));
+            fd.append('DocumentListJson', JSON.stringify(documentListPayload));
+
             const response = await saveFinalTabApi(fd as any);
             if (response?.success) {
                 toast.success('Application submitted successfully');
@@ -3100,7 +3133,6 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
             setSubmittingFinal(false);
         }
     };
-
     return (
         <>
             <div className={cn('mx-auto w-full max-w-7xl px-4 py-2', className)}>
@@ -3268,13 +3300,12 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
                                                         required
                                                         id='academic_year'
                                                         placeholder='Academic Year'
-                                                        value={
-                                                            (admissionDetails as any)?.allAcademicYear?.[0]?.asmaY_Year ||
-                                                            (admissionDetails as any)?.academicYearOnLoad?.[0]?.asmaY_Year ||
-                                                            ''
-                                                        }
+                                                        value={asmaYYear || resolvedAcademicYear.year || ''}
+                                                        error={(errors as any)?.asmaY_Id?.message}
                                                         className='font-semibold'
+                                                        inputClassName='cursor-not-allowed bg-muted text-muted-foreground opacity-80'
                                                         disabled
+                                                        readOnly
                                                     />
                                                     <InputText
                                                         label='Registration No'
@@ -3323,13 +3354,17 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
                                                                         />
                                                                     </SelectTrigger>
                                                                     <SelectContent>
-                                                                        {admissionClass?.data?.map((classItem: any) => (
-                                                                            <SelectItem
-                                                                                key={classItem.asmcL_Id}
-                                                                                value={classItem.asmcL_Id.toString()}>
-                                                                                {classItem.asmcL_ClassName}
-                                                                            </SelectItem>
-                                                                        ))}
+                                                                        {admissionClass?.data?.map((classItem: any) => {
+                                                                            const classIdVal = pickField(classItem, 'asmcL_Id', 'asmcl_Id', 'ASMCL_Id', 'id');
+                                                                            if (classIdVal == null) return null;
+                                                                            return (
+                                                                                <SelectItem
+                                                                                    key={classIdVal}
+                                                                                    value={String(classIdVal)}>
+                                                                                    {pickField(classItem, 'asmcL_ClassName', 'asmcl_ClassName', 'ASMCL_ClassName', 'name') ?? ''}
+                                                                                </SelectItem>
+                                                                            );
+                                                                        })}
                                                                     </SelectContent>
                                                                 </Select>
                                                             )}
@@ -3464,13 +3499,25 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
                                                                         <SelectValue placeholder='Select caste category' />
                                                                     </SelectTrigger>
                                                                     <SelectContent>
-                                                                        {(casteCategoryData as any)?.data?.map((item: any) => (
-                                                                            <SelectItem
-                                                                                key={item.imcC_Id || item.imCC_Id}
-                                                                                value={(item.imcC_Id || item.imCC_Id).toString()}>
-                                                                                {item.imcC_CategoryName || item.imCC_CategoryName}
-                                                                            </SelectItem>
-                                                                        ))}
+                                                                        {(casteCategoryData as any)?.data?.map((item: any) => {
+                                                                            const catId = pickField(item, 'imcC_Id', 'imCC_Id', 'imcc_Id', 'IMCC_Id', 'id');
+                                                                            if (catId == null) return null;
+                                                                            const catName =
+                                                                                pickField(
+                                                                                    item,
+                                                                                    'imcC_CategoryName',
+                                                                                    'imCC_CategoryName',
+                                                                                    'imcc_CategoryName',
+                                                                                    'IMCC_CategoryName',
+                                                                                    'categoryName',
+                                                                                    'name'
+                                                                                ) ?? '';
+                                                                            return (
+                                                                                <SelectItem key={catId} value={String(catId)}>
+                                                                                    {catName}
+                                                                                </SelectItem>
+                                                                            );
+                                                                        })}
                                                                     </SelectContent>
                                                                 </Select>
                                                             )}
@@ -3497,13 +3544,17 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
                                                                                 Loading...
                                                                             </SelectItem>
                                                                         ) : (
-                                                                            (caste as any)?.data?.map((item: any) => (
-                                                                                <SelectItem
-                                                                                    key={item.imC_Id}
-                                                                                    value={item.imC_Id.toString()}>
-                                                                                    {item.imC_CasteName}
-                                                                                </SelectItem>
-                                                                            ))
+                                                                            (caste as any)?.data?.map((item: any) => {
+                                                                                const casteIdVal = pickField(item, 'imC_Id', 'imc_Id', 'IMC_Id', 'id');
+                                                                                if (casteIdVal == null) return null;
+                                                                                return (
+                                                                                    <SelectItem
+                                                                                        key={casteIdVal}
+                                                                                        value={String(casteIdVal)}>
+                                                                                        {pickField(item, 'imC_CasteName', 'imc_CasteName', 'IMC_CasteName', 'name') ?? ''}
+                                                                                    </SelectItem>
+                                                                                );
+                                                                            })
                                                                         )}
                                                                     </SelectContent>
                                                                 </Select>
@@ -3656,13 +3707,32 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
                                                                         />
                                                                     </SelectTrigger>
                                                                     <SelectContent>
-                                                                        {sectionData?.data?.map((section: any) => (
-                                                                            <SelectItem
-                                                                                key={section.asmS_Id}
-                                                                                value={section.asmS_Id.toString()}>
-                                                                                {section.asmC_SectionName}
-                                                                            </SelectItem>
-                                                                        ))}
+                                                                        {(Array.isArray(sectionData?.data) ? sectionData.data : [])
+                                                                            .filter(
+                                                                                (section: any) =>
+                                                                                    (section?.asmS_Id ??
+                                                                                        section?.asms_Id ??
+                                                                                        section?.ASMS_Id ??
+                                                                                        section?.id) != null
+                                                                            )
+                                                                            .map((section: any) => {
+                                                                                const secId =
+                                                                                    section.asmS_Id ??
+                                                                                    section.asms_Id ??
+                                                                                    section.ASMS_Id ??
+                                                                                    section.id;
+                                                                                const secName =
+                                                                                    section.asmC_SectionName ??
+                                                                                    section.asmc_SectionName ??
+                                                                                    section.ASMC_SectionName ??
+                                                                                    section.sectionName ??
+                                                                                    '';
+                                                                                return (
+                                                                                    <SelectItem key={secId} value={String(secId)}>
+                                                                                        {secName}
+                                                                                    </SelectItem>
+                                                                                );
+                                                                            })}
                                                                     </SelectContent>
                                                                 </Select>
                                                             )}
@@ -3834,13 +3904,15 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
                                                                         <SelectValue placeholder='Select religion' />
                                                                     </SelectTrigger>
                                                                     <SelectContent>
-                                                                        {religion?.data?.map((item: any) => (
-                                                                            <SelectItem
-                                                                                key={item.ivrmmR_Id}
-                                                                                value={item.ivrmmR_Id.toString()}>
-                                                                                {item.ivrmmR_ReligionName || item.ivrmmR_Name}
-                                                                            </SelectItem>
-                                                                        ))}
+                                                                        {religion?.data?.map((item: any) => {
+                                                                            const relId = pickField(item, 'ivrmmR_Id', 'ivrmmr_Id', 'IVRMMR_Id', 'id');
+                                                                            if (relId == null) return null;
+                                                                            return (
+                                                                                <SelectItem key={relId} value={String(relId)}>
+                                                                                    {pickField(item, 'ivrmmR_ReligionName', 'ivrmmR_Name', 'IVRMMR_Name', 'name') ?? ''}
+                                                                                </SelectItem>
+                                                                            );
+                                                                        })}
                                                                     </SelectContent>
                                                                 </Select>
                                                             )}
@@ -3862,13 +3934,15 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
                                                                         <SelectValue placeholder='Select country' />
                                                                     </SelectTrigger>
                                                                     <SelectContent>
-                                                                        {country?.data?.map((item: any) => (
-                                                                            <SelectItem
-                                                                                key={item.ivrmmC_Id}
-                                                                                value={item.ivrmmC_Id.toString()}>
-                                                                                {item.ivrmmC_CountryName}
-                                                                            </SelectItem>
-                                                                        ))}
+                                                                        {country?.data?.map((item: any) => {
+                                                                            const countryId = pickField(item, 'ivrmmC_Id', 'ivrmmc_Id', 'IVRMMC_Id', 'id');
+                                                                            if (countryId == null) return null;
+                                                                            return (
+                                                                                <SelectItem key={countryId} value={String(countryId)}>
+                                                                                    {pickField(item, 'ivrmmC_CountryName', 'IVRMMC_CountryName', 'name') ?? ''}
+                                                                                </SelectItem>
+                                                                            );
+                                                                        })}
                                                                     </SelectContent>
                                                                 </Select>
                                                             )}
@@ -3892,11 +3966,15 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
                                                                     <SelectValue placeholder='Select state' />
                                                                 </SelectTrigger>
                                                                 <SelectContent>
-                                                                    {studentState?.data?.map((item: any) => (
-                                                                        <SelectItem key={item.ivrmmS_Id} value={item.ivrmmS_Id.toString()}>
-                                                                            {item.ivrmmS_Name}
-                                                                        </SelectItem>
-                                                                    ))}
+                                                                    {studentState?.data?.map((item: any) => {
+                                                                        const stateId = pickField(item, 'ivrmmS_Id', 'ivrmms_Id', 'IVRMMS_Id', 'id');
+                                                                        if (stateId == null) return null;
+                                                                        return (
+                                                                            <SelectItem key={stateId} value={String(stateId)}>
+                                                                                {pickField(item, 'ivrmmS_Name', 'IVRMMS_Name', 'name') ?? ''}
+                                                                            </SelectItem>
+                                                                        );
+                                                                    })}
                                                                 </SelectContent>
                                                             </Select>
                                                         )}
@@ -3977,11 +4055,23 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
                                                                         (admissionDetails as any)?.adm_m_stud_cat ||
                                                                         (categoryByClass as any)?.data?.studentCategory ||
                                                                         []
-                                                                    )?.map((item: any) => (
-                                                                        <SelectItem key={item.asmcC_Id} value={item.asmcC_Id.toString()}>
-                                                                            {item.className || item.amC_Name || item.asmcC_CategoryName}
-                                                                        </SelectItem>
-                                                                    ))}
+                                                                    )?.map((item: any) => {
+                                                                        const studCatId = pickField(
+                                                                            item,
+                                                                            'asmcC_Id',
+                                                                            'asmcc_Id',
+                                                                            'ASMCC_Id',
+                                                                            'amC_Id',
+                                                                            'amc_Id',
+                                                                            'id'
+                                                                        );
+                                                                        if (studCatId == null) return null;
+                                                                        return (
+                                                                            <SelectItem key={studCatId} value={String(studCatId)}>
+                                                                                {pickField(item, 'className', 'amC_Name', 'asmcC_CategoryName', 'name') ?? ''}
+                                                                            </SelectItem>
+                                                                        );
+                                                                    })}
                                                                     {(
                                                                         (admissionDetails as any)?.adm_m_stud_cat ||
                                                                         (categoryByClass as any)?.data?.studentCategory ||
@@ -4235,11 +4325,15 @@ export default function AddStudentAdmissionForm({ onSuccess, className = '' }: A
                                                                     <SelectValue placeholder='Select type' />
                                                                 </SelectTrigger>
                                                                 <SelectContent>
-                                                                    {concession?.data?.map((item: any) => (
-                                                                        <SelectItem key={item.fmcC_Id} value={item.fmcC_Id.toString()}>
-                                                                            {item.fmcC_ConcessionName}
-                                                                        </SelectItem>
-                                                                    )) || (
+                                                                    {concession?.data?.map((item: any) => {
+                                                                        const concId = pickField(item, 'fmcC_Id', 'fmcc_Id', 'FMCC_Id', 'id');
+                                                                        if (concId == null) return null;
+                                                                        return (
+                                                                            <SelectItem key={concId} value={String(concId)}>
+                                                                                {pickField(item, 'fmcC_ConcessionName', 'fmcc_ConcessionName', 'FMCC_ConcessionName', 'name') ?? ''}
+                                                                            </SelectItem>
+                                                                        );
+                                                                    }) || (
                                                                         <SelectItem value='none' disabled>
                                                                             No items available
                                                                         </SelectItem>

@@ -8,6 +8,7 @@ export const PAGE_KEYWORDS: Record<string, string[]> = {
     'Fee Online Payment': ['pay', 'bill', 'invoice', 'transaction', 'fees'],
     'Student Dashboard': ['profile', 'home', 'overview', 'summary'],
     'AI Question Paper Generator': ['exam', 'test', 'quiz', 'creator', 'automation'],
+    'AI Career Guidance': ['career guidance', 'career counselor', 'stream selection', 'college', 'entrance exams', 'future careers'],
 
     // Admission Module - Section Allotment
     'Delete Student Section': ['remove section', 'unassign section', 'delete section allotment'],

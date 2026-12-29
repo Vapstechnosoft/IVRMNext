@@ -15,7 +15,7 @@ import {
     useMasterStudentList
 } from '@/hooks/admission/preadmission/useMasters';
 import { masterActiveDeactiveStudentSchema } from '@/schemas/admission/preadmission/masters';
-import { ActiveDeactive } from '@/server/admission/preadmission/masters/active_deactive_student';
+import { ActiveDeactive, getMasterStudentList } from '@/server/admission/preadmission/masters/active_deactive_student';
 import type { ApiSearchparams } from '@/types';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Save, X } from 'lucide-react';
@@ -63,6 +63,7 @@ export default function MasterActiveDeactiveStudentPage(props: {
     const [studentData, setStudentData] = useState<Map<number, StudentData>>(new Map());
     const studentDataRef = useRef<Map<number, StudentData>>(new Map());
     const [isSaving, setIsSaving] = useState(false);
+    const [isSelectingAll, setIsSelectingAll] = useState(false);
 
     const { data: academicYear, isLoading: ayLoading } = useAcademicYearDropdown();
     const { data: masterClass, isLoading: preadmissionClassLoading, isError: preadmissionClassError } = useMasterClassDropdown();
@@ -86,13 +87,13 @@ export default function MasterActiveDeactiveStudentPage(props: {
 
     const apiSearchParams: ApiSearchparams | undefined = searchParams
         ? {
-            page: Number(searchParams.page) || 1,
-            page_size: Number(searchParams.page_size) || 10,
-            sort_column: String(searchParams.sort_column || ''),
-            sort_direction: String(searchParams.sort_direction || 'asc'),
-            search_query: String(searchParams.search_query || ''),
-            search_columns: String(searchParams.search_columns || '')
-        }
+              page: Number(searchParams.page) || 1,
+              page_size: Number(searchParams.page_size) || 10,
+              sort_column: String(searchParams.sort_column || ''),
+              sort_direction: String(searchParams.sort_direction || 'asc'),
+              search_query: String(searchParams.search_query || ''),
+              search_columns: String(searchParams.search_columns || '')
+          }
         : undefined;
 
     const {
@@ -144,10 +145,90 @@ export default function MasterActiveDeactiveStudentPage(props: {
         studentDataRef.current = new Map();
     };
 
-    const handleSelectStudent = (selectedRows: Student[]) => {
-        const selectedIds = new Set(selectedRows.map((student) => Number(student.student_id)));
-        setSelectedStudents(selectedIds);
-    };
+    const handleStudentSelectionChange = useCallback((studentId: number, selected: boolean) => {
+        setSelectedStudents((current) => {
+            const next = new Set(current);
+            if (selected) {
+                next.add(studentId);
+            } else {
+                next.delete(studentId);
+            }
+            return next;
+        });
+    }, []);
+
+    const handleSelectAllStudents = useCallback(
+        async (selected: boolean) => {
+            if (!selected) {
+                setSelectedStudents(new Set());
+                return;
+            }
+
+            if (students.length === 0) {
+                setSelectedStudents(new Set());
+                return;
+            }
+
+            setIsSelectingAll(true);
+            try {
+                const pageSize = Math.max(1, Number(apiSearchParams?.page_size) || 10);
+                const selectedStudentsById = new Map<number, Student>();
+                const expectedTotal = Number(StudentListData?.total);
+                const totalPages = Number.isFinite(expectedTotal) && expectedTotal > 0 ? Math.ceil(expectedTotal / pageSize) : undefined;
+                let firstPage = 1;
+                let hasMorePages = true;
+
+                while (hasMorePages) {
+                    const batchSize = totalPages ? Math.min(5, totalPages - firstPage + 1) : 5;
+                    if (batchSize <= 0) break;
+                    const pageNumbers = Array.from({ length: batchSize }, (_, index) => firstPage + index);
+                    const results = await Promise.all(
+                        pageNumbers.map((page) =>
+                            getMasterStudentList(amst_sol, academicYearId, classId, sectionId, {
+                                ...apiSearchParams,
+                                page,
+                                page_size: pageSize
+                            })
+                        )
+                    );
+
+                    for (const result of results) {
+                        if (!result.success || !Array.isArray(result.data)) {
+                            toast.error(result.message || 'Failed to load all students');
+                            return;
+                        }
+
+                        const previousCount = selectedStudentsById.size;
+                        for (const student of result.data) {
+                            selectedStudentsById.set(Number(student.student_id), student);
+                        }
+
+                        if (result.data.length < pageSize || selectedStudentsById.size === previousCount) {
+                            hasMorePages = false;
+                            break;
+                        }
+                    }
+                    firstPage += pageNumbers.length;
+                    if (totalPages && firstPage > totalPages) {
+                        hasMorePages = false;
+                    }
+                }
+
+                if (Number.isFinite(expectedTotal) && expectedTotal > selectedStudentsById.size) {
+                    toast.error('Could not load the complete student list. Please try again.');
+                    return;
+                }
+
+                setSelectedStudents(new Set(selectedStudentsById.keys()));
+            } catch (error) {
+                console.error('Failed to select all students:', error);
+                toast.error('Failed to load all students');
+            } finally {
+                setIsSelectingAll(false);
+            }
+        },
+        [StudentListData?.total, academicYearId, amst_sol, apiSearchParams, classId, sectionId, students.length]
+    );
 
     const updateStudentData = useCallback((studentId: number | string, field: 'reason' | 'remark', value: string) => {
         const numId = Number(studentId);
@@ -238,7 +319,18 @@ export default function MasterActiveDeactiveStudentPage(props: {
         getRowId: (row: Student) => row.student_id.toString()
     };
 
-    const columns = useMemo(() => getActiveDeactiveColumns(studentDataRef, updateStudentData), [updateStudentData]);
+    const columns = useMemo(
+        () =>
+            getActiveDeactiveColumns(
+                studentDataRef,
+                updateStudentData,
+                selectedStudents,
+                handleStudentSelectionChange,
+                handleSelectAllStudents,
+                isSelectingAll
+            ),
+        [selectedStudents, updateStudentData, handleStudentSelectionChange, handleSelectAllStudents, isSelectingAll]
+    );
 
     return (
         <div className='min-h-screen bg-gray-50'>
@@ -405,7 +497,6 @@ export default function MasterActiveDeactiveStudentPage(props: {
                                     loadingMessage='Loading students...'
                                     noDataTitle='No Students Found'
                                     noDataDescription='Try adjusting your filters.'
-                                    onRowSelectionChange={handleSelectStudent}
                                 />
 
                                 <div className='mt-4 flex flex-col items-center gap-6 border-t py-4'>

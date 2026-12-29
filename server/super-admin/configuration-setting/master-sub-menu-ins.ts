@@ -99,13 +99,26 @@ export async function saveMasterSubMenuINS(
     }
 }
 
+export async function deleteMasterSubMenuINS(ivrmmm_id: number) {
+    try {
+        const response = await api.delete(API_KEY, `${INST_SUB_FACADE}/delete_submenu_ins/${ivrmmm_id}`);
+        if (response.success) {
+            return { success: true, message: response.message || 'Deleted successfully' };
+        }
+        return { success: false, message: response.message || 'Failed to delete' };
+    } catch (error: any) {
+        console.error('deleteMasterSubMenuINS error:', error);
+        return { success: false, message: error.message || 'Failed to delete', data: null };
+    }
+}
+
 export async function getMasterSubMenuINSList(mi_id = 0) {
     try {
         let url = `${INST_SUB_FACADE}/get_onload_master_Sub_Menu`;
         if (mi_id > 0) {
             url += `?mi_id=${mi_id}&page_size=10000`;
         } else {
-            url += `?page_size=10000`;
+            url += '?page_size=10000';
         }
 
         console.log(`Fetching Master Sub Menu INS List. MI_ID: ${mi_id}, URL: ${url}`);
@@ -139,7 +152,7 @@ export async function setMasterSubMenuINSOrder(
         // Reverting to consistent pattern used in this file.
         // If INST_SUB_FACADE works for other calls, it should work here.
         // User's "/api/..." request likely referred to the full route, but our wrapper handles base URL.
-        const response = await api.post<any>(API_KEY, `${INST_SUB_FACADE}/set_order`, payload);
+        const response = await api.put<any>(API_KEY, `/${INST_SUB_FACADE}/set_order`, payload);
         console.log('Set Order Response:', JSON.stringify(response, null, 2));
 
         if (response.success) {

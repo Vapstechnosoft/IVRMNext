@@ -83,7 +83,7 @@ export default function SchoolAdminLoginPage() {
                                     type='button'
                                     onClick={() => setShowPassword(!showPassword)}
                                     className='-translate-y-1/2 absolute top-1/2 right-4 text-muted-foreground transition-colors hover:text-primary'>
-                                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                                    {showPassword ? <Eye size={18} /> : <EyeOff size={18} />}
                                 </button>
                             </div>
                         </div>

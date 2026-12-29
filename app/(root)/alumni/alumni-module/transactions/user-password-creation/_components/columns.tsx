@@ -12,21 +12,39 @@ const SnoCell = ({ index }: { index: number }) => {
     return <div className='text-center'>{(currentPage - 1) * pageSize + index + 1}</div>;
 };
 
-export const userPasswordCreationColumns: ColumnDef<IStudent>[] = [
+export interface UserPasswordCreationColumnOptions {
+    selectedIds: Set<number>;
+    allSelected: boolean;
+    someSelected: boolean;
+    onToggleAll: (checked: boolean) => void;
+    onToggleRow: (student: IStudent, checked: boolean) => void;
+}
+
+export const getUserPasswordCreationColumns = ({
+    selectedIds,
+    allSelected,
+    someSelected,
+    onToggleAll,
+    onToggleRow
+}: UserPasswordCreationColumnOptions): ColumnDef<IStudent>[] => [
     {
         id: 'select',
-        header: ({ table }) => (
+        header: () => (
             <div className='flex justify-center'>
                 <Checkbox
-                    checked={table.getIsAllPageRowsSelected() || (table.getIsSomePageRowsSelected() && 'indeterminate')}
-                    onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
+                    checked={allSelected ? true : someSelected ? 'indeterminate' : false}
+                    onCheckedChange={(value) => onToggleAll(!!value)}
                     aria-label='Select all'
                 />
             </div>
         ),
         cell: ({ row }) => (
             <div className='flex justify-center'>
-                <Checkbox checked={row.getIsSelected()} onCheckedChange={(value) => row.toggleSelected(!!value)} aria-label='Select row' />
+                <Checkbox
+                    checked={selectedIds.has(row.original.amst_id)}
+                    onCheckedChange={(value) => onToggleRow(row.original, !!value)}
+                    aria-label='Select row'
+                />
             </div>
         ),
         enableSorting: false,

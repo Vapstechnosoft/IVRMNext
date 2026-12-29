@@ -17,7 +17,7 @@ export { getCollegeCourses, getCollegeBranches, getCollegeSemesters };
 export async function getCollegeFeeOpeningBalanceAllDetails(searchParams?: ApiSearchparams) {
     const urlParams = getSearchParamsUrl(searchParams ?? {}, 'asmaY_Year,amcsT_FirstName,fmG_GroupName,fmH_FeeName,ftI_Name');
     const url = `/CLGFeeOpeningBalanceFacade/getalldetails?${urlParams}`;
-    return await api.get<ICollegeFeeOpeningBalanceAllDetailsResponse>('fees', url);
+    return await api.get<ICollegeFeeOpeningBalanceAllDetailsResponse>('clg_fee', url);
 }
 
 export async function getCollegeOpeningBalanceGroups(payload: {
@@ -27,7 +27,7 @@ export async function getCollegeOpeningBalanceGroups(payload: {
     amsE_Id: number;
 }) {
     const url = '/CLGFeeOpeningBalanceFacade/get_groups';
-    return await api.post<{ group?: ICollegeFeeOpeningBalanceGroup[]; grouplist?: ICollegeFeeOpeningBalanceGroup[] }>('fees', url, {
+    return await api.post<{ group?: ICollegeFeeOpeningBalanceGroup[]; grouplist?: ICollegeFeeOpeningBalanceGroup[] }>('clg_fee', url, {
         asmaY_Id: payload.asmaY_Id,
         ASMAY_Id: payload.asmaY_Id,
         amcO_Id: payload.amcO_Id,
@@ -47,7 +47,7 @@ export async function getCollegeOpeningBalanceHeads(payload: {
     fmG_Id: number;
 }) {
     const url = '/CLGFeeOpeningBalanceFacade/get_heads';
-    return await api.post<{ headlist?: ICollegeFeeOpeningBalanceHead[] }>('fees', url, {
+    return await api.post<{ headlist?: ICollegeFeeOpeningBalanceHead[] }>('clg_fee', url, {
         fmG_Id: payload.fmG_Id,
         FMG_Id: payload.fmG_Id,
         asmaY_Id: payload.asmaY_Id,
@@ -70,7 +70,7 @@ export async function getCollegeOpeningBalanceInstallments(payload: {
     fmH_Id: number;
 }) {
     const url = '/CLGFeeOpeningBalanceFacade/get_installments';
-    return await api.post<{ installmentlist?: ICollegeFeeOpeningBalanceInstallment[] }>('fees', url, {
+    return await api.post<{ installmentlist?: ICollegeFeeOpeningBalanceInstallment[] }>('clg_fee', url, {
         asmaY_Id: payload.asmaY_Id,
         ASMAY_Id: payload.asmaY_Id,
         fmG_Id: payload.fmG_Id,
@@ -99,7 +99,7 @@ export async function getCollegeOpeningBalanceStudents(payload: {
     return await api.post<{
         studentlist?: ICollegeFeeOpeningBalanceStudent[];
         saveddata?: any[];
-    }>('fees', url, {
+    }>('clg_fee', url, {
         asmaY_Id: payload.asmaY_Id,
         ASMAY_Id: payload.asmaY_Id,
         amcO_Id: payload.amcO_Id,
@@ -119,10 +119,10 @@ export async function getCollegeOpeningBalanceStudents(payload: {
 
 export async function saveCollegeFeeOpeningBalance(data: ICollegeFeeOpeningBalanceSavePayload) {
     const url = '/CLGFeeOpeningBalanceFacade/savedata';
-    return await api.post<any>('fees', url, data);
+    return await api.post<any>('clg_fee', url, data);
 }
 
 export async function deleteCollegeFeeOpeningBalance(fcmoB_Id: number) {
     const url = `/CLGFeeOpeningBalanceFacade/DeletRecord/${fcmoB_Id}`;
-    return await api.delete<any>('fees', url);
+    return await api.delete<any>('clg_fee', url);
 }

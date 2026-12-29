@@ -4,8 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { DateField } from '@/components/ui/dateField';
 import { FormError, Label } from '@/components/ui/extension/field';
-import { InputText } from '@/components/ui/extension/input-text';
-import { InputTextarea } from '@/components/ui/extension/input-textarea';
+import { EmployeeInputText as InputText, EmployeeInputTextarea as InputTextarea } from './employee-form-fields';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { HRMS_MI_ID } from '@/constants/hrms-config';
 import { useStateDropdown } from '@/hooks/hrms/useEmployeeRegister';
@@ -17,8 +16,6 @@ import {
     useContactTypeDropdown,
     useCountryDropdown,
     useCourseDropdown,
-    useDepartmentDropdown,
-    useDesignationDropdown,
     useEmployeeRegisterOnload,
     useEmployeeTypeDropdown,
     useGenderDropdown,
@@ -41,6 +38,7 @@ import {
     useSpecializationDropdown,
     useTeachingTypeDropdown
 } from '@/hooks/hrms/useEmployeeRegister';
+import { useReportDepartments, useReportDesignations } from '@/hooks/hrms/useReports';
 import { useMasterPayrollStandard } from '@/hooks/hrms/useMasters';
 import { getIconByName } from '@/lib/lucide-icon-registry';
 import { cn } from '@/lib/utils';
@@ -82,6 +80,7 @@ import type { z } from 'zod';
 import {
     employeeRegisterSteps,
     fileToBase64,
+    formatDateOnly,
     mapFormDataToApiFormat,
     mapFormDataToApiFormatWithoutAddress,
     mapFormDataToPascalCaseApiFormat,
@@ -245,7 +244,7 @@ export default function AddEmployeeForm({ onSuccess, className = '' }: AddEmploy
         formState // Expose formState directly
     } = useForm<FormFields>({
         resolver: zodResolver(employeeRegisterSchemas.add),
-        mode: 'onSubmit',
+        mode: 'onChange',
         reValidateMode: 'onChange'
     });
 
@@ -264,6 +263,8 @@ export default function AddEmployeeForm({ onSuccess, className = '' }: AddEmploy
     // Watch for dependent dropdown values
     const selectedReligion = useWatch({ control, name: 'religion' });
     const selectedCasteCategory = useWatch({ control, name: 'casteCategory' });
+    const selectedEmployeeGroup = useWatch({ control, name: 'employeeGroup' });
+    const selectedDepartment = useWatch({ control, name: 'department' });
 
     // Fetch onload data for new employee (to get salary heads etc)
     const { data: onloadData } = useEmployeeRegisterOnload(HRMS_MI_ID, 0);
@@ -296,45 +297,88 @@ export default function AddEmployeeForm({ onSuccess, className = '' }: AddEmploy
         ? institutionDropdownResponse
         : (institutionDropdownResponse as any)?.data || [];
 
-    // Designation dropdown - API: /api/MasterDropDown/GetDesignation
-    const { data: designationDropdownResponse, isLoading: isLoadingDesignations } = useDesignationDropdown();
-    // Extract data from response (handle ApiResponse wrapper if needed)
-    const designationDropdown: IDesignationDropdown[] = Array.isArray(designationDropdownResponse)
-        ? designationDropdownResponse
-        : (designationDropdownResponse as any)?.data || [];
+    // Cascading dropdowns: Group -> Department -> Designation (Reference: /hrms/transactions/salary-calculation)
+    const groupTypeIds = selectedEmployeeGroup ? String(selectedEmployeeGroup) : '';
+    const { data: departmentsData, isLoading: isLoadingDepartments } = useReportDepartments(groupTypeIds);
 
-    // Department dropdown - API: /api/MasterDropDown/GetDepartments
-    const { data: departmentDropdownResponse, isLoading: isLoadingDepartments } = useDepartmentDropdown();
+    const deptIds = selectedDepartment ? String(selectedDepartment) : '';
+    const { data: designationsData, isLoading: isLoadingDesignations } = useReportDesignations(groupTypeIds, deptIds);
+
     const departmentDropdown: IDepartmentDropdown[] = useMemo(() => {
-        const rawData = Array.isArray(departmentDropdownResponse)
-            ? departmentDropdownResponse
-            : (departmentDropdownResponse as any)?.data || [];
-        console.log('🔍 [DEBUG] Department Raw Data:', rawData);
+        const rawData = Array.isArray(departmentsData)
+            ? departmentsData
+            : (departmentsData as any)?.data || [];
         return rawData
             .map((item: any) => {
-                // Return item as is if it already matches interface (has key/value)
-                if (item.key !== undefined && item.value !== undefined) return item;
-                // Otherwise map from known API fields
-                // Fallback debug log for first item
-                if (rawData.indexOf(item) === 0) console.log('🔍 [DEBUG] First Department Item:', item);
+                const key = Number(item.key ?? item.hrmD_Id ?? item.HRMD_Id ?? item.departmentId ?? 0);
+                const value = String(
+                    item.value ??
+                    item.hrmD_DepartmentName ??
+                    item.HRMD_DepartmentName ??
+                    item.hrmD_Name ??
+                    item.HRMD_Name ??
+                    item.departmentName ??
+                    item.name ??
+                    ''
+                );
                 return {
-                    key: String(item.hrmD_Id ?? item.HRMD_Id ?? item.departmentId ?? item.key ?? ''),
-                    value: String(
-                        item.hrmD_DepartmentName ??
-                        item.HRMD_DepartmentName ??
-                        item.hrmD_Name ??
-                        item.HRMD_Name ??
-                        item.name ??
-                        item.departmentName ??
-                        item.HRMD_ProjectName ??
-                        item.value ??
-                        item.label ??
-                        ''
-                    )
+                    key,
+                    value,
+                    hrmD_Id: key,
+                    hrmD_DepartmentName: value
                 };
             })
-            .filter((item: any) => item.key != null && item.key !== undefined && item.key !== '' && item.key !== '0');
-    }, [departmentDropdownResponse]);
+            .filter((item: any) => item.key != null && item.key !== 0 && item.value);
+    }, [departmentsData]);
+
+    console.log("departmentsData",departmentDropdown)
+
+    const designationDropdown: IDesignationDropdown[] = useMemo(() => {
+        const rawData = Array.isArray(designationsData)
+            ? designationsData
+            : (designationsData as any)?.data || [];
+        return rawData
+            .map((item: any) => {
+                const key = Number(item.key ?? item.hrmdeS_Id ?? item.HRMDES_Id ?? item.designationId ?? 0);
+                const value = String(
+                    item.value ??
+                    item.hrmdeS_DesignationName ??
+                    item.HRMDES_DesignationName ??
+                    item.hrmdeS_Name ??
+                    item.HRMDES_Name ??
+                    item.designationName ??
+                    item.name ??
+                    ''
+                );
+                return {
+                    key,
+                    value
+                };
+            })
+            .filter((item: any) => item.key != null && item.key !== 0 && item.value);
+    }, [designationsData]);
+
+    // Clear dependent dropdowns when parent selection changes
+    const prevEmployeeGroupRef = useRef(selectedEmployeeGroup);
+    useEffect(() => {
+        if (prevEmployeeGroupRef.current !== undefined && prevEmployeeGroupRef.current !== selectedEmployeeGroup) {
+            prevEmployeeGroupRef.current = selectedEmployeeGroup;
+            setValue('department', '', { shouldValidate: false });
+            setValue('designation', '', { shouldValidate: false });
+        } else {
+            prevEmployeeGroupRef.current = selectedEmployeeGroup;
+        }
+    }, [selectedEmployeeGroup, setValue]);
+
+    const prevDepartmentRef = useRef(selectedDepartment);
+    useEffect(() => {
+        if (prevDepartmentRef.current !== undefined && prevDepartmentRef.current !== selectedDepartment) {
+            prevDepartmentRef.current = selectedDepartment;
+            setValue('designation', '', { shouldValidate: false });
+        } else {
+            prevDepartmentRef.current = selectedDepartment;
+        }
+    }, [selectedDepartment, setValue]);
 
     // Gender dropdown - API: /api/MasterDropDown/GetGenderList
     const { data: genderDropdownResponse, isLoading: isLoadingGenders } = useGenderDropdown();
@@ -566,6 +610,7 @@ export default function AddEmployeeForm({ onSuccess, className = '' }: AddEmploy
         groupTypeDropdown,
         employeeTypeDropdown,
         institutionDropdown,
+        departmentDropdown,
         designationDropdown,
         genderDropdown,
         maritalStatusDropdown,
@@ -663,6 +708,11 @@ export default function AddEmployeeForm({ onSuccess, className = '' }: AddEmploy
     const savePersonalDetails = saveEmployeeMutation;
     const _saveBankDetails = saveEmployeeMutation;
     const isSavingBank = isPending;
+    const payrollSubmitRef = useRef<(() => Promise<boolean>) | null>(null);
+    const [isSubmittingPayroll, setIsSubmittingPayroll] = useState(false);
+    const registerPayrollSubmit = useCallback((submit: (() => Promise<boolean>) | null) => {
+        payrollSubmitRef.current = submit;
+    }, []);
 
     const isSubmittingAny =
         isSubmitting ||
@@ -672,7 +722,8 @@ export default function AddEmployeeForm({ onSuccess, className = '' }: AddEmploy
         isSavingDocument ||
         isSavingMedical ||
         isSavingOther ||
-        isSavingSalaryDetails;
+        isSavingSalaryDetails ||
+        isSubmittingPayroll;
 
     // Add form - no edit mode (removed isEditMode variable - not needed)
     const [selectedPhoto, setSelectedPhoto] = useState<string | null>(null);
@@ -808,7 +859,7 @@ export default function AddEmployeeForm({ onSuccess, className = '' }: AddEmploy
                     hrmE_MotherName: String(data.motherName || ''),
                     hrmE_Gender: String(data.gender || ''),
                     hrmE_DOB: data.dateOfBirth ? new Date(data.dateOfBirth).toISOString() : null,
-                    hrmE_DOJ: data.dateOfJoining ? new Date(data.dateOfJoining).toISOString() : null,
+                    hrmE_DOJ: formatDateOnly(data.dateOfJoining),
                     hrmE_Id: savedEmployeeId || 0
                 }
             });
@@ -1828,7 +1879,16 @@ export default function AddEmployeeForm({ onSuccess, className = '' }: AddEmploy
 
         try {
             if (currentStepId === 8) {
-                // Payroll tab - handled by PayrollTab component
+                const submitPayroll = payrollSubmitRef.current;
+                if (!submitPayroll) {
+                    toast.error('Payroll is still loading. Please try again.');
+                    return;
+                }
+
+                setIsSubmittingPayroll(true);
+                const salarySaved = await submitPayroll();
+                if (!salarySaved) return;
+
                 toast.success('Employee registration completed!');
                 if (onSuccess) {
                     onSuccess();
@@ -1836,6 +1896,8 @@ export default function AddEmployeeForm({ onSuccess, className = '' }: AddEmploy
             }
         } catch (error: any) {
             toast.error(error.message || 'An error occurred');
+        } finally {
+            setIsSubmittingPayroll(false);
         }
     };
 
@@ -2127,7 +2189,6 @@ export default function AddEmployeeForm({ onSuccess, className = '' }: AddEmploy
                                                     <InputText
                                                         label="Father's Name"
                                                         placeholder='Enter Father Name'
-                                                        required
                                                         id='fatherName'
                                                         maxLength={50}
                                                         onKeyDown={(e) => {
@@ -2164,7 +2225,6 @@ export default function AddEmployeeForm({ onSuccess, className = '' }: AddEmploy
                                                     <InputText
                                                         label="Mother's Name "
                                                         placeholder='Enter Mother Name'
-                                                        required
                                                         id='motherName'
                                                         maxLength={50}
                                                         onKeyDown={(e) => {
@@ -2353,7 +2413,13 @@ export default function AddEmployeeForm({ onSuccess, className = '' }: AddEmploy
                                                                 <Label>
                                                                     Employee Group <span className='text-red-500'>*</span>
                                                                 </Label>
-                                                                <Select onValueChange={field.onChange} value={field.value}>
+                                                                <Select
+                                                                    onValueChange={(val) => {
+                                                                        field.onChange(val);
+                                                                        setValue('department', '', { shouldValidate: false });
+                                                                        setValue('designation', '', { shouldValidate: false });
+                                                                    }}
+                                                                    value={field.value || ''}>
                                                                     <SelectTrigger
                                                                         className={cn(
                                                                             fieldState.error
@@ -2409,23 +2475,41 @@ export default function AddEmployeeForm({ onSuccess, className = '' }: AddEmploy
                                                                 <Label>
                                                                     Department <span className='text-red-500'>*</span>
                                                                 </Label>
-                                                                <Select onValueChange={field.onChange} value={field.value}>
+                                                                <Select
+                                                                    onValueChange={(val) => {
+                                                                        field.onChange(val);
+                                                                        setValue('designation', '', { shouldValidate: false });
+                                                                    }}
+                                                                    value={field.value || ''}
+                                                                    disabled={!selectedEmployeeGroup || dropdownLoadingStates.departments}>
                                                                     <SelectTrigger
                                                                         className={cn(
                                                                             fieldState.error
                                                                                 ? 'border-destructive focus-visible:ring-destructive'
                                                                                 : 'border-input focus-visible:ring-ring'
                                                                         )}>
-                                                                        <SelectValue placeholder='--Select--' />
+                                                                        <SelectValue
+                                                                            placeholder={
+                                                                                !selectedEmployeeGroup
+                                                                                    ? '--Select Group first--'
+                                                                                    : dropdownLoadingStates.departments
+                                                                                      ? 'Loading departments...'
+                                                                                      : '--Select--'
+                                                                            }
+                                                                        />
                                                                     </SelectTrigger>
                                                                     <SelectContent>
                                                                         {dropdownLoadingStates.departments ? (
                                                                             <SelectItem value='__loading__' disabled>
                                                                                 Loading departments...
                                                                             </SelectItem>
+                                                                        ) : !selectedEmployeeGroup ? (
+                                                                            <SelectItem value='__no_group__' disabled>
+                                                                                Please select Employee Group first
+                                                                            </SelectItem>
                                                                         ) : (options?.departments || []).length === 0 ? (
                                                                             <SelectItem value='__no_options__' disabled>
-                                                                                No options available
+                                                                                No departments available Selected Group
                                                                             </SelectItem>
                                                                         ) : (
                                                                             (options?.departments || [])
@@ -2465,32 +2549,61 @@ export default function AddEmployeeForm({ onSuccess, className = '' }: AddEmploy
                                                                 <Label>
                                                                     Designation <span className='text-red-500'>*</span>
                                                                 </Label>
-                                                                <Select onValueChange={field.onChange} value={field.value}>
+                                                                <Select
+                                                                    onValueChange={field.onChange}
+                                                                    value={field.value || ''}
+                                                                    disabled={!selectedDepartment || dropdownLoadingStates.designations}>
                                                                     <SelectTrigger
                                                                         className={cn(
                                                                             fieldState.error
                                                                                 ? 'border-destructive focus-visible:ring-destructive'
                                                                                 : 'border-input focus-visible:ring-ring'
                                                                         )}>
-                                                                        <SelectValue placeholder='--Select--' />
+                                                                        <SelectValue
+                                                                            placeholder={
+                                                                                !selectedEmployeeGroup
+                                                                                    ? '--Select Group first--'
+                                                                                    : !selectedDepartment
+                                                                                      ? '--Select Department first--'
+                                                                                      : dropdownLoadingStates.designations
+                                                                                        ? 'Loading designations...'
+                                                                                        : '--Select--'
+                                                                            }
+                                                                        />
                                                                     </SelectTrigger>
                                                                     <SelectContent>
-                                                                        {(options?.designations || [])
-                                                                            .filter((dg: IDesignationDropdown) => {
-                                                                                return (
-                                                                                    dg.key != null && dg.key !== undefined && dg.key !== 0
-                                                                                );
-                                                                            })
-                                                                            .map((dg: IDesignationDropdown) => {
-                                                                                const val = getSafeValue(dg.key);
-                                                                                if (!val) return null;
-                                                                                return (
-                                                                                    <SelectItem key={dg.key} value={val}>
-                                                                                        {dg.value || String(dg.key)}
-                                                                                    </SelectItem>
-                                                                                );
-                                                                            })
-                                                                            .filter(Boolean)}
+                                                                        {dropdownLoadingStates.designations ? (
+                                                                            <SelectItem value='__loading__' disabled>
+                                                                                Loading designations...
+                                                                            </SelectItem>
+                                                                        ) : !selectedDepartment ? (
+                                                                            <SelectItem value='__no_dept__' disabled>
+                                                                                Please select Department first
+                                                                            </SelectItem>
+                                                                        ) : (options?.designations || []).length === 0 ? (
+                                                                            <SelectItem value='__no_options__' disabled>
+                                                                                No designations available for selected Department
+                                                                            </SelectItem>
+                                                                        ) : (
+                                                                            (options?.designations || [])
+                                                                                .filter((dg: IDesignationDropdown) => {
+                                                                                    return (
+                                                                                        dg.key != null &&
+                                                                                        dg.key !== undefined &&
+                                                                                        dg.key !== 0
+                                                                                    );
+                                                                                })
+                                                                                .map((dg: IDesignationDropdown) => {
+                                                                                    const val = getSafeValue(dg.key);
+                                                                                    if (!val) return null;
+                                                                                    return (
+                                                                                        <SelectItem key={dg.key} value={val}>
+                                                                                            {dg.value || String(dg.key)}
+                                                                                        </SelectItem>
+                                                                                    );
+                                                                                })
+                                                                                .filter(Boolean)
+                                                                        )}
                                                                     </SelectContent>
                                                                 </Select>
                                                                 {fieldState.error && (
@@ -2561,7 +2674,7 @@ export default function AddEmployeeForm({ onSuccess, className = '' }: AddEmploy
                                                                 field={field}
                                                                 fieldState={fieldState}
                                                                 label='Date Of Joining'
-                                                                // required
+                                                                required
                                                                 placeholder='Pick date of joining'
                                                             />
                                                         )}
@@ -3026,13 +3139,12 @@ export default function AddEmployeeForm({ onSuccess, className = '' }: AddEmploy
                                                     <Controller
                                                         name='dateOfBirth'
                                                         control={control}
-                                                        rules={{ required: false }}
                                                         render={({ field, fieldState }) => (
                                                             <DateField
                                                                 field={field}
                                                                 fieldState={fieldState}
                                                                 label='Date Of Birth'
-                                                                // required
+                                                                required
                                                                 placeholder='Pick date of birth'
                                                                 toDate={new Date()}
                                                                 restricted_tofieldName="Today's Date"
@@ -3326,11 +3438,13 @@ export default function AddEmployeeForm({ onSuccess, className = '' }: AddEmploy
                                                                 onClick={() => appendEmail({ emailId: '', type: 'Default' })}>
                                                                 <Plus className='mr-1 h-4 w-4' /> Add Email
                                                             </Button>
+                                                            {errors.emailDetails && !Array.isArray(errors.emailDetails) && (
+                                                                <FormError>{(errors.emailDetails as any).message}</FormError>
+                                                            )}
                                                         </div>
                                                     </div>
                                                     <InputText
                                                         label='Aadhaar No.'
-                                                        required
                                                         id='aadharNo'
                                                         placeholder='12 digit Aadhaar No'
                                                         maxLength={12}
@@ -3362,7 +3476,6 @@ export default function AddEmployeeForm({ onSuccess, className = '' }: AddEmploy
                                                     />
                                                     <InputText
                                                         label='PAN Card No.'
-                                                        required
                                                         id='panCardNo'
                                                         placeholder='Enter PAN Card No'
                                                         maxLength={10}
@@ -3442,7 +3555,7 @@ export default function AddEmployeeForm({ onSuccess, className = '' }: AddEmploy
                                                         render={({ field, fieldState }) => (
                                                             <div className='flex flex-col gap-1.5'>
                                                                 <Label>
-                                                                    Salary Type <span className='text-red-500'>*</span>
+                                                                    Salary Type
                                                                 </Label>
                                                                 <Select onValueChange={field.onChange} value={field.value}>
                                                                     <SelectTrigger
@@ -4586,6 +4699,7 @@ export default function AddEmployeeForm({ onSuccess, className = '' }: AddEmploy
                                                                     />
                                                                     <InputText
                                                                         label={cgpaOrPercentage === 'Percentage' ? 'Percentage' : 'CGPA'}
+                                                                        required
                                                                         id={`qualificationDetails.${index}.${cgpaOrPercentage === 'Percentage' ? 'percentage' : 'cgpa'}`}
                                                                         maxLength={cgpaOrPercentage === 'Percentage' ? 3 : 4}
                                                                         onKeyDown={(e) => {
@@ -5496,7 +5610,13 @@ export default function AddEmployeeForm({ onSuccess, className = '' }: AddEmploy
                                             <PayrollTab
                                                 employeeId={savedEmployeeId}
                                                 employeeCode={watch('employeeCode')}
-                                                MI_Id={30}
+                                                MI_Id={HRMS_MI_ID || 30}
+                                                onSaveReady={registerPayrollSubmit}
+                                                hideSaveButton
+                                                earningList={(onloadData as any)?.data?.earningList || (onloadData as any)?.data?.earninglist || (onloadData as any)?.earningList || (onloadData as any)?.earninglist}
+                                                detectionList={(onloadData as any)?.data?.detectionList || (onloadData as any)?.data?.deductionList || (onloadData as any)?.data?.detectionlist || (onloadData as any)?.data?.deductionlist || (onloadData as any)?.detectionList || (onloadData as any)?.deductionList}
+                                                arrearList={(onloadData as any)?.data?.arrearList || (onloadData as any)?.data?.arrearlist || (onloadData as any)?.arrearList || (onloadData as any)?.arrearlist}
+                                                grossList={(onloadData as any)?.data?.grossList || (onloadData as any)?.grossList}
                                             />
                                         ) : (
                                             <div className='rounded-md border p-6 text-center text-muted-foreground'>
@@ -5508,8 +5628,8 @@ export default function AddEmployeeForm({ onSuccess, className = '' }: AddEmploy
                             </div>
 
                             {/* Navigation Footer */}
-                            <div className='flex items-center justify-between border-t bg-gray-50 px-6 py-4 md:px-8'>
-                                <Button
+                            <div className='flex items-center justify-end border-t bg-gray-50 px-6 py-4 md:px-8'>
+                                {/* <Button
                                     type='button'
                                     variant='outline'
                                     onClick={() => {
@@ -5519,7 +5639,7 @@ export default function AddEmployeeForm({ onSuccess, className = '' }: AddEmploy
                                     disabled={isSubmittingAny}
                                     className='w-fit transition-all duration-200 hover:scale-105'>
                                     Reset Form
-                                </Button>
+                                </Button> */}
 
                                 <div className='flex gap-3'>
                                     {currentStep > 1 && (

@@ -1,8 +1,6 @@
 'use client';
 
-import { Button } from '@/components/ui/button';
 import type { IExamReportCard, IMasterInstitution, ISubject, Institution } from '@/types/exam/exam-module/report';
-import { Printer } from 'lucide-react';
 import Image from 'next/image';
 
 interface Props {
@@ -19,10 +17,9 @@ interface Props {
     examCode: string;
     year: string;
     institution: Institution | IMasterInstitution | null | undefined;
-    onPrint?: () => void;
 }
 
-export default function ProgressCardReport({ reportData, institution, subjects, headerInfo, examName, examCode, year, onPrint }: Props) {
+export default function ProgressCardReport({ reportData, institution, subjects, headerInfo, examName, examCode, year }: Props) {
     // Filter only subjects that appear in results
     const resultSubjects = subjects
         .filter((s) => s.eyceS_AplResultFlg !== false)
@@ -55,9 +52,6 @@ export default function ProgressCardReport({ reportData, institution, subjects, 
             top: 0;
             width: 100%;
           }
-          .no-print {
-            display: none !important;
-          }
           .progress-card-sheet {
             page-break-inside: avoid !important;
             break-inside: avoid !important;
@@ -67,6 +61,8 @@ export default function ProgressCardReport({ reportData, institution, subjects, 
             padding: 5mm 6mm !important;
             border: 1px solid black !important;
             box-sizing: border-box !important;
+            width: 100% !important;
+            max-width: 210mm !important;
           }
           table {
             width: 100% !important;
@@ -97,20 +93,12 @@ export default function ProgressCardReport({ reportData, institution, subjects, 
         }
       `}</style>
 
-            {/* Screen: Show Print Button */}
-            <div className='no-print my-6 flex justify-end'>
-                <Button onClick={onPrint} className='flex items-center gap-2'>
-                    <Printer className='h-4 w-4' />
-                    Print All Progress Cards
-                </Button>
-            </div>
-
             {/* Printable Area */}
             <div id='progress-card-print-area' className='space-y-0'>
                 {reportData.map((report, index) => (
                     <div
                         key={report.amsT_FirstName + index}
-                        className='progress-card-sheet mx-auto my-6 max-w-[210mm] border border-black bg-white p-6 shadow-sm'>
+                        className='progress-card-sheet mx-auto my-6 w-full max-w-[210mm] border border-black bg-white p-6 shadow-sm'>
                         {/* School Header Image */}
                         <div className='mb-2 text-center'>
                             <Image

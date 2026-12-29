@@ -49,6 +49,8 @@ import Swal from 'sweetalert2';
 import type { z } from 'zod';
 import { SubjectGroupTable } from './subject-group-table';
 
+import { buildAcademicYearOrderMap, extractAcademicYears, resolveAcademicYear, sortAcademicYearsDesc } from './application-form-helper';
+
 type FormFields = z.infer<typeof studentAdmissionFormSchema.add>;
 
 interface AddStudentApplicationFormProps {
@@ -58,6 +60,9 @@ interface AddStudentApplicationFormProps {
     rowData?: any;
     // Optional close callback passed by the parent
     onClose?: () => void;
+    selectedAsmayId?: number | null;
+    selectedAcademicYear?: string;
+    academicYearList?: any[];
 }
 
 type Country = {
@@ -104,7 +109,12 @@ const steps = [
     }
 ];
 
-export default function UpdateStudentAdmissionForm({ onSuccess, className = '', rowData }: AddStudentApplicationFormProps) {
+export default function UpdateStudentAdmissionForm({
+    onSuccess,
+    className = '',
+    rowData,
+    academicYearList = []
+}: AddStudentApplicationFormProps) {
     // Reusable upload box size for photo and signature previews/placeholders
     const UPLOAD_BOX = 'h-20 w-32'; // same for photo & signature
     const [currentStep, setCurrentStep] = useState(1);
@@ -161,6 +171,7 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
     // Watch class and academic year for the class-based student category API
     const classIdForCategory = watch('asmcL_Id');
     const asmaYId = watch('asmaY_Id' as any);
+    const asmaYYear = watch('asmaY_Year' as any);
     const {
         data: categoryByClass,
         isLoading: categoryByClassLoading,
@@ -257,16 +268,14 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
         const fromDetails = (admissionDetails as any)?.admissionConfiguration?.allConcession || [];
         return { data: fromHook.length > 0 ? fromHook : fromDetails };
     }, [admissionDetails, concessionDropdown]);
-    const academicYears = useMemo(
-        () => ({
-            data:
-                (admissionDetails as any)?.academicYearOnLoad ||
-                (admissionDetails as any)?.allAcademicYear ||
-                (admissionDetails as any)?.allAcademicYearList ||
-                []
-        }),
-        [admissionDetails]
-    );
+    const academicYears = useMemo(() => {
+        const orderMap = buildAcademicYearOrderMap(academicYearList);
+        const detailYears = sortAcademicYearsDesc(extractAcademicYears(admissionDetails), orderMap);
+        const fallbackYears = sortAcademicYearsDesc(academicYearList || [], orderMap);
+        return {
+            data: detailYears.length > 0 ? detailYears : fallbackYears
+        };
+    }, [admissionDetails, academicYearList]);
 
     // Use documentList from admission details directly
     const masterDocuments = admissionDetails?.documentList || [];
@@ -679,7 +688,9 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
                         combined.amsT_Language_Spoken ??
                         '',
                     amsT_AadharNo: combined.amsT_AadharNo ?? combined.aadharNo ?? combined.aadhar_No ?? combined.amsT_Aadhar_No ?? '',
-                    amsT_ApparNo: combined.amsT_ApparNo ?? combined.apparNo ?? combined.appar_No ?? combined.amsT_Appar_No ?? '',
+                    amsT_ApparNo: combined.amsT_ApparNo ?? combined.apparNo ?? combined.appar_No ?? combined.amsT_Appar_No ?? (combined.amsT_APAARId ? String(combined.amsT_APAARId) : ''),
+                    amsT_APAARId: Number(combined.amsT_APAARId ?? combined.apaarId ?? combined.amsT_ApparNo ?? combined.apparNo ?? 0) || 0,
+                    amsT_PENNo: combined.amsT_PENNo ?? combined.penNo ?? combined.pen_No ?? combined.amsT_PEN_No ?? '',
 
                     // Caste and Religion mapping
                     imC_Id: combined.imC_Id ?? combined.iC_Id ?? combined.caste_Id ?? combined.casteId ?? combined.imC_CasteId ?? 0,
@@ -829,12 +840,53 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
                         pamR_Id: String(r.pamR_Id),
                         pamR_ReferenceName: r.pamR_ReferenceName || r.name || ''
                     })),
-                    selectedDocuments: (tabSrc.student_documents || tabSrc.selectedDocuments || []).map((d: any) => ({
-                        pasrD_Id: d.pasrD_Id,
-                        pasR_Id: d.pasR_Id,
-                        amsmD_Id: d.amsmD_Id,
-                        document_Path: d.document_Path
-                    }))
+                    selectedDocuments: (() => {
+                        const rawDocs =
+                            tabSrc?.documentList ||
+                            tabSrc?.DocumentList ||
+                            tabSrc?.student_Documents ||
+                            tabSrc?.Student_Documents ||
+                            tabSrc?.student_documents ||
+                            tabSrc?.selectedDocuments ||
+                            srcData?.documentList ||
+                            srcData?.DocumentList ||
+                            srcData?.student_Documents ||
+                            srcData?.Student_Documents ||
+                            srcData?.student_documents ||
+                            srcData?.selectedDocuments ||
+                            sourceData?.documentList ||
+                            sourceData?.DocumentList ||
+                            sourceData?.student_Documents ||
+                            sourceData?.Student_Documents ||
+                            sourceData?.student_documents ||
+                            sourceData?.selectedDocuments ||
+                            rowData?.selectedDocuments ||
+                            rowData?.documentList ||
+                            rowData?.DocumentList ||
+                            [];
+                        return (Array.isArray(rawDocs) ? rawDocs : [])
+                            .filter(Boolean)
+                            .map((d: any) => ({
+                                pasrD_Id: d?.pasrD_Id ?? d?.amstD_Id ?? d?.AMSTD_Id ?? 0,
+                                pasR_Id: d?.pasR_Id ?? d?.amsT_Id ?? d?.AMST_Id ?? 0,
+                                amsmD_Id: Number(d?.amsmD_Id ?? d?.AMSMD_Id ?? d?.id ?? 0),
+                                document_Path:
+                                    d?.document_Path ??
+                                    d?.Document_Path ??
+                                    d?.amstD_DOC_Path ??
+                                    d?.AMSTD_DOC_Path ??
+                                    d?.documentPath ??
+                                    d?.path ??
+                                    '',
+                                documentName:
+                                    d?.documentName ??
+                                    d?.AMSMD_DocumentName ??
+                                    d?.amsmD_DocumentName ??
+                                    d?.amstD_DOC_Name ??
+                                    d?.AMSTD_DOC_Name ??
+                                    ''
+                            }));
+                    })()
                 };
             } else {
                 // Not tabbed, ensure basic fields are mapped if rowData is a flat student object
@@ -857,6 +909,14 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
                 payload.amsT_MobileNo =
                     payload.amsT_MobileNo ?? payload.mobileNo ?? payload.mobile_No ?? payload.amsT_Mobile_No ?? payload.mobileNumber ?? '';
                 payload.amsT_emailId = payload.amsT_emailId ?? payload.emailId ?? payload.email_Id ?? payload.amsT_Email_Id ?? '';
+                payload.amsT_AadharNo =
+                    payload.amsT_AadharNo ?? payload.aadharNo ?? payload.aadhar_No ?? payload.amsT_Aadhar_No ?? '';
+                payload.amsT_ApparNo =
+                    payload.amsT_ApparNo ?? payload.apparNo ?? payload.appar_No ?? payload.amsT_Appar_No ?? (payload.amsT_APAARId ? String(payload.amsT_APAARId) : '');
+                payload.amsT_APAARId =
+                    Number(payload.amsT_APAARId ?? payload.apaarId ?? payload.amsT_ApparNo ?? payload.apparNo ?? 0) || 0;
+                payload.amsT_PENNo =
+                    payload.amsT_PENNo ?? payload.penNo ?? payload.pen_No ?? payload.amsT_PEN_No ?? '';
                 payload.amsT_Nationality =
                     payload.amsT_StudentCountryId ??
                     payload.amsT_StudentCountry_Id ??
@@ -1024,7 +1084,43 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
             payload.selectedSourceDetails = payload.selectedSourceDetails || payload.selectedSource || payload.student_sources || [];
             payload.selectedRefrenceDetails =
                 payload.selectedRefrenceDetails || payload.selectedReference || payload.student_refrences || [];
-            payload.selectedDocuments = payload.selectedDocuments || payload.student_documents || [];
+            const fallbackRawDocs =
+                payload.selectedDocuments ||
+                payload.documentList ||
+                payload.DocumentList ||
+                payload.student_Documents ||
+                payload.Student_Documents ||
+                payload.student_documents ||
+                srcData?.documentList ||
+                srcData?.DocumentList ||
+                srcData?.student_Documents ||
+                srcData?.Student_Documents ||
+                sourceData?.documentList ||
+                sourceData?.selectedDocuments ||
+                rowData?.selectedDocuments ||
+                [];
+            payload.selectedDocuments = (Array.isArray(fallbackRawDocs) ? fallbackRawDocs : [])
+                .filter(Boolean)
+                .map((d: any) => ({
+                    pasrD_Id: d?.pasrD_Id ?? d?.amstD_Id ?? d?.AMSTD_Id ?? 0,
+                    pasR_Id: d?.pasR_Id ?? d?.amsT_Id ?? d?.AMST_Id ?? 0,
+                    amsmD_Id: Number(d?.amsmD_Id ?? d?.AMSMD_Id ?? d?.id ?? 0),
+                    document_Path:
+                        d?.document_Path ??
+                        d?.Document_Path ??
+                        d?.amstD_DOC_Path ??
+                        d?.AMSTD_DOC_Path ??
+                        d?.documentPath ??
+                        d?.path ??
+                        '',
+                    documentName:
+                        d?.documentName ??
+                        d?.AMSMD_DocumentName ??
+                        d?.amsmD_DocumentName ??
+                        d?.amstD_DOC_Name ??
+                        d?.AMSTD_DOC_Name ??
+                        ''
+                }));
             payload.activities = payload.activities || [];
             payload.sourceDetails = payload.sourceDetails || [];
 
@@ -1790,8 +1886,15 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
                 }
 
                 // 9. BLOOD GROUP
-                const bloodGroup = data.amsT_BloodGroup ?? data.bloodGroup ?? data.blood_Group ?? payload.amsT_BloodGroup;
-                if (bloodGroup) setValue('amsT_BloodGroup', String(bloodGroup));
+                const rawBloodGroup = data.amsT_BloodGroup ?? data.bloodGroup ?? data.blood_Group ?? payload?.amsT_BloodGroup ?? payload?.bloodGroup ?? payload?.blood_Group;
+                if (rawBloodGroup) {
+                    let bg = String(rawBloodGroup).trim();
+                    // Some DBs store 'O+ve' instead of 'O+'
+                    if (bg.endsWith('ve')) {
+                        bg = bg.replace('ve', '');
+                    }
+                    setValue('amsT_BloodGroup', bg);
+                }
 
                 // 10. REFRESH DROPDOWNS & SYNC AUXILIARY STATE
                 try {
@@ -1849,17 +1952,22 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
     const _initializedIdRef = useRef<number | null>(null);
 
     const amsTIdFromRow = rowData?.amsT_Id || rowData?.data?.amsT_Id || rowData?.firstTab?.amsT_Id;
-    const { data: fullFormData, isLoading: isFullFormLoading } = useStudentAdmissionFormById(Number(amsTIdFromRow) || 0);
+    const { data: fullFormData, isLoading: isFullFormLoading, isFetching: isFullFormFetching } = useStudentAdmissionFormById(Number(amsTIdFromRow) || 0);
 
     useEffect(() => {
         const id = amsTIdFromRow;
-        if (!id || !fullFormData || id === _initializedIdRef.current) return;
+        if (!id || !fullFormData) return;
+
+        // Skip initialization if we are currently fetching fresh data from the server (avoids binding stale cached data)
+        if (isFullFormFetching) return;
+
+        if (id === _initializedIdRef.current) return;
 
         _initializedIdRef.current = id;
         // Merge rowData and fullFormData just in case, but use fullFormData as primary
         const dataToInitialize = { ...rowData, ...fullFormData };
         initializeFormData(dataToInitialize);
-    }, [fullFormData, amsTIdFromRow, initializeFormData, rowData]);
+    }, [fullFormData, amsTIdFromRow, initializeFormData, rowData, isFullFormFetching]);
 
     const watchedCasteId = watch('imC_Id' as any);
 
@@ -1910,16 +2018,27 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
 
     const { data: activePreadmission } = useActivePreadmissionDetails(); // For Step 1 Year persistence logic
 
-    // Ensure the academic year from Getdetails is present in react-hook-form state
+    const resolvedAcademicYear = useMemo(
+        () =>
+            resolveAcademicYear({
+                selectedAsmayId: Number(asmaYId) > 0 ? Number(asmaYId) : undefined,
+                academicYearList,
+                admissionDetails
+            }),
+        [asmaYId, academicYearList, admissionDetails]
+    );
+
+    // Ensure the academic year is present in react-hook-form state without overwriting an existing student year
     useEffect(() => {
-        const activeYear =
-            (admissionDetails as any)?.allAcademicYear?.[0] ||
-            (admissionDetails as any)?.academicYearOnLoad?.find((y: any) => y.asmaY_ActiveFlag === 1);
-        if (activeYear) {
-            setValue('asmaY_Year' as any, activeYear.asmaY_Year);
-            setValue('asmaY_Id' as any, activeYear.asmaY_Id);
+        const currentId = Number(getValues('asmaY_Id' as any) ?? 0);
+        const currentYear = getValues('asmaY_Year' as any);
+        if (currentId <= 0 && resolvedAcademicYear.id > 0) {
+            setValue('asmaY_Id' as any, resolvedAcademicYear.id);
         }
-    }, [admissionDetails, setValue]);
+        if (!currentYear && resolvedAcademicYear.year) {
+            setValue('asmaY_Year' as any, resolvedAcademicYear.year);
+        }
+    }, [resolvedAcademicYear, asmaYId, asmaYYear, getValues, setValue]);
 
     // Watch residential pincode and sync to permanent when sameAsResidential is true
     const conPincode = watch('amsT_ConPincode');
@@ -2100,7 +2219,7 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
             const trimmedRegNo = regNo.trim();
             const currentAmsTId = Number(getValues('amsT_Id' as any));
 
-            const response = await getAllAdmissionLists({
+            const response = await getAllAdmissionLists(Number(asmaYId) || 0, {
                 search_query: trimmedRegNo,
                 search_columns: 'registrationNo'
             });
@@ -2151,7 +2270,7 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
             const trimmedAdmissionNo = admissionNo.trim();
             const currentAmsTId = Number(getValues('amsT_Id' as any));
 
-            const response = await getAllAdmissionLists({
+            const response = await getAllAdmissionLists(Number(asmaYId) || 0, {
                 search_query: trimmedAdmissionNo,
                 search_columns: 'admissionNo'
             });
@@ -2230,24 +2349,6 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
                 }
             }
 
-            // ECS conditional: check nested or flat fields
-            if (Number(formData.amsT_ECSFlag ?? getValues('amsT_ECSFlag') ?? 0) === 1) {
-                const ecs = formData.adm_M_Student_ECS ?? {};
-                const flat = formData;
-                const acctNo = String(ecs.asecS_AccountNo ?? flat.asecS_AccountNo ?? getValues('asecS_AccountNo') ?? '').trim();
-                const holder = String(
-                    ecs.asecS_AccountHolderName ?? flat.asecS_AccountHolderName ?? getValues('asecS_AccountHolderName') ?? ''
-                ).trim();
-                const bank = String(ecs.asecS_BankName ?? flat.asecS_BankName ?? getValues('asecS_BankName') ?? '').trim();
-                const type = String(ecs.asecS_AccountType ?? flat.asecS_AccountType ?? getValues('asecS_AccountType') ?? '').trim();
-                const micr = String(ecs.asecS_MICRNo ?? flat.asecS_MICRNo ?? getValues('asecS_MICRNo') ?? '').trim();
-                const branch = String(ecs.asecS_Branch ?? flat.asecS_Branch ?? getValues('asecS_Branch') ?? '').trim();
-                if (!acctNo || !holder || !bank || !type || !micr || !branch) {
-                    toast.error('Please fill all ECS account details');
-                    console.warn('[Admission] saveFirstTab aborted - missing ECS details');
-                    throw new Error('Validation failed: missing ECS details');
-                }
-            }
             // Build payload expected by server for first tab
 
             const payload = {
@@ -2285,7 +2386,9 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
                 amsT_BirthPlace: formData.amsT_BirthPlace ?? '',
                 amsT_BirthCertNO: formData.amsT_BirthCertNO ?? '',
                 amsT_AadharNo: Number(formData.amsT_AadharNo) || 0,
-                amsT_ApparNo: formData.amsT_ApparNo ?? '',
+                amsT_ApparNo: formData.amsT_ApparNo ?? (formData.amsT_APAARId ? String(formData.amsT_APAARId) : ''),
+                amsT_APAARId: Number(formData.amsT_APAARId || formData.amsT_ApparNo || 0) || 0,
+                amsT_PENNo: String(formData.amsT_PENNo ?? getValues('amsT_PENNo') ?? ''),
 
                 amsT_BiometricId: formData.amsT_BiometricId ?? '',
                 amsT_RFCardNo: formData.amsT_RFCardNo ?? '',
@@ -2679,28 +2782,6 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
                     }
                 }
 
-                // Check ECS bank details if ECS flag is checked
-                if (Number(getValues('amsT_ECSFlag') ?? 0) === 1) {
-                    const requiredEcsFields = [
-                        { field: 'asecS_AccountNo', label: 'Account Number' },
-                        { field: 'asecS_AccountHolderName', label: 'Account Holder Name' },
-                        { field: 'asecS_BankName', label: 'Bank Name' },
-                        { field: 'asecS_AccountType', label: 'Account Type' },
-                        { field: 'asecS_MICRNo', label: 'MICR No' },
-                        { field: 'asecS_Branch', label: 'Branch Name' }
-                    ];
-
-                    const missingEcsFields = requiredEcsFields.filter(({ field }) => !String(getValues(field as any) ?? '').trim());
-
-                    if (missingEcsFields.length > 0) {
-                        missingEcsFields.forEach(({ field, label }) => {
-                            setError(field as any, {
-                                type: 'manual',
-                                message: `${label} is required`
-                            });
-                        });
-                    }
-                }
             }
 
             // Check if there are any validation errors (schema AND custom setError)
@@ -3399,6 +3480,8 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
             amsT_BankBranch: '',
             amsT_AadharNo: '',
             amsT_ApparNo: '',
+            amsT_APAARId: 0,
+            amsT_PENNo: '',
             amsT_Sex: '',
             amsT_Date: null,
             amsT_Nationality: 0,
@@ -3894,18 +3977,16 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
             return;
         }
 
-        // Create a local preview URL for the file
-        const localUrl = URL.createObjectURL(file);
-
+        const idNum = Number(amsmD_Id);
         setUploadedDocuments((prev) => {
-            const existingIndex = prev.findIndex((doc) => doc.amsmD_Id === amsmD_Id);
+            const existingIndex = prev.findIndex((doc) => Number(doc.amsmD_Id ?? (doc as any).AMSMD_Id) === idNum);
             const newDoc = {
                 pasrD_Id: 0,
                 pasR_Id: 0,
-                amsmD_Id,
-                document_Path: localUrl,
+                amsmD_Id: idNum,
+                document_Path: '',
                 documentName,
-                isUploading: false,
+                isUploading: true,
                 file
             } as any;
 
@@ -3917,27 +3998,42 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
             return [...prev, newDoc];
         });
 
+        try {
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('SubContainerName', 'preadmission_student_documents');
+
+            const response = await uploadDocument(formData);
+            if (response.success && response.data) {
+                const blobUrl = response.data as string;
+                setUploadedDocuments((prev) =>
+                    prev.map((doc) =>
+                        Number(doc.amsmD_Id ?? (doc as any).AMSMD_Id) === idNum
+                            ? { ...doc, document_Path: blobUrl, isUploading: false }
+                            : doc
+                    )
+                );
+                toast.success(`${documentName} uploaded successfully`);
+            } else {
+                throw new Error(response.message || 'Upload failed');
+            }
+        } catch (err: any) {
+            setUploadedDocuments((prev) =>
+                prev.filter((doc) => Number(doc.amsmD_Id ?? (doc as any).AMSMD_Id) !== idNum)
+            );
+            toast.error(`Failed to upload ${documentName}: ${err.message || 'Upload failed'}`);
+        }
+
         setDocumentErrors((prev) => {
             const copy = { ...prev };
             delete copy[amsmD_Id];
             return copy;
         });
-
-        toast.success(`${documentName} added (will be submitted with final form)`);
     };
 
     const handleDocumentDelete = (amsmD_Id: number, _blobUrl: string, documentName: string) => {
-        // Remove local document entry (no server call)
-        setUploadedDocuments((prev) => {
-            const target = prev.find((d) => d.amsmD_Id === amsmD_Id);
-            if (target?.file && target.document_Path) {
-                try {
-                    URL.revokeObjectURL(target.document_Path);
-                } catch (_) {}
-            }
-            return prev.filter((doc) => doc.amsmD_Id !== amsmD_Id);
-        });
-        // Clear any errors
+        const idNum = Number(amsmD_Id);
+        setUploadedDocuments((prev) => prev.filter((doc) => Number(doc.amsmD_Id ?? (doc as any).AMSMD_Id) !== idNum));
         setDocumentErrors((prev) => {
             const copy = { ...prev };
             delete copy[amsmD_Id];
@@ -4423,7 +4519,8 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
 
         if (sectionData?.data && sectionData.data.length > 0) {
             const firstSection = sectionData.data[0];
-            setValue('asmS_Id', firstSection.asmS_Id);
+            const firstSecId = firstSection?.asmS_Id ?? firstSection?.asms_Id ?? firstSection?.ASMS_Id ?? firstSection?.id ?? 0;
+            setValue('asmS_Id', Number(firstSecId));
         } else {
             setValue('asmS_Id', 0);
         }
@@ -4434,14 +4531,21 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
         setSubmittingFinal(true);
         try {
             // Ensure mandatory documents are uploaded
-            const missingMandatoryDocs = masterDocuments.filter(
-                (doc: any) =>
-                    doc.amsmD_FLAG &&
-                    !uploadedDocuments.some((uploaded: any) => uploaded.amsmD_Id === doc.amsmD_Id && uploaded.document_Path)
-            );
+            const missingMandatoryDocs = masterDocuments.filter((doc: any) => {
+                const mId = Number(doc.amsmD_Id ?? doc.AMSMD_Id);
+                const isMandatory = doc.amsmD_FLAG ?? doc.AMSMD_FLAG;
+                return (
+                    isMandatory &&
+                    !uploadedDocuments.some(
+                        (uploaded: any) =>
+                            Number(uploaded.amsmD_Id ?? uploaded.AMSMD_Id) === mId &&
+                            Boolean(uploaded.document_Path || uploaded.Document_Path)
+                    )
+                );
+            });
 
             if (missingMandatoryDocs.length > 0) {
-                const missingNames = missingMandatoryDocs.map((d: any) => d.amsmD_DocumentName).join(', ');
+                const missingNames = missingMandatoryDocs.map((d: any) => d.amsmD_DocumentName || d.AMSMD_DocumentName).join(', ');
                 toast.error(`Please upload the following mandatory documents: ${missingNames}`);
                 setSubmittingFinal(false);
                 return;
@@ -4486,6 +4590,16 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
                 'MotherSignatureUrl',
                 !motherSignature?.file ? motherSignature?.path || findUploadedPath('mothersignature') || '' : ''
             );
+
+            // Append DocumentListJson for backend SaveLastTabAsync
+            const documentListPayload = uploadedDocuments
+                .filter((d: any) => Boolean(d.document_Path || d.Document_Path))
+                .map((d: any) => ({
+                    AMSMD_Id: Number(d.amsmD_Id ?? d.AMSMD_Id),
+                    AMSMD_DocumentName: d.documentName || d.AMSMD_DocumentName || '',
+                    Document_Path: d.document_Path || d.Document_Path || ''
+                }));
+            fd.append('DocumentListJson', JSON.stringify(documentListPayload));
 
             // Call API with FormData
             const response = await saveFinalTabApi(fd as any);
@@ -4691,13 +4805,11 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
                                                         required
                                                         id='academic_year'
                                                         placeholder='Academic Year'
-                                                        value={
-                                                            (admissionDetails as any)?.allAcademicYear?.[0]?.asmaY_Year ||
-                                                            (admissionDetails as any)?.academicYearOnLoad?.[0]?.asmaY_Year ||
-                                                            ''
-                                                        }
+                                                        value={asmaYYear || resolvedAcademicYear.year || ''}
                                                         className='font-semibold'
+                                                        inputClassName='cursor-not-allowed bg-muted text-muted-foreground opacity-80'
                                                         disabled
+                                                        readOnly
                                                     />
                                                     <InputText
                                                         label='Registration No'
@@ -4760,13 +4872,19 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
                                                                                 Error loading classes
                                                                             </SelectItem>
                                                                         ) : admissionClass?.data && admissionClass.data.length > 0 ? (
-                                                                            admissionClass.data.map((classItem: any) => (
-                                                                                <SelectItem
-                                                                                    key={classItem.asmcL_Id}
-                                                                                    value={classItem.asmcL_Id.toString()}>
-                                                                                    {classItem.asmcL_ClassName}
-                                                                                </SelectItem>
-                                                                            ))
+                                                                            admissionClass.data
+                                                                                .filter((classItem: any) => (classItem?.asmcL_Id ?? classItem?.asmcl_Id ?? classItem?.ASMCL_Id ?? classItem?.id) != null)
+                                                                                .map((classItem: any) => {
+                                                                                    const clsId = classItem.asmcL_Id ?? classItem.asmcl_Id ?? classItem.ASMCL_Id ?? classItem.id;
+                                                                                    const clsName = classItem.asmcL_ClassName ?? classItem.asmcl_ClassName ?? classItem.ASMCL_ClassName ?? '';
+                                                                                    return (
+                                                                                        <SelectItem
+                                                                                            key={clsId}
+                                                                                            value={String(clsId)}>
+                                                                                            {clsName}
+                                                                                        </SelectItem>
+                                                                                    );
+                                                                                })
                                                                         ) : (
                                                                             <SelectItem value='0' disabled>
                                                                                 No classes available
@@ -4919,13 +5037,19 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
                                                                                 Error loading religions
                                                                             </SelectItem>
                                                                         ) : (
-                                                                            religion?.data?.map((item: any) => (
-                                                                                <SelectItem
-                                                                                    key={item.ivrmmR_Id}
-                                                                                    value={item.ivrmmR_Id.toString()}>
-                                                                                    {item.ivrmmR_ReligionName || item.ivrmmR_Name}
-                                                                                </SelectItem>
-                                                                            ))
+                                                                            religion?.data
+                                                                                ?.filter((item: any) => (item?.ivrmmR_Id ?? item?.ivrmmr_Id ?? item?.IVRMMR_Id ?? item?.id) != null)
+                                                                                .map((item: any) => {
+                                                                                    const relId = item.ivrmmR_Id ?? item.ivrmmr_Id ?? item.IVRMMR_Id ?? item.id;
+                                                                                    const relName = item.ivrmmR_ReligionName ?? item.ivrmmr_ReligionName ?? item.ivrmmR_Name ?? item.IVRMMR_Name ?? '';
+                                                                                    return (
+                                                                                        <SelectItem
+                                                                                            key={relId}
+                                                                                            value={String(relId)}>
+                                                                                            {relName}
+                                                                                        </SelectItem>
+                                                                                    );
+                                                                                })
                                                                         )}
                                                                     </SelectContent>
                                                                 </Select>
@@ -4963,13 +5087,19 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
                                                                                 Error loading countries
                                                                             </SelectItem>
                                                                         ) : (
-                                                                            country?.data?.map((item: any) => (
-                                                                                <SelectItem
-                                                                                    key={item.ivrmmC_Id}
-                                                                                    value={item.ivrmmC_Id.toString()}>
-                                                                                    {item.ivrmmC_CountryName}
-                                                                                </SelectItem>
-                                                                            ))
+                                                                            country?.data
+                                                                                ?.filter((item: any) => (item?.ivrmmC_Id ?? item?.ivrmmc_Id ?? item?.IVRMMC_Id ?? item?.id) != null)
+                                                                                .map((item: any) => {
+                                                                                    const cId = item.ivrmmC_Id ?? item.ivrmmc_Id ?? item.IVRMMC_Id ?? item.id;
+                                                                                    const cName = item.ivrmmC_CountryName ?? item.ivrmmc_CountryName ?? item.IVRMMC_CountryName ?? '';
+                                                                                    return (
+                                                                                        <SelectItem
+                                                                                            key={cId}
+                                                                                            value={String(cId)}>
+                                                                                            {cName}
+                                                                                        </SelectItem>
+                                                                                    );
+                                                                                })
                                                                         )}
                                                                     </SelectContent>
                                                                 </Select>
@@ -5007,13 +5137,19 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
                                                                                 Error loading states
                                                                             </SelectItem>
                                                                         ) : studentState?.data && studentState.data.length > 0 ? (
-                                                                            studentState.data.map((item: any) => (
-                                                                                <SelectItem
-                                                                                    key={item.ivrmmS_Id}
-                                                                                    value={item.ivrmmS_Id.toString()}>
-                                                                                    {item.ivrmmS_Name}
-                                                                                </SelectItem>
-                                                                            ))
+                                                                            studentState.data
+                                                                                .filter((item: any) => (item?.ivrmmS_Id ?? item?.ivrmms_Id ?? item?.IVRMMS_Id ?? item?.id) != null)
+                                                                                .map((item: any) => {
+                                                                                    const sId = item.ivrmmS_Id ?? item.ivrmms_Id ?? item.IVRMMS_Id ?? item.id;
+                                                                                    const sName = item.ivrmmS_Name ?? item.ivrmms_Name ?? item.IVRMMS_Name ?? '';
+                                                                                    return (
+                                                                                        <SelectItem
+                                                                                            key={sId}
+                                                                                            value={String(sId)}>
+                                                                                            {sName}
+                                                                                        </SelectItem>
+                                                                                    );
+                                                                                })
                                                                         ) : (
                                                                             <SelectItem value='0' disabled>
                                                                                 No states available
@@ -5050,13 +5186,19 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
                                                                         />
                                                                     </SelectTrigger>
                                                                     <SelectContent>
-                                                                        {(casteCategoryData as any)?.data?.map((item: any) => (
-                                                                            <SelectItem
-                                                                                key={item.imcC_Id || item.imCC_Id}
-                                                                                value={(item.imcC_Id || item.imCC_Id).toString()}>
-                                                                                {item.imcC_CategoryName || item.imcC_CategoryName}
-                                                                            </SelectItem>
-                                                                        ))}
+                                                                        {(casteCategoryData as any)?.data
+                                                                            ?.filter((item: any) => (item?.imcC_Id ?? item?.imCC_Id ?? item?.imcc_Id ?? item?.IMCC_Id ?? item?.id) != null)
+                                                                            .map((item: any) => {
+                                                                                const catId = item.imcC_Id ?? item.imCC_Id ?? item.imcc_Id ?? item.IMCC_Id ?? item.id;
+                                                                                const catName = item.imcC_CategoryName ?? item.imcc_CategoryName ?? item.IMCC_CategoryName ?? '';
+                                                                                return (
+                                                                                    <SelectItem
+                                                                                        key={catId}
+                                                                                        value={String(catId)}>
+                                                                                        {catName}
+                                                                                    </SelectItem>
+                                                                                );
+                                                                            })}
                                                                     </SelectContent>
                                                                 </Select>
                                                             )}
@@ -5089,11 +5231,17 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
                                                                         />
                                                                     </SelectTrigger>
                                                                     <SelectContent>
-                                                                        {availableCastes?.map((item: any) => (
-                                                                            <SelectItem key={item.imC_Id} value={item.imC_Id.toString()}>
-                                                                                {item.imC_CasteName}
-                                                                            </SelectItem>
-                                                                        ))}
+                                                                        {availableCastes
+                                                                            ?.filter((item: any) => (item?.imC_Id ?? item?.imc_Id ?? item?.IMC_Id ?? item?.id) != null)
+                                                                            .map((item: any) => {
+                                                                                const casteId = item.imC_Id ?? item.imc_Id ?? item.IMC_Id ?? item.id;
+                                                                                const casteName = item.imC_CasteName ?? item.imc_CasteName ?? item.IMC_CasteName ?? '';
+                                                                                return (
+                                                                                    <SelectItem key={casteId} value={String(casteId)}>
+                                                                                        {casteName}
+                                                                                    </SelectItem>
+                                                                                );
+                                                                            })}
                                                                     </SelectContent>
                                                                 </Select>
                                                             )}
@@ -5218,14 +5366,33 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
                                                                             <SelectItem value='error' disabled>
                                                                                 Error loading sections
                                                                             </SelectItem>
-                                                                        ) : sectionData?.data && sectionData.data.length > 0 ? (
-                                                                            sectionData.data.map((section: any) => (
-                                                                                <SelectItem
-                                                                                    key={section.asmS_Id}
-                                                                                    value={section.asmS_Id.toString()}>
-                                                                                    {section.asmC_SectionName}
-                                                                                </SelectItem>
-                                                                            ))
+                                                                        ) : Array.isArray(sectionData?.data) && sectionData.data.length > 0 ? (
+                                                                            sectionData.data
+                                                                                .filter(
+                                                                                    (section: any) =>
+                                                                                        (section?.asmS_Id ??
+                                                                                            section?.asms_Id ??
+                                                                                            section?.ASMS_Id ??
+                                                                                            section?.id) != null
+                                                                                )
+                                                                                .map((section: any) => {
+                                                                                    const secId =
+                                                                                        section.asmS_Id ??
+                                                                                        section.asms_Id ??
+                                                                                        section.ASMS_Id ??
+                                                                                        section.id;
+                                                                                    const secName =
+                                                                                        section.asmC_SectionName ??
+                                                                                        section.asmc_SectionName ??
+                                                                                        section.ASMC_SectionName ??
+                                                                                        section.sectionName ??
+                                                                                        '';
+                                                                                    return (
+                                                                                        <SelectItem key={secId} value={String(secId)}>
+                                                                                            {secName}
+                                                                                        </SelectItem>
+                                                                                    );
+                                                                                })
                                                                         ) : (
                                                                             <SelectItem value='0' disabled>
                                                                                 No sections available
@@ -5384,7 +5551,6 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
                                                             control={control}
                                                             render={({ field }) => (
                                                                 <Select
-                                                                    key={field.value || 'empty'}
                                                                     onValueChange={(value) => field.onChange(value)}
                                                                     value={field.value?.toString() || ''}>
                                                                     <SelectTrigger>
@@ -5407,7 +5573,6 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
                                                             control={control}
                                                             render={({ field }) => (
                                                                 <Select
-                                                                    key={field.value || 'empty'}
                                                                     onValueChange={(value) => field.onChange(value)}
                                                                     value={field.value || ''}>
                                                                     <SelectTrigger>
@@ -5718,7 +5883,7 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
                                     </div>
                                 )}
                                 {/* Step 2: Address Information */}
-                                {currentStep === 2 && (
+                                {currentStep === 2 ? (
                                     <div className='card-box'>
                                         <div className='space-y-6'>
                                             <div>
@@ -6129,7 +6294,7 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
                                             </div>
                                         </div>
                                     </div>
-                                )}
+                                ) : null}
 
                                 {/* Step 3: Parents Information */}
                                 {currentStep === 3 && (
@@ -8852,13 +9017,19 @@ export default function UpdateStudentAdmissionForm({ onSuccess, className = '', 
                                                                                 Error loading
                                                                             </SelectItem>
                                                                         ) : (
-                                                                            country?.data?.map((item: any) => (
-                                                                                <SelectItem
-                                                                                    key={item.ivrmmC_Id}
-                                                                                    value={item.ivrmmC_Id.toString()}>
-                                                                                    {item.ivrmmC_CountryName}
-                                                                                </SelectItem>
-                                                                            ))
+                                                                            country?.data
+                                                                                ?.filter((item: any) => (item?.ivrmmC_Id ?? item?.ivrmmc_Id ?? item?.IVRMMC_Id ?? item?.id) != null)
+                                                                                .map((item: any) => {
+                                                                                    const cId = item.ivrmmC_Id ?? item.ivrmmc_Id ?? item.IVRMMC_Id ?? item.id;
+                                                                                    const cName = item.ivrmmC_CountryName ?? item.ivrmmc_CountryName ?? item.IVRMMC_CountryName ?? '';
+                                                                                    return (
+                                                                                        <SelectItem
+                                                                                            key={cId}
+                                                                                            value={String(cId)}>
+                                                                                            {cName}
+                                                                                        </SelectItem>
+                                                                                    );
+                                                                                })
                                                                         )}
                                                                     </SelectContent>
                                                                 </Select>

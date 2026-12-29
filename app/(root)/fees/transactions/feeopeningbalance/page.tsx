@@ -1,15 +1,15 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { GenericDataTable, useDataTableProps } from '@/components/ui/data-table/generic-data-table';
 import { CollapsibleSection } from '@/components/ui/form/collapsible-section';
 import { FormProvider, useFormContext } from '@/components/ui/form/form-provider';
 import { Label } from '@/components/ui/label';
+import { MSDataTable } from '@/components/ui/ms-data-table/MS_data-table';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useFeeOpeningBalanceList, useFeeOpeningPDAList, useopeningacademicyerdropdowndatafee } from '@/hooks/fees/useTrasactions';
 import { Plus, X } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import AddFeeOpeningBalanceForm from './_components/add-form';
 import DeleteOpeningBalanceForm from './_components/delete-form';
 
@@ -30,17 +30,34 @@ export default function FeeOpeningBalancePage() {
 
     const [selectedAsmayId, setSelectedAsmayId] = useState<number | null>(null);
     const [activeTab, setActiveTab] = useState<'Fee' | 'PDA'>('Fee');
+    const [knownTotals, setKnownTotals] = useState<Record<string, number>>({});
 
     const { data: academicYearData, isLoading: loadingYears } = useopeningacademicyerdropdowndatafee();
 
     // Memoize searchParams to prevent infinite loop
     const searchParamsString = useMemo(() => searchParams?.toString() || '', [searchParams]);
-    const memoizedSearchParams = useMemo(() => searchParams, [searchParamsString]);
 
-    // Prepare API params
+    const totalCacheKey = useMemo(() => {
+        const params = new URLSearchParams(searchParamsString);
+        const searchQuery = params.get('search_query') || '';
+        const searchColumns = params.get('search_columns') || '';
+        return `${selectedAsmayId ?? 0}_${activeTab}_${searchQuery}_${searchColumns}`;
+    }, [selectedAsmayId, activeTab, searchParamsString]);
+
+    // Cap page_size to known total on page 1 so oversized page sizes don't cause empty backend responses
     const apiSearchParams = useMemo(() => {
-        return searchParams ? Object.fromEntries(searchParams.entries()) : {};
-    }, [searchParamsString]);
+        const params = new URLSearchParams(searchParamsString);
+        const entries = Object.fromEntries(params.entries());
+        const requestedPage = Number(entries.page) || 1;
+        const requestedPageSize = Number(entries.page_size) || 10;
+        const knownTotal = knownTotals[totalCacheKey];
+
+        if (requestedPage === 1 && typeof knownTotal === 'number' && knownTotal > 0 && requestedPageSize > knownTotal) {
+            entries.page_size = String(knownTotal);
+        }
+
+        return entries;
+    }, [searchParamsString, knownTotals, totalCacheKey]);
 
     const {
         data: feeResponse,
@@ -56,15 +73,41 @@ export default function FeeOpeningBalancePage() {
         isFetching: isPdaFetching
     } = useFeeOpeningPDAList(selectedAsmayId || 0, apiSearchParams as any);
 
-    const feeData: OpeningBalanceRow[] = (feeResponse as ApiResponse<OpeningBalanceRow[]>)?.data ?? [];
-    const pdaData: OpeningBalanceRow[] = (pdaResponse as ApiResponse<OpeningBalanceRow[]>)?.data ?? [];
-
-    const totalFeeRecords = (feeResponse as ApiResponse<OpeningBalanceRow[]>)?.total ?? 0;
-    const totalPdaRecords = (pdaResponse as ApiResponse<OpeningBalanceRow[]>)?.total ?? 0;
-    const totalRecords = activeTab === 'Fee' ? totalFeeRecords : totalPdaRecords;
-
+    const activeResponse = (activeTab === 'Fee' ? feeResponse : pdaResponse) as ApiResponse<OpeningBalanceRow[]> | undefined;
     const isLoading = activeTab === 'Fee' ? feeLoading || isFeeFetching : pdaLoading || isPdaFetching;
-    const tableData: OpeningBalanceRow[] = activeTab === 'Fee' ? feeData : pdaData;
+
+    useEffect(() => {
+        if (isLoading || !selectedAsmayId) return;
+        const total = activeResponse?.total;
+        if (typeof total === 'number' && total > 0) {
+            setKnownTotals((prev) => (prev[totalCacheKey] === total ? prev : { ...prev, [totalCacheKey]: total }));
+        }
+    }, [isLoading, selectedAsmayId, activeResponse?.total, totalCacheKey]);
+
+    const resetPageQuery = useCallback(() => {
+        const params = new URLSearchParams(searchParamsString);
+        if (params.has('page')) {
+            params.delete('page');
+            const query = params.toString();
+            router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+        }
+    }, [searchParamsString, router, pathname]);
+
+    const handleAcademicYearChange = useCallback(
+        (id: number | null) => {
+            setSelectedAsmayId(id);
+            resetPageQuery();
+        },
+        [resetPageQuery]
+    );
+
+    const handleTabChange = useCallback(
+        (tab: 'Fee' | 'PDA') => {
+            setActiveTab(tab);
+            resetPageQuery();
+        },
+        [resetPageQuery]
+    );
 
     const refetchAll = useCallback(() => {
         if (activeTab === 'Fee') {
@@ -74,43 +117,18 @@ export default function FeeOpeningBalancePage() {
         }
     }, [activeTab, refetchFee, refetchPDA]);
 
-    // Handle page change from the table
-    const handlePageChange = useCallback(
-        (newPage: number) => {
-            const params = new URLSearchParams(searchParams?.toString());
-            params.set('page', newPage.toString());
-            router.push(`${pathname}?${params.toString()}`, { scroll: false });
-        },
-        [searchParams, router, pathname]
-    );
-
-    // Handle page size change
-    const handlePageSizeChange = useCallback(
-        (newPageSize: number) => {
-            const params = new URLSearchParams(searchParams?.toString());
-            params.set('pageSize', newPageSize.toString());
-            params.set('page', '1'); // Reset to first page
-            router.push(`${pathname}?${params.toString()}`, { scroll: false });
-        },
-        [searchParams, router, pathname]
-    );
-
     return (
         <FormProvider<OpeningBalanceRow>>
             <PageContent
                 selectedAsmayId={selectedAsmayId}
-                setSelectedAsmayId={setSelectedAsmayId}
+                setSelectedAsmayId={handleAcademicYearChange}
                 academicYearData={academicYearData}
                 loadingYears={loadingYears}
                 activeTab={activeTab}
-                setActiveTab={setActiveTab}
-                tableData={tableData}
-                totalRecords={totalRecords}
+                setActiveTab={handleTabChange}
+                activeResponse={activeResponse}
                 isLoading={isLoading}
                 refetchAll={refetchAll}
-                searchParams={memoizedSearchParams}
-                onPageChange={handlePageChange}
-                onPageSizeChange={handlePageSizeChange}
             />
         </FormProvider>
     );
@@ -123,13 +141,9 @@ function PageContent({
     loadingYears,
     activeTab,
     setActiveTab,
-    tableData,
-    totalRecords,
+    activeResponse,
     isLoading,
-    refetchAll,
-    searchParams,
-    onPageChange,
-    onPageSizeChange
+    refetchAll
 }: {
     selectedAsmayId: number | null;
     setSelectedAsmayId: (id: number | null) => void;
@@ -137,28 +151,14 @@ function PageContent({
     loadingYears: boolean;
     activeTab: 'Fee' | 'PDA';
     setActiveTab: (tab: 'Fee' | 'PDA') => void;
-    tableData: OpeningBalanceRow[];
-    totalRecords: number;
+    activeResponse: ApiResponse<OpeningBalanceRow[]> | undefined;
     isLoading: boolean;
     refetchAll: () => void;
-    searchParams: ReturnType<typeof useSearchParams>;
-    onPageChange: (page: number) => void;
-    onPageSizeChange: (pageSize: number) => void;
 }) {
     const { openAddForm } = useFormContext<OpeningBalanceRow>();
 
-    // Get current page and pageSize from URL
-    const currentPage = Number(searchParams?.get('page')) || 1;
-    const currentPageSize = Number(searchParams?.get('pageSize')) || 10;
-
-    // Use data table props
-    const tableProps = useDataTableProps({
-        data: tableData,
-        totalItems: totalRecords,
-        searchParams,
-        onPageChange,
-        onPageSizeChange
-    });
+    const tableData = Array.isArray(activeResponse?.data) ? activeResponse.data : [];
+    const totalRecords = activeResponse?.total ?? tableData.length ?? 0;
 
     return (
         <div className='min-h-screen bg-gray-50'>
@@ -222,8 +222,9 @@ function PageContent({
                             </p>
                         </div>
                     ) : (
-                        <GenericDataTable<OpeningBalanceRow>
-                            {...tableProps}
+                        <MSDataTable<OpeningBalanceRow>
+                            data={tableData}
+                            totalItems={totalRecords}
                             columns={openingBalanceColumns}
                             isLoading={isLoading}
                             columnPinning={{ right: ['actions'] }}

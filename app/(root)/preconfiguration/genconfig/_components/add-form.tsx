@@ -8,26 +8,73 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
 import { useGetGeneralConfigurationEdit, useSaveGeneralConfiguration } from '@/hooks/preconfiguration/useGeneralConfig';
-import type { IPageList, IUsernameArray } from '@/types/preconfiguration/general-config';
+import type { IGeneralConfiguration,IPageList, IUsernameArray } from '@/types/preconfiguration/general-config';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Plus, Trash2 } from 'lucide-react';
 import type React from 'react';
 import { useEffect, useState } from 'react';
 import { useFieldArray, useForm } from 'react-hook-form';
+import { toast } from 'sonner';
 import { useConfigStore } from './genconfig-store';
 import { type GenConfigFormValues, genConfigSchema } from './schema';
+import { FormProvider, useFormContext } from '@/components/ui/form/form-provider';
 
 interface GenConfigAddFormProps {
     pagelist: IPageList[];
     usernamearray: IUsernameArray[];
 }
 
+const booleanFields = new Set([
+    'IVRMGC_MobileValOTPFlag',
+    'IVRMGC_emailValOTPFlag',
+    'IVRMGC_EnableQRCodeFlg',
+    'IVRMGC_EnableWhatsappFlg',
+    'IVRMGC_SMSActiveFlag',
+    'IVRMGC_EmailActiveFlag',
+    'IVRMGC_ComTrasaNoFlag',
+    'IVRMGC_SCActive',
+    'IVRMGC_FPActive',
+    'IVRMGC_OnlineFPActive',
+    'IVRMGC_FaceReaderActive',
+    'IVRMGC_DefaultStudentSelection',
+    'IVRMGC_TransportRequired',
+    'IVRMGC_AdmnoColumnDisplay',
+    'IVRMGC_CatLogoFlg',
+    'IVRMGC_SportsPointsDropdownFlg',
+    'IVRMGC_EnableSUBTSTUIntFlg',
+    'IVRMGC_EnableSTSUBTIntFlg',
+    'IVRMGC_EnableCTSTIntFlg',
+    'IVRMGC_EnableSTCTIntFlg',
+    'IVRMGC_EnableHODSTIntFlg',
+    'IVRMGC_EnableSTHODIntFlg',
+    'IVRMGC_EnablePrincipalSTIntFlg',
+    'IVRMGC_EnableSTPrincipalIntFlg',
+    'IVRMGC_EnableASSTIntFlg',
+    'IVRMGC_EnableSTASIntFlg',
+    'IVRMGC_EnableECSTIntFlg',
+    'IVRMGC_EnableSTECIntFlg',
+    'IVRMGC_GMRDTOALLFlg',
+    'IVRMGC_EnableStaffwiseIntFlg',
+    'IVRMGC_StudentDataChangeAlertFlg',
+    'IVRMGC_AttendanceShortageAlertFlg',
+    'IVRMGC_StudentLoginCred',
+    'IVRMGC_FatherLoginCred',
+    'IVRMGC_MotherLoginCred',
+    'IVRMGC_GuardianLoginCred',
+    'IVRMGC_AutoCreateStudentCredFlg'
+]);
+
+const toBoolean = (value: unknown) => value === true || value === 1 || value === '1' || value === 'true';
+
 export default function GenConfigAddForm({ pagelist, usernamearray }: GenConfigAddFormProps) {
     const { editId, setEditId } = useConfigStore();
     const saveMutation = useSaveGeneralConfiguration();
     const { data: editData } = useGetGeneralConfigurationEdit(editId as number);
+    console.log('editData', editData);
 
+    const { closeAddForm, closeEditForm } = useFormContext<IGeneralConfiguration>();
     const form = useForm<GenConfigFormValues>({
         resolver: zodResolver(genConfigSchema),
         defaultValues: {
@@ -99,8 +146,8 @@ export default function GenConfigAddForm({ pagelist, usernamearray }: GenConfigA
             IVRMGC_ReminderDays: '',
             IVRMGC_ClassCapacity: '',
             IVRMGC_SectionCapacity: '',
-            IVRMGC_SCLockingPeriod: '',
-            IVRMGC_FPLockingPeriod: '',
+            IVRMGC_SCLockingPeriod: 0,
+            IVRMGC_FPLockingPeriod: 0,
             IVRMGC_Disclaimer: '',
             IVRMGC_Classwise_Payment: '',
             IVRMGC_APIOrSMTPFlg: '',
@@ -140,7 +187,7 @@ export default function GenConfigAddForm({ pagelist, usernamearray }: GenConfigA
     });
 
     useEffect(() => {
-        if (editData && editData.mstConfigList && editData.mstConfigList.length > 0) {
+        if (editData?.mstConfigList && editData.mstConfigList.length > 0) {
             const config = editData.mstConfigList[0];
 
             const mappedConfig: any = {};
@@ -153,6 +200,14 @@ export default function GenConfigAddForm({ pagelist, usernamearray }: GenConfigA
                     mappedConfig[key] = configRecord[key];
                 }
             });
+            booleanFields.forEach((field) => {
+                if (field in mappedConfig) {
+                    mappedConfig[field] = toBoolean(mappedConfig[field]);
+                }
+            });
+            if (mappedConfig.IVRMGC_Classwise_Payment != null) {
+                mappedConfig.IVRMGC_Classwise_Payment = mappedConfig.IVRMGC_Classwise_Payment.toString();
+            }
 
             const otpMobileNo = config.ivrmgC_OTPMobileNo;
 
@@ -164,7 +219,6 @@ export default function GenConfigAddForm({ pagelist, usernamearray }: GenConfigA
                 IVRMGC_ReminderDays: config.ivrmgC_ReminderDays?.toString() || '',
                 IVRMGC_ClassCapacity: config.ivrmgC_ClassCapacity?.toString() || '',
                 IVRMGC_SectionCapacity: config.ivrmgC_SectionCapacity?.toString() || '',
-                IVRMGC_Classwise_Payment: config.ivrmgC_Classwise_Payment?.toString() || '',
                 IVRMGC_AdmNo_RegNo_RollNo_DefaultFlag: config.ivrmgC_AdmNo_RegNo_RollNo_DefaultFlag?.toString() || '',
                 IVRMGC_APIOrSMTPFlg: config.ivrmgC_APIOrSMTPFlg || '',
                 IVRMGC_PortNo: config.ivrmgC_PortNo?.toString() || '',
@@ -172,8 +226,8 @@ export default function GenConfigAddForm({ pagelist, usernamearray }: GenConfigA
                 IVRMGC_StudentDataChangeAlertDays: config.ivrmgC_StudentDataChangeAlertDays?.toString() || '',
                 IVRMGC_PasswordExpiryDuration: config.ivrmgC_PasswordExpiryDuration?.toString() || '',
                 IVRMGC_AttShortageAlertDays: config.ivrmgC_AttShortageAlertDays?.toString() || '',
-                regno: config.ivrmgC_RegnoColumnDisplay || false,
-                rolno: config.ivrmgC_RollnoColumnDisplay || false
+                regno: toBoolean(config.ivrmgC_RegnoColumnDisplay),
+                rolno: toBoolean(config.ivrmgC_RollnoColumnDisplay)
             } as any);
 
             if (editData.usernamearray && editData.usernamearray.length > 0) {
@@ -284,11 +338,11 @@ export default function GenConfigAddForm({ pagelist, usernamearray }: GenConfigA
             ivrmgC_AttendanceShortageAlertFlg: values.IVRMGC_AttendanceShortageAlertFlg,
             ivrmgC_AttShortageAlertDays: Number(values.IVRMGC_AttShortageAlertDays) || 0,
             ivrmgC_AttendanceShortagePercent: 75,
-            ivrmgC_StudentLoginCred: values.IVRMGC_StudentLoginCred ? 1 : 0,
-            ivrmgC_FatherLoginCred: values.IVRMGC_FatherLoginCred ? 1 : 0,
-            ivrmgC_MotherLoginCred: values.IVRMGC_MotherLoginCred ? 1 : 0,
-            ivrmgC_GuardianLoginCred: values.IVRMGC_GuardianLoginCred ? 1 : 0,
-            ivrmgC_AutoCreateStudentCredFlg: autoCreateCred ? 1 : 0,
+            ivrmgC_StudentLoginCred: values.IVRMGC_StudentLoginCred ? true : false,
+            ivrmgC_FatherLoginCred: values.IVRMGC_FatherLoginCred ? true : false,
+            ivrmgC_MotherLoginCred: values.IVRMGC_MotherLoginCred ? true : false,
+            ivrmgC_GuardianLoginCred: values.IVRMGC_GuardianLoginCred ? true : false,
+            ivrmgC_AutoCreateStudentCredFlg: autoCreateCred ? true : false,
             ivrmgC_UserNameOptionsFlg: values.IVRMGC_UserNameOptionsFlg || 'Custom',
             ivrmgC_EnableSUBTSTUIntFlg: values.IVRMGC_EnableSUBTSTUIntFlg,
             ivrmgC_EnableSTSUBTIntFlg: values.IVRMGC_EnableSTSUBTIntFlg,
@@ -320,7 +374,25 @@ export default function GenConfigAddForm({ pagelist, usernamearray }: GenConfigA
                       }))
                     : []
         };
-        saveMutation.mutate(payload);
+
+        console.log('Payload to be sent:', payload);
+        saveMutation.mutate(payload, {
+            onSuccess: () => {
+                setEditId(null);
+                if (editId) {
+                    closeEditForm();
+                } else {
+                    closeAddForm();
+                }
+            }
+        });
+    };
+
+    const onInvalid = (validationErrors: any) => {
+        const firstError = Object.values(validationErrors).find(
+            (error: any) => typeof error?.message === 'string'
+        ) as { message: string } | undefined;
+        toast.error(firstError?.message || 'Please complete all required fields before saving');
     };
 
     const handleClear = () => {
@@ -371,7 +443,7 @@ export default function GenConfigAddForm({ pagelist, usernamearray }: GenConfigA
             </CardHeader>
             <CardContent className='pt-6'>
                 <Form {...form}>
-                    <form onSubmit={handleSubmit(onSubmit)} className='space-y-8'>
+                    <form onSubmit={handleSubmit(onSubmit, onInvalid)} className='space-y-8'>
                         <div className='grid grid-cols-1 items-start gap-6 md:grid-cols-2'>
                             {/* Left Column */}
                             <div className='space-y-6'>
@@ -406,7 +478,16 @@ export default function GenConfigAddForm({ pagelist, usernamearray }: GenConfigA
                                                 <Label>
                                                     Mobile No. For OTP <span className='text-destructive'>*</span>
                                                 </Label>
-                                                <Input {...register('IVRMGC_OTPMobileNo')} maxLength={10} />
+                                                <Input
+                                                    {...register('IVRMGC_OTPMobileNo', {
+                                                        onChange: (e) => {
+                                                            e.target.value = e.target.value.replace(/\D/g, '');
+                                                        },
+                                                    })}
+                                                    maxLength={10}
+                                                    inputMode='numeric'
+                                                    pattern='[0-9]*'
+                                                />
                                                 {errors.IVRMGC_OTPMobileNo && (
                                                     <p className='text-destructive text-sm'>{errors.IVRMGC_OTPMobileNo.message}</p>
                                                 )}
@@ -684,7 +765,7 @@ export default function GenConfigAddForm({ pagelist, usernamearray }: GenConfigA
                                                     {field.required && <span className='text-destructive'>*</span>}
                                                 </Label>
                                                 <div className='col-span-2 space-y-1'>
-                                                    <Input {...register(field.name as any)} type='number' min='1' max='15' />
+                                                    <Input {...register(field.name as any)} type='number' min='0' max='200' />
                                                     {errors[field.name as keyof GenConfigFormValues] && (
                                                         <p className='text-destructive text-xs'>
                                                             {errors[field.name as keyof GenConfigFormValues]?.message as string}
@@ -705,13 +786,13 @@ export default function GenConfigAddForm({ pagelist, usernamearray }: GenConfigA
                                         <div className='grid grid-cols-3 items-center gap-4'>
                                             <Label className='text-right'>SC Locking Period:</Label>
                                             <div className='col-span-2'>
-                                                <Input {...register('IVRMGC_SCLockingPeriod')} type='number' min='1' max='15' />
+                                                <Input {...register('IVRMGC_SCLockingPeriod')} type='number' min='0' max='200' />
                                             </div>
                                         </div>
                                         <div className='grid grid-cols-3 items-center gap-4'>
                                             <Label className='text-right'>FP Locking Period:</Label>
                                             <div className='col-span-2'>
-                                                <Input {...register('IVRMGC_FPLockingPeriod')} type='number' min='1' max='15' />
+                                                <Input {...register('IVRMGC_FPLockingPeriod')} type='number' min='0' max='200' />
                                             </div>
                                         </div>
                                         <div className='grid grid-cols-3 items-center gap-4'>
@@ -1068,7 +1149,7 @@ export default function GenConfigAddForm({ pagelist, usernamearray }: GenConfigA
                                     </div>
                                     <div className='space-y-2'>
                                         <Label>Alert Days:</Label>
-                                        <Input {...register('IVRMGC_AttShortageAlertDays')} type='number' min='1' maxLength={3} />
+                                        <Input {...register('IVRMGC_AttShortageAlertDays')} type='number' min='0' maxLength={3} />
                                     </div>
                                 </CardContent>
                             </Card>
@@ -1080,8 +1161,8 @@ export default function GenConfigAddForm({ pagelist, usernamearray }: GenConfigA
                                 <CardTitle className='text-base text-primary'>Pagewise Content</CardTitle>
                             </CardHeader>
                             <CardContent className='space-y-4'>
-                                <div className='flex flex-col items-end gap-4 rounded border bg-slate-50 p-4 md:flex-row'>
-                                    <div className='w-full flex-1 space-y-2'>
+                                <div className='grid grid-cols-1 items-start gap-4 rounded border bg-slate-50 p-4 md:grid-cols-2'>
+                                    <div className='w-full space-y-2'>
                                         <Label>Page Name</Label>
                                         <Select
                                             value={selectedPageId?.toString() || ''}
@@ -1098,17 +1179,23 @@ export default function GenConfigAddForm({ pagelist, usernamearray }: GenConfigA
                                             </SelectContent>
                                         </Select>
                                     </div>
-                                    <div className='w-full flex-1 space-y-2'>
+                                    <div className='w-full space-y-2'>
                                         <Label>Content</Label>
-                                        <Input
+                                        <Textarea
                                             value={pageContent}
                                             onChange={(e) => setPageContent(e.target.value)}
                                             placeholder='Enter display content'
+                                            rows={5}
+                                            minHeight='120px'
+                                            maxHeight='none'
+                                            className='w-full resize bg-white'
                                         />
+                                        <div className='flex justify-end pt-1'>
+                                            <Button type='button' onClick={handleAddPage} className='min-w-[100px]'>
+                                                <Plus className='mr-2 h-4 w-4' /> ADD
+                                            </Button>
+                                        </div>
                                     </div>
-                                    <Button type='button' onClick={handleAddPage} className='min-w-[100px]'>
-                                        <Plus className='mr-2 h-4 w-4' /> ADD
-                                    </Button>
                                 </div>
 
                                 {pageFields.length > 0 && (
@@ -1127,7 +1214,7 @@ export default function GenConfigAddForm({ pagelist, usernamearray }: GenConfigA
                                                     <tr key={field.id} className='border-t'>
                                                         <td className='p-3'>{index + 1}</td>
                                                         <td className='p-3'>{field.IVRMMP_PageName}</td>
-                                                        <td className='p-3'>{field.IVRMIMP_DisplayContent}</td>
+                                                        <td className='p-3 whitespace-pre-wrap'>{field.IVRMIMP_DisplayContent}</td>
                                                         <td className='p-3 text-center'>
                                                             <Button
                                                                 type='button'

@@ -86,11 +86,11 @@ export function exportToExcel(rows: IFeeItemWiseReportofSophia[], fileName: stri
     const dataForExcel = rows.map((row, index) => {
         const baseRow: any = {
             'Sl No': index + 1,
-            'Item Name': row.fee_ItemName || '',
-            'Actual Amount': row.actual || '',
-            'Paid Amount': row.paid || '',
+            'Item Name': row.branchname || '',
+            'Actual Amount': row.feefixed || '',
+            'Paid Amount': row.collected || '',
             Fine: row.fine || '',
-            Discount: row.discount || '',
+            Discount: row.concession || '',
             Excess: row.excess || ''
         };
         return baseRow;

@@ -23,7 +23,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { FormError } from '@/components/ui/extension/field';
 import { feeDefaulterReportSchema } from '@/schemas/fees/reports';
-import { getFeesSectionListByClassId, getfeedefaluerreport } from '@/server/fees/reports/fee_DefaulterReport';
+import {
+    type IFeeDefaulterTemplate,
+    getFeeDefaulterDetails,
+    getFeesSectionListByClassId,
+    getfeedefaluerreport,
+    sendFeeDefaulterEmail,
+    sendFeeDefaulterSms,
+    sendFeeDefaulterWhatsApp
+} from '@/server/fees/reports/fee_DefaulterReport';
 import type {
     IFeeBusRouteDropdownList,
     IFeeClassDropdownList,
@@ -51,6 +59,29 @@ import {
 } from './_components/columns';
 
 type FormFields = z.infer<typeof feeDefaulterReportSchema>;
+
+/** Convert HTML/plain email template body and footer into safe plain-text preview lines. */
+function formatTemplatePreview(template: IFeeDefaulterTemplate): string {
+    const rawBody = template.iseS_MailHTMLTemplate || template.iseS_MailBody || template.iseS_Mail_Message || '';
+    const cleanedBody = rawBody
+        .replace(/<style[\s\S]*?<\/style>/gi, '')
+        .replace(/<br\s*\/?>/gi, '\n')
+        .replace(/<\/(p|div|tr|li|h[1-6])>/gi, '\n')
+        .replace(/<[^>]+>/g, '')
+        .replace(/&nbsp;/gi, ' ')
+        .replace(/&amp;/gi, '&')
+        .replace(/&lt;/gi, '<')
+        .replace(/&gt;/gi, '>')
+        .replace(/&quot;/gi, '"')
+        .replace(/&#39;/gi, "'")
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+
+    const footer = template.iseS_MailFooter?.trim() ?? '';
+    if (!footer) return cleanedBody;
+    if (!cleanedBody) return footer;
+    return cleanedBody.toLowerCase().includes(footer.toLowerCase()) ? cleanedBody : `${cleanedBody}\n\n${footer}`;
+}
 
 const Checkbox = ({ checked, indeterminate, onCheckedChange, ...props }: any) => {
     const ref = useRef<HTMLButtonElement>(null);
@@ -306,9 +337,76 @@ export default function FeeDefaulterReport() {
     const [emailTemplate, setEmailTemplate] = useState('');
     const [emailSubject, setEmailSubject] = useState('');
     const [emailContent, setEmailContent] = useState('');
+    const [emailTemplates, setEmailTemplates] = useState<IFeeDefaulterTemplate[]>([]);
+    const [loadingTemplates, setLoadingTemplates] = useState(false);
+    const [showEmailPreview, setShowEmailPreview] = useState(true);
     const [showemailContent, setshowEmailContent] = useState(false);
     const [showNotificationModal, setShowNotificationModal] = useState(false);
     const [showSMSModal, setShowSMSModal] = useState(false);
+    const [showWhatsAppModal, setShowWhatsAppModal] = useState(false);
+    const [sendingEmail, setSendingEmail] = useState(false);
+    const [sendingWhatsApp, setSendingWhatsApp] = useState(false);
+    const [sendingSms, setSendingSms] = useState(false);
+
+    useEffect(() => {
+        let isMounted = true;
+        const loadFeeDefaulterDetails = async () => {
+            setLoadingTemplates(true);
+            try {
+                const res = await getFeeDefaulterDetails();
+                if (!isMounted) return;
+                const templates = (res?.data?.getfeedefaultertemplate ?? []).filter((tpl) => Boolean(tpl.iseS_Template_Name?.trim()));
+                setEmailTemplates(templates);
+            } catch (error) {
+                console.error('Failed to fetch fee defaulter email templates:', error);
+            } finally {
+                if (isMounted) setLoadingTemplates(false);
+            }
+        };
+
+        loadFeeDefaulterDetails();
+        return () => {
+            isMounted = false;
+        };
+    }, []);
+
+    const handleTemplateChange = (templateName: string) => {
+        setEmailTemplate(templateName);
+        const selected = emailTemplates.find((tpl) => tpl.iseS_Template_Name === templateName);
+        if (!selected) {
+            setEmailSubject('');
+            setEmailContent('');
+            return;
+        }
+        setEmailSubject(selected.iseS_MailSubject?.trim() || selected.iseS_Template_Name);
+        setEmailContent(formatTemplatePreview(selected));
+    };
+
+    const renderTemplateSelector = (label: string) => (
+        <div className='flex items-center justify-center gap-3'>
+            <Label className='whitespace-nowrap font-semibold'>{label}</Label>
+            <div className='max-w-md flex-1'>
+                <Select value={emailTemplate} onValueChange={handleTemplateChange}>
+                    <SelectTrigger>
+                        <SelectValue placeholder={loadingTemplates ? 'Loading templates...' : '-Select-'} />
+                    </SelectTrigger>
+                    <SelectContent>
+                        {emailTemplates.length > 0 ? (
+                            emailTemplates.map((tpl) => (
+                                <SelectItem key={tpl.iseS_Id ?? tpl.iseS_Template_Name} value={tpl.iseS_Template_Name}>
+                                    {tpl.iseS_Template_Name}
+                                </SelectItem>
+                            ))
+                        ) : (
+                            <div className='px-2 py-1.5 text-muted-foreground text-sm'>
+                                {loadingTemplates ? 'Loading templates...' : 'No templates available'}
+                            </div>
+                        )}
+                    </SelectContent>
+                </Select>
+            </div>
+        </div>
+    );
 
     const [sortConfig, setSortConfig] = useState<{
         key: keyof (typeof studentreportData)[0];
@@ -372,6 +470,8 @@ export default function FeeDefaulterReport() {
         }));
     };
 
+    const selectedCommunicationCount = Object.values(communicationMethods).filter(Boolean).length;
+
     const handleRequestCommunication = () => {
         if (communicationMethods.email) {
             setshowEmailContent(true);
@@ -379,18 +479,161 @@ export default function FeeDefaulterReport() {
             setShowNotificationModal(true);
         } else if (communicationMethods.sms) {
             setShowSMSModal(true);
+        } else if (communicationMethods.whatsapp) {
+            setShowWhatsAppModal(true);
         }
     };
 
-    const handleSendEmail = () => {
-        const selectedStudents = studentreportData.filter((student) => selectedIds.includes(student.amsT_Id));
+    const activeStudentReportData =
+        filters.status.balance && breakdown === 'FSW' && balancereportData.length > 0 ? balancereportData : studentreportData;
+
+    const renderSelectedDefaulterTable = () => (
+        <div className='overflow-hidden rounded-lg border'>
+            <table className='w-full'>
+                <thead>
+                    <tr className='border-b bg-gray-50'>
+                        <th className='border-r p-3 text-left font-semibold text-sm'>Sl No</th>
+                        <th className='border-r p-3 text-left font-semibold text-sm'>Name</th>
+                        <th className='border-r p-3 text-left font-semibold text-sm'>Admission No</th>
+                        <th className='border-r p-3 text-left font-semibold text-sm'>Class : Section</th>
+                        <th className='border-r p-3 text-left font-semibold text-sm'>Father Name</th>
+                        <th className='border-r p-3 text-left font-semibold text-sm'>Mobile Number</th>
+                        <th className='border-r p-3 text-left font-semibold text-sm'>Email-id</th>
+                        <th className='p-3 text-left font-semibold text-sm'>Balance Amount</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {activeStudentReportData
+                        .filter((student) => selectedIds.includes(student.id))
+                        .map((student, index) => (
+                            <tr key={`${student.amsT_Id}-${student.id}`} className='border-b hover:bg-gray-50'>
+                                <td className='border-r p-3 text-sm'>{index + 1}</td>
+                                <td className='border-r p-3 text-sm'>{student.studentName}</td>
+                                <td className='border-r p-3 text-sm'>{student.amsT_AdmNo || student.admno}</td>
+                                <td className='border-r p-3 text-sm'>
+                                    {student.classSection || [student.className, student.sectionName].filter(Boolean).join(' : ')}
+                                </td>
+                                <td className='border-r p-3 text-sm'>{student.amsT_FatherName || student.fatherName}</td>
+                                <td className='border-r p-3 text-sm'>{student.amsT_MobileNo || student.mobileNo}</td>
+                                <td className='border-r p-3 text-sm'>{student.amsT_emailId || student.email}</td>
+                                <td className='p-3 font-semibold text-sm'>
+                                    ₹{(student.totalBalance ?? student.tobepaid ?? 0).toLocaleString('en-IN')}
+                                </td>
+                            </tr>
+                        ))}
+                </tbody>
+            </table>
+        </div>
+    );
+
+    const handleSendEmail = async () => {
+        const selectedStudents = activeStudentReportData.filter((student) => selectedIds.includes(student.id));
 
         if (selectedStudents.length === 0) {
             toast.error('Please select at least one student');
             return;
         }
-        toast.success(`Email sent to ${selectedStudents.length} student(s)`);
-        setShowEmailModal(false);
+
+        if (!emailTemplate) {
+            toast.error('Please select an email template');
+            return;
+        }
+
+        const payload = {
+            ASMAY_Id: Number(academicYearId) || 0,
+            TemplateName: emailTemplate,
+            category: Boolean(filters.status.balance),
+            selectedStudentListforemail: selectedStudents.map((student) => ({
+                Amst_Id: Number(student.amsT_Id) || 0,
+                AMST_emailId: String(student.amsT_emailId || student.email || ''),
+                totalbalance: String(student.totalBalance ?? student.tobepaid ?? 0)
+            }))
+        };
+
+        try {
+            setSendingEmail(true);
+            const res = await sendFeeDefaulterEmail(payload);
+            if (res?.success === false) {
+                toast.error(res?.message || 'Failed to send email');
+                return;
+            }
+            toast.success(res?.message || `Email sent to ${selectedStudents.length} student(s)`);
+            setshowEmailContent(false);
+            setShowEmailModal(false);
+        } catch (error: any) {
+            toast.error(typeof error === 'string' ? error : error?.message || 'Failed to send email');
+        } finally {
+            setSendingEmail(false);
+        }
+    };
+
+    const parseMobileNumber = (raw: unknown): number => {
+        const digits = String(raw ?? '').replace(/\D/g, '');
+        return digits ? Number(digits) : 0;
+    };
+
+    const handleSendWhatsApp = async () => {
+        const selectedStudents = activeStudentReportData.filter((student) => selectedIds.includes(student.id));
+
+        if (selectedStudents.length === 0) {
+            toast.error('Please select at least one student');
+            return;
+        }
+
+        const payload = {
+            ASMAY_Id: Number(academicYearId) || 0,
+            selectedStudentListforemail: selectedStudents.map((student) => ({
+                Amst_Id: Number(student.amsT_Id) || 0,
+                AMST_MobileNo: parseMobileNumber(student.amsT_MobileNo ?? student.mobileNo)
+            }))
+        };
+
+        try {
+            setSendingWhatsApp(true);
+            const res = await sendFeeDefaulterWhatsApp(payload);
+            if (res?.success === false) {
+                toast.error(res?.message || 'Failed to send WhatsApp message');
+                return;
+            }
+            toast.success(res?.message || `WhatsApp message sent to ${selectedStudents.length} student(s)`);
+            setShowWhatsAppModal(false);
+        } catch (error: any) {
+            toast.error(typeof error === 'string' ? error : error?.message || 'Failed to send WhatsApp message');
+        } finally {
+            setSendingWhatsApp(false);
+        }
+    };
+
+    const handleSendSms = async () => {
+        const selectedStudents = activeStudentReportData.filter((student) => selectedIds.includes(student.id));
+
+        if (selectedStudents.length === 0) {
+            toast.error('Please select at least one student');
+            return;
+        }
+
+        const payload = {
+            selectedStudentList: selectedStudents.map((student) => ({
+                AMCST_MobileNo: parseMobileNumber(student.amsT_MobileNo ?? student.mobileNo),
+                totalbalance: String(student.totalBalance ?? student.tobepaid ?? 0),
+                paid: String(student.paid ?? student.paidAmount ?? student.fsS_PaidAmount ?? 0)
+            }))
+        };
+
+        try {
+            setSendingSms(true);
+            const res = await sendFeeDefaulterSms(payload);
+            if (res?.success === false) {
+                toast.error(res?.message || 'Failed to send SMS');
+                return;
+            }
+            toast.success(res?.message || `SMS sent to ${selectedStudents.length} student(s)`);
+            setShowSMSModal(false);
+        } catch (error: any) {
+            toast.error(typeof error === 'string' ? error : error?.message || 'Failed to send SMS');
+        } finally {
+            setSendingSms(false);
+        }
     };
 
     const calculateTotals = () => {
@@ -900,7 +1143,8 @@ export default function FeeDefaulterReport() {
                             fatherName: item.fatherName,
                             mobileNo: item.mobileNo,
                             email: item.email,
-                            tobepaid: item.tobepaid
+                            tobepaid: item.tobepaid,
+                            paid: item.paid ?? item.paidAmount ?? item.fsS_PaidAmount
                         }));
                     };
                     const data = mapApiToReportRows(studentData);
@@ -941,7 +1185,8 @@ export default function FeeDefaulterReport() {
                             fatherName: item.fatherName,
                             mobileNo: item.mobileNo,
                             email: item.email,
-                            tobepaid: item.tobepaid
+                            tobepaid: item.tobepaid,
+                            paid: item.paid ?? item.paidAmount ?? item.fsS_PaidAmount
                         }));
                     };
                     const data = mapApiToReportRows(studentGroupData);
@@ -982,7 +1227,8 @@ export default function FeeDefaulterReport() {
                             fatherName: item.fatherName,
                             mobileNo: item.mobileNo,
                             email: item.email,
-                            tobepaid: item.tobepaid
+                            tobepaid: item.tobepaid,
+                            paid: item.paid ?? item.paidAmount ?? item.fsS_PaidAmount
                         }));
                     };
                     const data = mapApiToReportRows(studentHeadData);
@@ -1024,7 +1270,8 @@ export default function FeeDefaulterReport() {
                             fatherName: item.fatherName,
                             mobileNo: item.mobileNo,
                             email: item.email,
-                            tobepaid: item.tobepaid
+                            tobepaid: item.tobepaid,
+                            paid: item.paid ?? item.paidAmount ?? item.fsS_PaidAmount
                         }));
                     };
                     const data = mapApiToReportRows(studentClassData);
@@ -1075,6 +1322,7 @@ export default function FeeDefaulterReport() {
                                 mobileNo: item.mobileNo,
                                 email: item.email,
                                 tobepaid: 0,
+                                paid: 0,
                                 feeCategories: {}
                             });
                         }
@@ -1084,6 +1332,7 @@ export default function FeeDefaulterReport() {
                             student.feeCategories[feeName] = 0;
                         }
                         student.feeCategories[feeName] += Number(item.tobepaid) || 0;
+                        student.paid += Number(item.paid ?? item.paidAmount ?? item.fsS_PaidAmount) || 0;
                         // Update total balance - fix the reduce type issue
                         student.tobepaid = Object.values(student.feeCategories).reduce(
                             (sum: number, fee: unknown) => sum + (Number(fee) || 0),
@@ -1122,7 +1371,8 @@ export default function FeeDefaulterReport() {
                                 fatherName: item.fatherName,
                                 mobileNo: item.mobileNo,
                                 email: item.email,
-                                tobepaid: item.tobepaid
+                                tobepaid: item.tobepaid,
+                                paid: item.paid
                             };
 
                             // Add dynamic fee properties as additional properties (TypeScript will allow this with type assertion)
@@ -2093,35 +2343,25 @@ export default function FeeDefaulterReport() {
                                                                     </div>
 
                                                                     {/* Show REQUEST button only if exactly ONE communication method is selected */}
-                                                                    {(communicationMethods.email ||
-                                                                        communicationMethods.sms ||
-                                                                        communicationMethods.notification) &&
-                                                                        !(communicationMethods.email && communicationMethods.sms) &&
-                                                                        !(
-                                                                            communicationMethods.email && communicationMethods.notification
-                                                                        ) &&
-                                                                        !(
-                                                                            communicationMethods.sms && communicationMethods.notification
-                                                                        ) && (
-                                                                            <div className='mt-3 flex justify-end'>
-                                                                                <Button
-                                                                                    size='sm'
-                                                                                    className='h-8 px-6 text-xs'
-                                                                                    onClick={handleRequestCommunication}
-                                                                                    disabled={selectedIds.length === 0}>
-                                                                                    REQUEST
-                                                                                </Button>
-                                                                            </div>
-                                                                        )}
+                                                                    {selectedCommunicationCount === 1 && (
+                                                                        <div className='mt-3 flex justify-end'>
+                                                                            <Button
+                                                                                type='button'
+                                                                                size='sm'
+                                                                                className='h-8 px-6 text-xs'
+                                                                                onClick={handleRequestCommunication}
+                                                                                disabled={selectedIds.length === 0}>
+                                                                                REQUEST
+                                                                            </Button>
+                                                                        </div>
+                                                                    )}
 
                                                                     {/* Show error if multiple methods are selected */}
-                                                                    {(communicationMethods.email && communicationMethods.sms) ||
-                                                                    (communicationMethods.email && communicationMethods.notification) ||
-                                                                    (communicationMethods.sms && communicationMethods.notification) ? (
+                                                                    {selectedCommunicationCount > 1 && (
                                                                         <div className='mt-2 text-center text-red-500 text-sm'>
                                                                             Please select only one communication method
                                                                         </div>
-                                                                    ) : null}
+                                                                    )}
                                                                 </div>
                                                             )}
                                                         </div>
@@ -3007,67 +3247,18 @@ export default function FeeDefaulterReport() {
                             <DialogTitle className='font-bold text-2xl'>SELECTED DEFAULTER LIST !!!</DialogTitle>
                             <p className='mt-1 font-medium text-sm'>NOTE : Email Will Trigger For The Same</p>
                         </DialogHeader>
-                        <div className='overflow-hidden rounded-lg border'>
-                            <table className='w-full'>
-                                <thead>
-                                    <tr className='border-b bg-gray-50'>
-                                        <th className='border-r p-3 text-left font-semibold text-sm'>Sl No</th>
-                                        <th className='border-r p-3 text-left font-semibold text-sm'>Name</th>
-                                        <th className='border-r p-3 text-left font-semibold text-sm'>Admission No</th>
-                                        <th className='border-r p-3 text-left font-semibold text-sm'>Class : Section</th>
-                                        <th className='border-r p-3 text-left font-semibold text-sm'>Father Name</th>
-                                        <th className='border-r p-3 text-left font-semibold text-sm'>Mobile Number</th>
-                                        <th className='border-r p-3 text-left font-semibold text-sm'>Email-id</th>
-                                        <th className='p-3 text-left font-semibold text-sm'>Balance Amount</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {studentreportData
-                                        .filter((student) => selectedIds.includes(student.id))
-                                        .map((student, index) => (
-                                            <tr key={student.amsT_Id} className='border-b hover:bg-gray-50'>
-                                                <td className='border-r p-3 text-sm'>{index + 1}</td>
-                                                <td className='border-r p-3 text-sm'>{student.studentName}</td>
-                                                <td className='border-r p-3 text-sm'>{student.amsT_AdmNo}</td>
-                                                <td className='border-r p-3 text-sm'>{student.classSection}</td>
-                                                <td className='border-r p-3 text-sm'>{student.amsT_FatherName}</td>
-                                                <td className='border-r p-3 text-sm'>{student.amsT_MobileNo}</td>
-                                                <td className='border-r p-3 text-sm'>{student.amsT_emailId}</td>
-                                                <td className='p-3 font-semibold text-sm'>
-                                                    ₹{student.totalBalance.toLocaleString('en-IN')}
-                                                </td>
-                                            </tr>
-                                        ))}
-                                </tbody>
-                            </table>
-                        </div>
+                        {renderSelectedDefaulterTable()}
 
                         <div className='space-y-6 p-6'>
                             <div className='space-y-4'>
                                 {/* Email Template Selection */}
-                                <div className='flex items-center justify-center gap-3'>
-                                    <Label className='whitespace-nowrap font-semibold'>Email Template:*</Label>
-                                    <div className='max-w-md flex-1'>
-                                        <Select value={emailTemplate} onValueChange={setEmailTemplate}>
-                                            <SelectTrigger>
-                                                <SelectValue placeholder='-Select-' />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                <SelectItem value='fee_reminder'>Fee Reminder Template</SelectItem>
-                                                <SelectItem value='default_alert'>Default Alert Template</SelectItem>
-                                                <SelectItem value='custom'>Custom Template</SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
-                                </div>
+                                {renderTemplateSelector('Email Template:*')}
 
                                 {/* Email Content Title */}
                                 <div className='flex items-center justify-center gap-3'>
                                     <Label className='whitespace-nowrap font-semibold'>Email Content:</Label>
                                     <div className='max-w-md flex-1'>
-                                        <div className='text-gray-600 text-sm'>Sub:</div>
-                                        {/* You would add the email subject input/field here */}
-                                        {/* Example: <Input placeholder="Enter email subject" /> */}
+                                        <div className='text-gray-600 text-sm'>Sub: {emailSubject || '-'}</div>
                                     </div>
                                 </div>
                                 {/* Template Preview */}
@@ -3078,25 +3269,36 @@ export default function FeeDefaulterReport() {
                                                 <h3 className='font-medium text-lg'>Template Preview:</h3>
                                                 <button
                                                     type='button'
+                                                    onClick={() => setShowEmailPreview((prev) => !prev)}
                                                     className='ml-2 flex items-center gap-1 text-blue-600 hover:text-blue-800'>
                                                     <Eye className='h-4 w-4' />
-                                                    <span>Preview</span>
+                                                    <span>{showEmailPreview ? 'Hide Preview' : 'Preview'}</span>
                                                 </button>
                                             </div>
-                                            <div className='min-h-[100px] rounded border bg-gray-50 p-3'>
-                                                <p className='text-gray-700'>Thank You</p>
-                                            </div>
+                                            {showEmailPreview && (
+                                                <div className='min-h-[100px] whitespace-pre-line rounded border bg-gray-50 p-3 text-gray-700 text-sm'>
+                                                    {emailContent || 'Select a template to preview'}
+                                                </div>
+                                            )}
                                         </div>
                                     </div>
                                 </div>
                             </div>
                             {/* Action Buttons */}
                             <div className='flex justify-end gap-3 border-t pt-6'>
-                                <Button variant='outline' onClick={() => setShowEmailModal(false)} className='border-gray-300'>
+                                <Button
+                                    type='button'
+                                    variant='outline'
+                                    onClick={() => setshowEmailContent(false)}
+                                    className='border-gray-300'>
                                     Close
                                 </Button>
-                                <Button onClick={handleSendEmail} className='bg-gray-800 text-white hover:bg-gray-900'>
-                                    Send Email
+                                <Button
+                                    type='button'
+                                    disabled={sendingEmail}
+                                    onClick={handleSendEmail}
+                                    className='bg-gray-800 text-white hover:bg-gray-900'>
+                                    {sendingEmail ? 'Sending...' : 'Send Email'}
                                 </Button>
                             </div>
                         </div>
@@ -3109,59 +3311,12 @@ export default function FeeDefaulterReport() {
                             <DialogTitle className='font-bold text-2xl'>SELECTED DEFAULTER LIST !!!</DialogTitle>
                             <p className='mt-1 font-medium text-sm'>NOTE : Notification Will Trigger For The Same</p>
                         </DialogHeader>
-                        <div className='overflow-hidden rounded-lg border'>
-                            <table className='w-full'>
-                                <thead>
-                                    <tr className='border-b bg-gray-50'>
-                                        <th className='border-r p-3 text-left font-semibold text-sm'>Sl No</th>
-                                        <th className='border-r p-3 text-left font-semibold text-sm'>Name</th>
-                                        <th className='border-r p-3 text-left font-semibold text-sm'>Admission No</th>
-                                        <th className='border-r p-3 text-left font-semibold text-sm'>Class : Section</th>
-                                        <th className='border-r p-3 text-left font-semibold text-sm'>Father Name</th>
-                                        <th className='border-r p-3 text-left font-semibold text-sm'>Mobile Number</th>
-                                        <th className='border-r p-3 text-left font-semibold text-sm'>Email-id</th>
-                                        <th className='p-3 text-left font-semibold text-sm'>Balance Amount</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {studentreportData
-                                        .filter((student) => selectedIds.includes(student.id))
-                                        .map((student, index) => (
-                                            <tr key={student.amsT_Id} className='border-b hover:bg-gray-50'>
-                                                <td className='border-r p-3 text-sm'>{index + 1}</td>
-                                                <td className='border-r p-3 text-sm'>{student.studentName}</td>
-                                                <td className='border-r p-3 text-sm'>{student.amsT_AdmNo}</td>
-                                                <td className='border-r p-3 text-sm'>{student.classSection}</td>
-                                                <td className='border-r p-3 text-sm'>{student.amsT_FatherName}</td>
-                                                <td className='border-r p-3 text-sm'>{student.amsT_MobileNo}</td>
-                                                <td className='border-r p-3 text-sm'>{student.amsT_emailId}</td>
-                                                <td className='p-3 font-semibold text-sm'>
-                                                    ₹{student.totalBalance.toLocaleString('en-IN')}
-                                                </td>
-                                            </tr>
-                                        ))}
-                                </tbody>
-                            </table>
-                        </div>
+                        {renderSelectedDefaulterTable()}
 
                         <div className='space-y-6 p-6'>
                             <div className='space-y-4'>
                                 {/* Email Template Selection */}
-                                <div className='flex items-center justify-center gap-3'>
-                                    <Label className='whitespace-nowrap font-semibold'>Template:*</Label>
-                                    <div className='max-w-md flex-1'>
-                                        <Select value={emailTemplate} onValueChange={setEmailTemplate}>
-                                            <SelectTrigger>
-                                                <SelectValue placeholder='-Select-' />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                <SelectItem value='fee_reminder'>Fee Reminder Template</SelectItem>
-                                                <SelectItem value='default_alert'>Default Alert Template</SelectItem>
-                                                <SelectItem value='custom'>Custom Template</SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
-                                </div>
+                                {renderTemplateSelector('Template:*')}
 
                                 {/* <div className='flex items-center justify-center gap-3'>
                                     <Label className='whitespace-nowrap font-semibold'>Email Content:</Label>
@@ -3193,10 +3348,14 @@ export default function FeeDefaulterReport() {
                             </div>
                             {/* Action Buttons */}
                             <div className='flex justify-end gap-3 border-t pt-6'>
-                                <Button variant='outline' onClick={() => setShowEmailModal(false)} className='border-gray-300'>
+                                <Button
+                                    type='button'
+                                    variant='outline'
+                                    onClick={() => setShowNotificationModal(false)}
+                                    className='border-gray-300'>
                                     Close
                                 </Button>
-                                <Button onClick={handleSendEmail} className='bg-gray-800 text-white hover:bg-gray-900'>
+                                <Button type='button' onClick={handleSendEmail} className='bg-gray-800 text-white hover:bg-gray-900'>
                                     Send Notification
                                 </Button>
                             </div>
@@ -3206,102 +3365,69 @@ export default function FeeDefaulterReport() {
 
                 {/* SMS Configuration Modal */}
                 <Dialog open={showSMSModal === true} onOpenChange={setShowSMSModal}>
-                    <DialogContent className='max-h-[90vh] max-w-4xl overflow-y-auto'>
+                    <DialogContent className='max-h-[90vh] max-w-6xl overflow-y-auto p-0'>
                         <DialogHeader className='items-center border-b p-6 text-center'>
                             <DialogTitle className='font-bold text-2xl'>SELECTED DEFAULTER LIST !!!</DialogTitle>
                             <p className='mt-1 font-medium text-sm'>NOTE : SMS Will Trigger For The Same</p>
                         </DialogHeader>
-                        <div className='overflow-hidden rounded-lg border'>
-                            <table className='w-full'>
-                                <thead>
-                                    <tr className='border-b bg-gray-50'>
-                                        <th className='border-r p-3 text-left font-semibold text-sm'>Sl No</th>
-                                        <th className='border-r p-3 text-left font-semibold text-sm'>Name</th>
-                                        <th className='border-r p-3 text-left font-semibold text-sm'>Admission No</th>
-                                        <th className='border-r p-3 text-left font-semibold text-sm'>Class : Section</th>
-                                        <th className='border-r p-3 text-left font-semibold text-sm'>Father Name</th>
-                                        <th className='border-r p-3 text-left font-semibold text-sm'>Mobile Number</th>
-                                        <th className='border-r p-3 text-left font-semibold text-sm'>Email-id</th>
-                                        <th className='p-3 text-left font-semibold text-sm'>Balance Amount</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {studentreportData
-                                        .filter((student) => selectedIds.includes(student.id))
-                                        .map((student, index) => (
-                                            <tr key={student.amsT_Id} className='border-b hover:bg-gray-50'>
-                                                <td className='border-r p-3 text-sm'>{index + 1}</td>
-                                                <td className='border-r p-3 text-sm'>{student.studentName}</td>
-                                                <td className='border-r p-3 text-sm'>{student.amsT_AdmNo}</td>
-                                                <td className='border-r p-3 text-sm'>{student.classSection}</td>
-                                                <td className='border-r p-3 text-sm'>{student.amsT_FatherName}</td>
-                                                <td className='border-r p-3 text-sm'>{student.amsT_MobileNo}</td>
-                                                <td className='border-r p-3 text-sm'>{student.amsT_emailId}</td>
-                                                <td className='p-3 font-semibold text-sm'>
-                                                    ₹{student.totalBalance.toLocaleString('en-IN')}
-                                                </td>
-                                            </tr>
-                                        ))}
-                                </tbody>
-                            </table>
-                        </div>
+                        {renderSelectedDefaulterTable()}
 
                         <div className='space-y-6 p-6'>
                             <div className='space-y-4'>
-                                {/* Email Template Selection */}
-                                <div className='flex items-center justify-center gap-3'>
-                                    <Label className='whitespace-nowrap font-semibold'>Email Template:*</Label>
-                                    <div className='max-w-md flex-1'>
-                                        <Select value={emailTemplate} onValueChange={setEmailTemplate}>
-                                            <SelectTrigger>
-                                                <SelectValue placeholder='-Select-' />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                <SelectItem value='fee_reminder'>Fee Reminder Template</SelectItem>
-                                                <SelectItem value='default_alert'>Default Alert Template</SelectItem>
-                                                <SelectItem value='custom'>Custom Template</SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
-                                </div>
+                                {renderTemplateSelector('Template:*')}
 
-                                {/* Email Content Title */}
                                 <div className='flex items-center justify-center gap-3'>
                                     <Label className='whitespace-nowrap font-semibold'>SMS Content:</Label>
                                     <div className='max-w-md flex-1'>
-                                        <div className='text-gray-600 text-sm'>Sub:</div>
-                                        {/* You would add the email subject input/field here */}
-                                        {/* Example: <Input placeholder="Enter email subject" /> */}
-                                    </div>
-                                </div>
-                                {/* Template Preview */}
-                                {/* <div className='flex items-center gap-3'>
-                                    <div className='flex-1'>
-                                        <div className='rounded-lg border p-4'>
-                                            <div className='mb-3 flex items-center gap-2'>
-                                                <h3 className='font-medium text-lg'>Template Preview:</h3>
-                                                <button
-                                                    type="button"
-                                                    className='ml-2 flex items-center gap-1 text-blue-600 hover:text-blue-800'
-                                                >
-                                                    <Eye className='h-4 w-4' />
-                                                    <span>Preview</span>
-                                                </button>
-                                            </div>
-                                            <div className='min-h-[100px] rounded border bg-gray-50 p-3'>
-                                                <p className='text-gray-700'>Thank You</p>
-                                            </div>
+                                        <div className='text-gray-600 text-sm'>
+                                            {emailTemplates.find((tpl) => tpl.iseS_Template_Name === emailTemplate)?.iseS_SMSMessage ||
+                                                emailSubject ||
+                                                '-'}
                                         </div>
                                     </div>
-                                </div> */}
+                                </div>
                             </div>
                             {/* Action Buttons */}
                             <div className='flex justify-end gap-3 border-t pt-6'>
-                                <Button variant='outline' onClick={() => setShowEmailModal(false)} className='border-gray-300'>
+                                <Button type='button' variant='outline' onClick={() => setShowSMSModal(false)} className='border-gray-300'>
                                     Close
                                 </Button>
-                                <Button onClick={handleSendEmail} className='bg-gray-800 text-white hover:bg-gray-900'>
-                                    Send SMS
+                                <Button
+                                    type='button'
+                                    disabled={sendingSms}
+                                    onClick={handleSendSms}
+                                    className='bg-gray-800 text-white hover:bg-gray-900'>
+                                    {sendingSms ? 'Sending...' : 'Send SMS'}
+                                </Button>
+                            </div>
+                        </div>
+                    </DialogContent>
+                </Dialog>
+
+                {/* WhatsApp Configuration Modal */}
+                <Dialog open={showWhatsAppModal === true} onOpenChange={setShowWhatsAppModal}>
+                    <DialogContent className='max-h-[90vh] max-w-6xl overflow-y-auto p-0'>
+                        <DialogHeader className='items-center border-b p-6 text-center'>
+                            <DialogTitle className='font-bold text-2xl'>SELECTED DEFAULTER LIST !!!</DialogTitle>
+                            <p className='mt-1 font-medium text-sm'>NOTE : WhatsApp Will Trigger For The Same</p>
+                        </DialogHeader>
+                        {renderSelectedDefaulterTable()}
+
+                        <div className='space-y-6 p-6'>
+                            <div className='flex justify-end gap-3 border-t pt-6'>
+                                <Button
+                                    type='button'
+                                    variant='outline'
+                                    onClick={() => setShowWhatsAppModal(false)}
+                                    className='border-gray-300'>
+                                    Close
+                                </Button>
+                                <Button
+                                    type='button'
+                                    disabled={sendingWhatsApp}
+                                    onClick={handleSendWhatsApp}
+                                    className='bg-gray-800 text-white hover:bg-gray-900'>
+                                    {sendingWhatsApp ? 'Sending...' : 'Send WhatsApp'}
                                 </Button>
                             </div>
                         </div>

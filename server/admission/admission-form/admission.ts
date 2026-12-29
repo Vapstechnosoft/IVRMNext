@@ -82,10 +82,13 @@ export async function saveFinalTabApi(data: any) {
     return await api.post<any>('admission', url, data);
 }
 
-export async function getAllAdmissionLists(searchParams?: ApiSearchparams) {
-    const asmayId = searchParams?.asmay_id || 0;
-    const url = `/StudentAdmissionFacade/get-student-list?MI_Id=0&ASMAY_Id=${asmayId}`;
-
+export async function getAllAdmissionLists(asmaY_Id: number,searchParams?: ApiSearchparams) {
+    // const asmayId = searchParams?.asmay_id || 0;
+    // Append pagination query params if they exist
+    const page = searchParams?.page || 1;
+    const pageSize = searchParams?.page_size || 10;
+    const urlParams = getSearchParamsUrl(searchParams ?? {});
+    const url = `/StudentAdmissionFacade/get-student-list?MI_Id=0&ASMAY_Id=${asmaY_Id}&${urlParams}`;
     return await api.get<[IadmissionStudentApplicationList]>('admission', url);
 }
 
@@ -99,9 +102,22 @@ export async function getStudentAdmissionFormById(id: number) {
     return await api.get<any>('admission', url);
 }
 
-export async function getStudentProfileView(amstId: number, asmclId: number, asmsId: number) {
+export async function getStudentProfileView(amstId: number, asmclId: number = 0, asmsId: number = 0) {
     const url = `/StudentAdmissionFacade/ViewStudentProfile?AMST_Id=${amstId}&ASMCL_Id=${asmclId}&ASMS_Id=${asmsId}`;
-    return await api.post<any>('admission', url);
+    const payload = {
+        AMST_Id: amstId,
+        ASMCL_Id: asmclId,
+        ASMS_Id: asmsId,
+        amsT_Id: amstId,
+        asmcL_Id: asmclId,
+        asmS_Id: asmsId
+    };
+    try {
+        return await api.post<any>('admission', url, payload);
+    } catch (err: any) {
+        console.error('[Server] getStudentProfileView error:', err);
+        return { success: false, message: err?.message || 'Failed to fetch student profile', data: null };
+    }
 }
 
 export async function deleteAdmissionForm(id: number) {

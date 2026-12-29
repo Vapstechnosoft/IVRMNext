@@ -14,8 +14,8 @@ import { useAdmissionClassDropdown } from '@/hooks/admission/preadmission/useTra
 import { masterUpdateRollNumberSchema } from '@/schemas/admission/preadmission/section';
 import { updateRollNumbers } from '@/server/admission/preadmission/section/sections';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Save } from 'lucide-react';
-import React, { useEffect, useState } from 'react';
+import { ArrowDown, ArrowUp, ArrowUpDown, Save } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import Swal from 'sweetalert2';
@@ -55,6 +55,10 @@ export default function MasterUpdateRollNumberPage(props: {
     const [students, setStudents] = useState<Student[]>([]);
     const [selectedStudents, setSelectedStudents] = useState<Set<number>>(new Set());
     const [selectAll, setSelectAll] = useState(false);
+    const [sortColumn, setSortColumn] = useState<
+        'student_name' | 'class_name' | 'section_name' | 'admission_no' | 'present_roll_no' | 'new_roll_no' | null
+    >(null);
+    const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
 
     const { data: academicYear, isLoading: ayLoading } = useAcademicYearDropdown();
 
@@ -201,13 +205,67 @@ export default function MasterUpdateRollNumberPage(props: {
         }
     };
 
-    const handleRollNumberChange = (index: number, value: string) => {
-        const numValue = Number.parseInt(value) || 0;
-        setStudents((prev) => {
-            const newData = [...prev];
-            newData[index] = { ...newData[index], new_roll_no: numValue };
-            return newData;
+    const handleSort = (
+        column: 'student_name' | 'class_name' | 'section_name' | 'admission_no' | 'present_roll_no' | 'new_roll_no'
+    ) => {
+        if (sortColumn === column) {
+            setSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+        } else {
+            setSortColumn(column);
+            setSortDirection('asc');
+        }
+    };
+
+    const sortedStudents = useMemo(() => {
+        if (!sortColumn) return students;
+        const dir = sortDirection === 'asc' ? 1 : -1;
+        return [...students].sort((a, b) => {
+            if (sortColumn === 'present_roll_no') {
+                const aVal = Number(a.roll_no || a.amaY_RollNo || 0);
+                const bVal = Number(b.roll_no || b.amaY_RollNo || 0);
+                return (aVal - bVal) * dir;
+            }
+            if (sortColumn === 'new_roll_no') {
+                const aVal = Number(a.new_roll_no || a.roll_no || a.amaY_RollNo || 0);
+                const bVal = Number(b.new_roll_no || b.roll_no || b.amaY_RollNo || 0);
+                return (aVal - bVal) * dir;
+            }
+            const getStr = (s: Student) => {
+                switch (sortColumn) {
+                    case 'student_name':
+                        return s.student_name || '';
+                    case 'class_name':
+                        return s.class_name || s.asmcL_ClassName || '';
+                    case 'section_name':
+                        return s.section_name || s.asmC_SectionName || '';
+                    case 'admission_no':
+                        return s.admission_no || s.amsT_AdmNo || '';
+                    default:
+                        return '';
+                }
+            };
+            return getStr(a).localeCompare(getStr(b), undefined, { numeric: true, sensitivity: 'base' }) * dir;
         });
+    }, [students, sortColumn, sortDirection]);
+
+    const renderSortIcon = (
+        column: 'student_name' | 'class_name' | 'section_name' | 'admission_no' | 'present_roll_no' | 'new_roll_no'
+    ) => {
+        if (sortColumn !== column) {
+            return <ArrowUpDown className='ml-1 inline h-3.5 w-3.5 text-muted-foreground' />;
+        }
+        return sortDirection === 'asc' ? (
+            <ArrowUp className='ml-1 inline h-3.5 w-3.5 text-primary' />
+        ) : (
+            <ArrowDown className='ml-1 inline h-3.5 w-3.5 text-primary' />
+        );
+    };
+
+    const handleRollNumberChange = (asysT_Id: number, value: string) => {
+        const numValue = Number.parseInt(value) || 0;
+        setStudents((prev) =>
+            prev.map((student) => (student.asysT_Id === asysT_Id ? { ...student, new_roll_no: numValue } : student))
+        );
     };
 
     const onSubmit = async (data: FormFields) => {
@@ -448,18 +506,59 @@ export default function MasterUpdateRollNumberPage(props: {
                                                                     className='h-4 w-4 cursor-pointer rounded border-gray-300'
                                                                 />
                                                             </th>
-                                                            <th className='p-3 text-left font-semibold text-sm'>Student Name</th>
-                                                            <th className='p-3 text-left font-semibold text-sm'>Class</th>
-                                                            <th className='p-3 text-left font-semibold text-sm'>Section</th>
-                                                            <th className='p-3 text-left font-semibold text-sm'>Adm. No</th>
-                                                            <th className='p-3 text-left font-semibold text-sm'>Present Roll No</th>
                                                             <th className='p-3 text-left font-semibold text-sm'>
-                                                                Roll No <span className='text-red-500'>*</span>
+                                                                <button
+                                                                    type='button'
+                                                                    onClick={() => handleSort('student_name')}
+                                                                    className='flex cursor-pointer items-center hover:text-primary'>
+                                                                    Student Name {renderSortIcon('student_name')}
+                                                                </button>
+                                                            </th>
+                                                            <th className='p-3 text-left font-semibold text-sm'>
+                                                                <button
+                                                                    type='button'
+                                                                    onClick={() => handleSort('class_name')}
+                                                                    className='flex cursor-pointer items-center hover:text-primary'>
+                                                                    Class {renderSortIcon('class_name')}
+                                                                </button>
+                                                            </th>
+                                                            <th className='p-3 text-left font-semibold text-sm'>
+                                                                <button
+                                                                    type='button'
+                                                                    onClick={() => handleSort('section_name')}
+                                                                    className='flex cursor-pointer items-center hover:text-primary'>
+                                                                    Section {renderSortIcon('section_name')}
+                                                                </button>
+                                                            </th>
+                                                            <th className='p-3 text-left font-semibold text-sm'>
+                                                                <button
+                                                                    type='button'
+                                                                    onClick={() => handleSort('admission_no')}
+                                                                    className='flex cursor-pointer items-center hover:text-primary'>
+                                                                    Adm. No {renderSortIcon('admission_no')}
+                                                                </button>
+                                                            </th>
+                                                            <th className='p-3 text-left font-semibold text-sm'>
+                                                                <button
+                                                                    type='button'
+                                                                    onClick={() => handleSort('present_roll_no')}
+                                                                    className='flex cursor-pointer items-center hover:text-primary'>
+                                                                    Present Roll No {renderSortIcon('present_roll_no')}
+                                                                </button>
+                                                            </th>
+                                                            <th className='p-3 text-left font-semibold text-sm'>
+                                                                <button
+                                                                    type='button'
+                                                                    onClick={() => handleSort('new_roll_no')}
+                                                                    className='flex cursor-pointer items-center hover:text-primary'>
+                                                                    Roll No <span className='ml-0.5 text-red-500'>*</span>{' '}
+                                                                    {renderSortIcon('new_roll_no')}
+                                                                </button>
                                                             </th>
                                                         </tr>
                                                     </thead>
                                                     <tbody className='divide-y'>
-                                                        {students.map((student, index) => {
+                                                        {sortedStudents.map((student, index) => {
                                                             const isSelected = selectedStudents.has(student.asysT_Id);
                                                             return (
                                                                 <tr
@@ -494,7 +593,7 @@ export default function MasterUpdateRollNumberPage(props: {
                                                                         <Input
                                                                             type='number'
                                                                             value={student.new_roll_no || ''}
-                                                                            onChange={(e) => handleRollNumberChange(index, e.target.value)}
+                                                                            onChange={(e) => handleRollNumberChange(student.asysT_Id, e.target.value)}
                                                                             disabled={!isSelected}
                                                                             className='w-24'
                                                                             placeholder='Roll No'

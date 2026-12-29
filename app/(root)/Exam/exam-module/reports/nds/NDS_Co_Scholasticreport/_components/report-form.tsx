@@ -99,10 +99,20 @@ export const ReportForm = ({ onReportGenerated, onReset }: ReportFormProps) => {
                 try {
                     setLoadingSections(true);
                     const response = await getSectionsDropDownByAcademicYearandClasslist(Number(watchYear), Number(watchClass));
-                    const secData = response?.data || response;
+                    const secData: unknown = response?.data ?? response;
+                    const sectionData = secData as {
+                        sectionList?: unknown;
+                        sectionlist?: unknown;
+                        getsectionlist?: unknown;
+                        fillsection?: unknown;
+                    } | null;
                     const rawList = Array.isArray(secData)
                         ? secData
-                        : secData?.sectionList || secData?.sectionlist || secData?.getsectionlist || secData?.fillsection || [];
+                        : sectionData?.sectionList ||
+                          sectionData?.sectionlist ||
+                          sectionData?.getsectionlist ||
+                          sectionData?.fillsection ||
+                          [];
                     const secList = Array.isArray(rawList) ? rawList : [];
                     setSections(secList);
                 } catch (err) {

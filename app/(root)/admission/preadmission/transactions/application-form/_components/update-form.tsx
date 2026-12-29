@@ -42,6 +42,7 @@ import PhoneInput from 'react-phone-input-2';
 import { toast } from 'sonner';
 import type { z } from 'zod';
 import { IneligibleClassesDialog } from './InEligibleDialog';
+import { normalizePhoneForBind, validateMobileNumber } from './application-form-helper';
 
 type FormFields = z.infer<typeof studentApplicationFormUpdateSchema.update>;
 
@@ -115,7 +116,8 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
         mode: 'onChange',
         defaultValues: {
             pasA_WillingToContributeFlg: 0,
-            pasR_UndertakingFlag: 0
+            pasR_UndertakingFlag: 0,
+            pasR_TransportReqdFlag: undefined
         }
     });
 
@@ -199,7 +201,7 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
 
                 if (['pasR_ConState', 'pasR_PerState', 'asmcL_Id', 'caste_Id', 'religion_Id'].includes(key) && normalized !== undefined) {
                     // Check if the value is numeric before converting
-                    if (!isNaN(Number(normalized))) {
+                    if (!Number.isNaN(Number(normalized))) {
                         normalized = Number(normalized);
                     }
                 }
@@ -211,11 +213,25 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
                 setValue(key as any, normalized);
             });
 
+            // Normalize and bind saved phone numbers so PhoneInput preserves the saved country code (e.g. +91)
+            const initialPhoneValues: Record<string, string> = {};
+            for (const phoneKey of ['pasR_MobileNo', 'pasR_FatherMobleNo', 'pasR_MotherMobleNo', 'pasR_AltContactNo'] as const) {
+                const { raw, formatted } = normalizePhoneForBind(rowData[phoneKey]);
+                if (raw) {
+                    initialPhoneValues[phoneKey] = raw;
+                    setValue(phoneKey as any, formatted);
+                } else {
+                    initialPhoneValues[phoneKey] = '';
+                }
+            }
+            setPhoneValues(initialPhoneValues);
+
             // Set specific fields that might be named differently or need explicit setting
             if (rowData.pasR_Sex) setValue('pasR_Sex', rowData.pasR_Sex);
             if (rowData.religion_Id) setValue('religion_Id', Number(rowData.religion_Id));
             if (rowData.caste_Id) setValue('caste_Id', Number(rowData.caste_Id));
             if (rowData.pasR_Nationality) setValue('pasR_Nationality', String(rowData.pasR_Nationality));
+            if (rowData.pasR_TransportReqdFlag !== undefined) setValue('pasR_TransportReqdFlag', Number(rowData.pasR_TransportReqdFlag));
 
             setValue('pasA_WillingToContributeFlg', rowData.pasA_WillingToContributeFlg ? 1 : 0);
             setValue('pasA_WillingToContributeRemarks', rowData.pasA_WillingToContributeRemarks ?? undefined);
@@ -243,8 +259,9 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
             if (rowData.previousSchoolDetails?.[0]) {
                 setPreviousSchool(rowData.previousSchoolDetails[0]);
             }
-            if (rowData.selectedDocuments) {
-                setUploadedDocuments(rowData.selectedDocuments);
+            const docs = rowData.selectedDocuments || (rowData as any).student_documents || (rowData as any).selecteddocuments;
+            if (docs && Array.isArray(docs) && docs.length > 0) {
+                setUploadedDocuments(docs);
             }
 
             if (rowData.pasR_Student_Pic_Path) {
@@ -450,16 +467,17 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
             const rawVal = String(watch(fieldName) ?? '');
 
             if (!rawVal || rawVal === '') {
+                setError(fieldName, { type: 'manual', message: 'Mobile number is required' });
                 toast.error('Mobile number is required');
                 return;
             }
 
-            if (info?.expected) {
-                const digits = rawVal.replace(/\D/g, '');
-                if (digits.length !== info.expected) {
-                    toast.error(`Mobile number must be exactly ${info.expected} digits`);
-                    return;
-                }
+            const phoneCheck = validateMobileNumber(rawVal, info?.dial, info?.expected, info?.name);
+            if (!phoneCheck.isValid) {
+                const msg = phoneCheck.message || 'Please enter a valid 10-digit mobile number';
+                setError(fieldName, { type: 'manual', message: msg });
+                toast.error(msg);
+                return;
             }
         } else if (currentStep === 2) {
             fieldsToValidate = [
@@ -481,15 +499,7 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
         } else if (currentStep === 3) {
             fieldsToValidate = ['pasR_FatherName', 'pasR_FatherNationality', 'pasR_MotherName', 'pasR_MotherNationality'];
 
-            if (!fatherPhoto?.pasR_FatherPhoto) {
-                toast.error('Please upload father photo');
-                return;
-            }
 
-            if (!motherPhoto?.pasR_MotherPhoto) {
-                toast.error('Please upload mother photo');
-                return;
-            }
 
             // Validate optional phone fields if they have values
             const phoneFieldsToCheck = [
@@ -502,11 +512,12 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
                 const rawVal = String(watch(phoneField.name as any) ?? '');
                 const info = phoneExpectedInfo[phoneField.name];
 
-                if (rawVal && rawVal !== '' && info?.expected) {
-                    const digits = rawVal.replace(/\D/g, '');
-
-                    if (digits.length !== info.expected) {
-                        toast.error(`${phoneField.label} must be ${info.expected} digits`);
+                if (rawVal && rawVal !== '') {
+                    const phoneCheck = validateMobileNumber(rawVal, info?.dial, info?.expected, info?.name);
+                    if (!phoneCheck.isValid) {
+                        const msg = phoneCheck.message || `${phoneField.label} is invalid`;
+                        setError(phoneField.name as any, { type: 'manual', message: msg });
+                        toast.error(msg);
                         return;
                     }
                 }
@@ -518,7 +529,9 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
 
             const mandatoryDocs =
                 preadmissionDocuments?.data?.filter((doc) => {
-                    if (doc.amsmD_FLAG) return true;
+                    const isFlagMandatory =
+                        doc.amsmD_FLAG === true || (doc.amsmD_FLAG as any) === 'true' || (doc.amsmD_FLAG as any) === 1;
+                    if (isFlagMandatory) return true;
                     if (doc.amsmD_DocumentName === 'Baptism Certificate' && isRomanCatholic) {
                         return true;
                     }
@@ -570,12 +583,6 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
     const getExpectedPhoneLength = (countryData: any): number | undefined => {
         if (!countryData) return undefined;
 
-        const format = countryData?.format;
-        if (format && typeof format === 'string') {
-            const placeholders = (format.match(/[0-9xX\.\#9]/g) || []).length;
-            if (placeholders > 0) return placeholders;
-        }
-
         const dial = String(countryData?.dialCode ?? '').replace(/\D/g, '');
         const fallback: Record<string, number> = {
             '91': 10,
@@ -584,7 +591,15 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
             '61': 9
         };
 
-        return fallback[dial] ?? undefined;
+        if (fallback[dial]) return fallback[dial];
+
+        const format = countryData?.format;
+        if (format && typeof format === 'string') {
+            const placeholders = (format.match(/[0-9xX\.\#9]/g) || []).length;
+            if (placeholders > 0) return placeholders;
+        }
+
+        return undefined;
     };
 
     const handlePhoneChange = (phone: string, countryData: any, fieldName: string) => {
@@ -602,37 +617,59 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
         if (numberPart.startsWith(countryCode)) {
             numberPart = numberPart.slice(String(countryCode).length);
         }
+        const expected = getExpectedPhoneLength(countryData);
+
+        if (expected && numberPart.length > expected) {
+            numberPart = numberPart.slice(0, expected);
+        }
+
+        const rawPhone = countryCode + numberPart;
         const formattedPhone = `+${countryCode} ${numberPart}`;
-        setPhoneValues((prev) => ({ ...prev, [fieldName]: formattedPhone }));
+        setPhoneValues((prev) => ({ ...prev, [fieldName]: rawPhone }));
         setValue(fieldName as any, formattedPhone);
 
-        const expected = getExpectedPhoneLength(countryData);
+        const countryDial = String(countryData?.dialCode ?? '');
+        const countryName = countryData?.name ?? countryData?.country;
+
         setPhoneExpectedInfo((prev) => ({
             ...prev,
             [fieldName]: {
                 expected,
-                name: countryData?.name ?? countryData?.country,
-                dial: String(countryData?.dialCode ?? '')
+                name: countryName,
+                dial: countryDial
             }
         }));
 
-        if (expected !== undefined && numberPart.length > 0) {
-            if (numberPart.length < expected) {
-                setError(fieldName as any, {
-                    type: 'manual',
-                    message: `Mobile number must be at least ${expected} digits for ${countryData?.name ?? countryData?.country ?? 'selected country'}`
-                });
-            } else if (numberPart.length > expected) {
-                setError(fieldName as any, {
-                    type: 'manual',
-                    message: `Mobile number must be exactly ${expected} digits for ${countryData?.name ?? countryData?.country ?? 'selected country'}`
-                });
-            } else {
-                clearErrors(fieldName as any);
-            }
+        const phoneCheck = validateMobileNumber(formattedPhone, countryDial, expected, countryName);
+        if (!phoneCheck.isValid) {
+            setError(fieldName as any, {
+                type: 'manual',
+                message: phoneCheck.message || 'Please enter a valid 10-digit mobile number'
+            });
+            return;
         }
 
+        clearErrors(fieldName as any);
         trigger(fieldName as any);
+    };
+
+    const handlePhoneBlur = async (fieldName: string) => {
+        const rawVal = String(watch(fieldName as any) ?? '');
+        const info = phoneExpectedInfo[fieldName];
+        if (!rawVal) {
+            await trigger(fieldName as any);
+            return;
+        }
+        const phoneCheck = validateMobileNumber(rawVal, info?.dial, info?.expected, info?.name);
+        if (!phoneCheck.isValid) {
+            setError(fieldName as any, {
+                type: 'manual',
+                message: phoneCheck.message || 'Please enter a valid 10-digit mobile number'
+            });
+            return;
+        }
+        clearErrors(fieldName as any);
+        await trigger(fieldName as any);
     };
 
     const handleReset = () => {
@@ -693,10 +730,35 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
             return;
         }
 
+        // Validate mandatory documents before submission
+        const selectedReligionId = watch('religion_Id');
+        const selectedReligion = religion?.data?.find((r) => r.ivrmmR_Id === selectedReligionId);
+        const isRomanCatholic = selectedReligion?.ivrmmR_Name === 'Roman Catholic';
+
+        const mandatoryDocs =
+            preadmissionDocuments?.data?.filter((doc) => {
+                const isFlagMandatory =
+                    doc.amsmD_FLAG === true || (doc.amsmD_FLAG as any) === 'true' || (doc.amsmD_FLAG as any) === 1;
+                if (isFlagMandatory) return true;
+                if (doc.amsmD_DocumentName === 'Baptism Certificate' && isRomanCatholic) {
+                    return true;
+                }
+                return false;
+            }) || [];
+
+        const missingDocs = mandatoryDocs.filter((doc) => !isDocumentUploaded(doc.amsmD_Id));
+        if (missingDocs.length > 0) {
+            const docNames = missingDocs.map((doc) => doc.amsmD_DocumentName).join(', ');
+            toast.error(`Please upload mandatory documents: ${docNames}`);
+            setCurrentStep(4);
+            return;
+        }
+
         try {
-            const existingId = data.pasR_Id ?? rowData?.pasR_Id ?? rowData?.pasr_id ?? rowData?.pasRId ?? id ?? 0;
+            const existingId = Number(data.pasR_Id || rowData?.pasR_Id || rowData?.pasr_id || rowData?.pasRId || id || 0);
 
             const {
+                pasR_Id: _ignorePasRId,
                 pasR_DOB,
                 source_ids,
                 reference_ids,
@@ -727,12 +789,15 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
             ]);
 
             const payload = {
-                pasR_Id: Number(existingId),
                 ...Object.fromEntries(
                     Object.entries(filteredData)
-                        .filter(([k]) => k !== 'createdDate' && k !== 'updatedDate' && k !== 'createdAt' && k !== 'updatedAt')
+                        .filter(([k]) => k !== 'createdDate' && k !== 'updatedDate' && k !== 'createdAt' && k !== 'updatedAt' && k !== 'pasR_Id' && k !== 'pasr_id')
                         .map(([k, v]) => [k, nullFields.has(k) ? toNull(v) : toNullOther(v)])
                 ),
+                pasR_Id: existingId,
+                asmcL_Id: Number(data.asmcL_Id || rowData?.asmcL_Id || rowData?.asmcL_id || 0),
+                religion_Id: Number(data.religion_Id || rowData?.religion_Id || 0),
+                caste_Id: Number(data.caste_Id || rowData?.caste_Id || 0),
                 pasR_DOB: pasR_DOB ? format(pasR_DOB, 'yyyy-MM-dd') : null,
                 pasR_Age: 0,
                 pasR_Student_Pic_Path: toNullOther(studentPhoto?.pasR_Student_Pic_Path),
@@ -779,13 +844,23 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
                 })),
                 examSubjectDTO: [],
                 elesubsubject: [],
-                selectedDocuments: uploadedDocuments.map((doc) => ({
-                    pasrD_Id: doc.pasrD_Id,
-                    pasR_Id: doc.pasR_Id,
-                    amsmD_Id: doc.amsmD_Id,
-                    document_Path: toNullOther(doc.document_Path)
-                })),
-                PASR_RegistrationNo: toNullOther((data as any).pasR_RegistrationNo),
+                selectedDocuments: uploadedDocuments
+                    .filter((doc) => Boolean(doc.document_Path) && !doc.isUploading)
+                    .map((doc) => ({
+                        pasrD_Id: doc.pasrD_Id || 0,
+                        pasR_Id: doc.pasR_Id || 0,
+                        amsmD_Id: doc.amsmD_Id,
+                        document_Path: toNullOther(doc.document_Path)
+                    })),
+                student_documents: uploadedDocuments
+                    .filter((doc) => Boolean(doc.document_Path) && !doc.isUploading)
+                    .map((doc) => ({
+                        pasrD_Id: doc.pasrD_Id || 0,
+                        pasR_Id: doc.pasR_Id || 0,
+                        amsmD_Id: doc.amsmD_Id,
+                        document_Path: toNullOther(doc.document_Path)
+                    })),
+                PASR_RegistrationNo: toNullOther((data as any).pasR_RegistrationNo || rowData?.pasR_RegistrationNo || rowData?.pasr_registrationno),
                 pasA_WillingToContributeFlg: pasA_WillingToContributeFlg === 1
             };
 
@@ -1134,7 +1209,7 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
     };
 
     const isDocumentUploaded = (amsmD_Id: number) => {
-        return uploadedDocuments.some((doc) => doc.amsmD_Id === amsmD_Id);
+        return uploadedDocuments.some((doc) => doc.amsmD_Id === amsmD_Id && Boolean(doc.document_Path) && !doc.isUploading);
     };
 
     const getUploadedDocument = (amsmD_Id: number) => {
@@ -1641,7 +1716,6 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
                                             />
                                             <InputText
                                                 label='Middle Name'
-                                                required
                                                 id='pasR_MiddleName'
                                                 placeholder='Enter middle name'
                                                 {...register('pasR_MiddleName')}
@@ -1649,7 +1723,6 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
                                             />
                                             <InputText
                                                 label='Last Name'
-                                                required
                                                 id='pasR_LastName'
                                                 placeholder='Enter last name'
                                                 {...register('pasR_LastName')}
@@ -1725,7 +1798,7 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
                                                                 onChange={(phone: any, countryData: any) =>
                                                                     handlePhoneChange(phone, countryData, 'pasR_MobileNo')
                                                                 }
-                                                                onBlur={() => trigger('pasR_MobileNo')}
+                                                                onBlur={() => handlePhoneBlur('pasR_MobileNo')}
                                                                 inputProps={{
                                                                     id: 'pasR_MobileNo',
                                                                     name: 'pasR_MobileNo',
@@ -1746,7 +1819,7 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
                                                                 inputClass='w-full px-4 py-2 rounded border text-sm focus:outline-none focus:ring-2 focus:ring-blue-500'
                                                                 enableSearch
                                                                 disableCountryCode={false}
-                                                                enableLongNumbers={true}
+                                                                enableLongNumbers={false}
                                                                 isValid={true}
                                                                 preserveOrder={['country', 'nationalNumber']}
                                                             />
@@ -2084,8 +2157,9 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
                                                     control={control}
                                                     render={({ field }) => (
                                                         <Select
+                                                            allowZero={true}
                                                             onValueChange={(value) => field.onChange(Number(value))}
-                                                            value={field.value?.toString() || undefined}>
+                                                            value={field.value !== undefined && field.value !== null ? String(field.value) : undefined}>
                                                             <SelectTrigger>
                                                                 <SelectValue placeholder='Select option' />
                                                             </SelectTrigger>
@@ -2506,7 +2580,7 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
                                                             />
                                                             <div className='mb-1'>
                                                                 <Label htmlFor='father_photo'>
-                                                                    Father Photo <span className='ml-1 text-red-500'>*</span>
+                                                                    Father Photo
                                                                 </Label>
                                                             </div>
 
@@ -2736,7 +2810,7 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
                                                                         onChange={(phone: any, countryData: any) =>
                                                                             handlePhoneChange(phone, countryData, 'pasR_FatherMobleNo')
                                                                         }
-                                                                        onBlur={() => trigger('pasR_FatherMobleNo')}
+                                                                        onBlur={() => handlePhoneBlur('pasR_FatherMobleNo')}
                                                                         inputProps={{
                                                                             id: 'pasR_FatherMobleNo',
                                                                             name: 'pasR_FatherMobleNo',
@@ -2756,7 +2830,7 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
                                                                         inputClass='w-full px-4 py-2 rounded border text-sm focus:outline-none focus:ring-2 focus:ring-blue-500'
                                                                         enableSearch
                                                                         disableCountryCode={false}
-                                                                        enableLongNumbers={true}
+                                                                        enableLongNumbers={false}
                                                                         isValid={true}
                                                                         preserveOrder={['country', 'nationalNumber']}
                                                                     />
@@ -2854,7 +2928,7 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
                                                             />
                                                             <div className='mb-1'>
                                                                 <Label htmlFor='mother_photo'>
-                                                                    Mother Photo <span className='ml-1 text-red-500'>*</span>
+                                                                    Mother Photo
                                                                 </Label>
                                                             </div>
 
@@ -3084,7 +3158,7 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
                                                                         onChange={(phone: any, countryData: any) =>
                                                                             handlePhoneChange(phone, countryData, 'pasR_MotherMobleNo')
                                                                         }
-                                                                        onBlur={() => trigger('pasR_MotherMobleNo')}
+                                                                        onBlur={() => handlePhoneBlur('pasR_MotherMobleNo')}
                                                                         inputProps={{
                                                                             id: 'pasR_MotherMobleNo',
                                                                             name: 'pasR_MotherMobleNo',
@@ -3104,7 +3178,7 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
                                                                         inputClass='w-full px-4 py-2 rounded border text-sm focus:outline-none focus:ring-2 focus:ring-blue-500'
                                                                         enableSearch
                                                                         disableCountryCode={false}
-                                                                        enableLongNumbers={true}
+                                                                        enableLongNumbers={false}
                                                                         isValid={true}
                                                                         preserveOrder={['country', 'nationalNumber']}
                                                                     />
@@ -3192,7 +3266,7 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
                                                                         onChange={(phone: any, countryData: any) =>
                                                                             handlePhoneChange(phone, countryData, 'pasR_AltContactNo')
                                                                         }
-                                                                        onBlur={() => trigger('pasR_AltContactNo')}
+                                                                        onBlur={() => handlePhoneBlur('pasR_AltContactNo')}
                                                                         inputProps={{
                                                                             id: 'pasR_AltContactNo',
                                                                             name: 'pasR_AltContactNo',
@@ -3212,7 +3286,7 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
                                                                         inputClass='w-full px-4 py-2 rounded border text-sm focus:outline-none focus:ring-2 focus:ring-blue-500'
                                                                         enableSearch
                                                                         disableCountryCode={false}
-                                                                        enableLongNumbers={true}
+                                                                        enableLongNumbers={false}
                                                                         isValid={true}
                                                                         preserveOrder={['country', 'nationalNumber']}
                                                                     />
@@ -3299,7 +3373,6 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
                                                                 <tr
                                                                     key={document.amsmD_Id}
                                                                     className={(() => {
-                                                                        // Get selected religion details
                                                                         const selectedReligionId = watch('religion_Id');
                                                                         const selectedReligion = religion?.data?.find(
                                                                             (r) => r.ivrmmR_Id === selectedReligionId
@@ -3307,20 +3380,23 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
                                                                         const isRomanCatholic =
                                                                             selectedReligion?.ivrmmR_Name === 'Roman Catholic';
 
-                                                                        // Check if this document is conditionally mandatory
                                                                         const isConditionallyMandatory =
                                                                             document.amsmD_DocumentName === 'Baptism Certificate' &&
                                                                             isRomanCatholic;
 
-                                                                        const isMandatory = document.amsmD_FLAG || isConditionallyMandatory;
+                                                                        const isFlagMandatory =
+                                                                            document.amsmD_FLAG === true ||
+                                                                            (document.amsmD_FLAG as any) === 'true' ||
+                                                                            (document.amsmD_FLAG as any) === 1;
 
-                                                                        if (uploadedDoc && !isUploading) return 'bg-green-50';
-                                                                        if (isMandatory) return 'bg-orange-50';
-                                                                        return '';
+                                                                        const isMandatory = isFlagMandatory || isConditionallyMandatory;
+
+                                                                        if (uploadedDoc && !isUploading) return 'bg-green-50/60 hover:bg-green-50';
+                                                                        if (isMandatory) return 'bg-red-50/30 hover:bg-red-50/50';
+                                                                        return 'hover:bg-gray-50/50';
                                                                     })()}>
                                                                     <td className='whitespace-nowrap px-6 py-4'>
                                                                         {(() => {
-                                                                            // Get selected religion details
                                                                             const selectedReligionId = watch('religion_Id');
                                                                             const selectedReligion = religion?.data?.find(
                                                                                 (r) => r.ivrmmR_Id === selectedReligionId
@@ -3328,33 +3404,52 @@ export default function UpdateStudentApplicationForm({ id, rowData, onSuccess, c
                                                                             const isRomanCatholic =
                                                                                 selectedReligion?.ivrmmR_Name === 'Roman Catholic';
 
-                                                                            // Check if this document is conditionally mandatory
                                                                             const isConditionallyMandatory =
                                                                                 document.amsmD_DocumentName === 'Baptism Certificate' &&
                                                                                 isRomanCatholic;
 
-                                                                            const isMandatory =
-                                                                                document.amsmD_FLAG || isConditionallyMandatory;
+                                                                            const isFlagMandatory =
+                                                                                document.amsmD_FLAG === true ||
+                                                                                (document.amsmD_FLAG as any) === 'true' ||
+                                                                                (document.amsmD_FLAG as any) === 1;
+
+                                                                            const isMandatory = isFlagMandatory || isConditionallyMandatory;
 
                                                                             return (
-                                                                                <>
+                                                                                <div>
                                                                                     <div className='flex items-center gap-2'>
                                                                                         <span className='font-semibold text-gray-900 text-sm'>
                                                                                             {document.amsmD_DocumentName}
                                                                                         </span>
                                                                                         {isMandatory && (
-                                                                                            <span className='text-red-500'>*</span>
+                                                                                            <span className='font-bold text-red-500'>*</span>
                                                                                         )}
                                                                                     </div>
-                                                                                    <p className='mt-0.5 text-gray-500 text-xs'>
-                                                                                        {isMandatory ? 'Required' : 'Optional'}
-                                                                                        {isConditionallyMandatory && (
-                                                                                            <span className='ml-1 text-orange-600'>
-                                                                                                (for Roman Catholic)
+                                                                                    {document.amsmD_Description &&
+                                                                                        document.amsmD_Description.trim() !== '' &&
+                                                                                        document.amsmD_Description.trim().toLowerCase() !==
+                                                                                            document.amsmD_DocumentName.trim().toLowerCase() && (
+                                                                                            <p className='mt-0.5 max-w-sm truncate text-gray-500 text-xs'>
+                                                                                                {document.amsmD_Description}
+                                                                                            </p>
+                                                                                        )}
+                                                                                    <div className='mt-1 flex items-center gap-1.5'>
+                                                                                        {isMandatory ? (
+                                                                                            <span className='inline-flex items-center rounded-full bg-red-100 px-2 py-0.5 font-medium text-red-800 text-xs'>
+                                                                                                Mandatory
+                                                                                            </span>
+                                                                                        ) : (
+                                                                                            <span className='inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 font-medium text-gray-600 text-xs'>
+                                                                                                Not Mandatory
                                                                                             </span>
                                                                                         )}
-                                                                                    </p>
-                                                                                </>
+                                                                                        {isConditionallyMandatory && (
+                                                                                            <span className='font-medium text-orange-600 text-xs'>
+                                                                                                (Required for Roman Catholic)
+                                                                                            </span>
+                                                                                        )}
+                                                                                    </div>
+                                                                                </div>
                                                                             );
                                                                         })()}
                                                                     </td>

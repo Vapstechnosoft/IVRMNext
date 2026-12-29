@@ -158,6 +158,7 @@ export default function AddMasterMenuPageMappingForm({ onSuccess, modules, allPa
                 toast.success('Saved Successfully');
                 reset();
                 setSelectedPages([]);
+                setPageSearch('');
                 onSuccess?.();
             } else {
                 toast.error(result.message || 'Failed to save data');

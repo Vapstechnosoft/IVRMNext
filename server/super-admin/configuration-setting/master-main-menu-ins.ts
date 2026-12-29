@@ -1,12 +1,17 @@
 'use server';
 
 import { api } from '@/lib/apiService';
-import type { InstitutionDTO, MasterMainMenuINSDTO, ModuleDTO } from '@/types/super-admin/configuration-setting/master-main-menu-ins';
+import type {
+    InstitutionDTO,
+    MasterMainMenuINSDTO,
+    ModuleDTO,
+    SetOrderInstitutionMenuRequest
+} from '@/types/super-admin/configuration-setting/master-main-menu-ins';
 
 const API_KEY = 'sadmin';
 
 // Reusing specific facade as per pattern
-const FACADE = 'MasterInstitutionRoleandModuleMappingFacade';
+const FACADE = '/MasterInstitutionRoleandModuleMappingFacade';
 
 export async function getInstitutionDropdown() {
     try {
@@ -37,15 +42,15 @@ export async function getModuleDropdown() {
 export async function getMainMenuListINS() {
     try {
         interface GridResponse {
-            records: MasterMainMenuINSDTO[];
+            records?: MasterMainMenuINSDTO[];
         }
 
-        console.log('Fetching Grid Data for MasterMainMenuINS...');
-        // Requesting a large page size to get all records for client-side pagination
-        const response = await api.get<GridResponse>(API_KEY, '/InstituteMainMenuFacade/get_onload_institution_menu_list?page_size=10000');
-        console.log('MasterMainMenuINS API Response:', JSON.stringify(response, null, 2));
+        const response = await api.get<GridResponse>(
+            API_KEY,
+            '/InstituteMainMenuFacade/get_onload_institution_menu_list?page_size=100000000'
+        );
 
-        if (response.success && response.data?.records) {
+        if (response.success && Array.isArray(response.data?.records)) {
             return {
                 success: true,
                 data: {
@@ -60,10 +65,10 @@ export async function getMainMenuListINS() {
     }
 }
 
-export async function deleteMainMenuINS(payload: MasterMainMenuINSDTO) {
+export async function deleteMainMenuINS(id: number) {
     // Placeholder Delete
     try {
-        const response = await api.post(API_KEY, `${FACADE}/delete_main_menu_ins`, payload);
+        const response = await api.delete(API_KEY, `${FACADE}/delete_master_main_Menu/${id}`);
         if (response.success) {
             return { success: true, message: 'Deleted successfully' };
         }
@@ -93,16 +98,40 @@ export async function saveMainMenuINS(
     }
 }
 
-export async function getModuleMenuList() {
+export async function saveInstitutionMenuOrder(payload: SetOrderInstitutionMenuRequest) {
     try {
+        const response = await api.post<unknown>(
+            API_KEY,
+            '/InstituteMainMenuFacade/set_order_institution_main_menu_list',
+            payload
+        );
+
+        if (response.success) {
+            return { success: true, message: response.message || 'Menu order updated successfully.' };
+        }
+
+        return { success: false, message: response.message || 'Failed to update menu order.' };
+    } catch (error: any) {
+        console.error('saveInstitutionMenuOrder error:', error);
+        return { success: false, message: error.message || 'Failed to update menu order.' };
+    }
+}
+
+export async function getModuleMenuList(institutionId: number, moduleId: number) {
+    try {
+        const payload = {
+            MI_Id: institutionId,
+            IVRMM_Id: moduleId
+        };
         interface ModuleMenuResponse {
             records: import('@/types/super-admin/configuration-setting/master-main-menu-ins').MainMenuModuleDTO[];
         }
 
         console.log('Fetching Module Menu List...');
-        const response = await api.get<ModuleMenuResponse>(
+        const response = await api.post<ModuleMenuResponse>(
             API_KEY,
-            '/InstituteMainMenuFacade/get_onload_modules_menu_list?page_size=10000'
+            '/InstituteMainMenuFacade/get_onload_modules_menu_list?page_size=10000',
+            payload
         );
         console.log('Module Menu Response:', JSON.stringify(response, null, 2));
 

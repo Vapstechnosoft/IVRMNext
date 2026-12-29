@@ -18,7 +18,7 @@ export interface IMasterInstitution {
     ivrmmC_Id: number;
     mI_Pincode: string;
 
-    mI_FaxNo?: string;
+    mI_FaxNo?: number;
     mI_ContactDetails?: string;
 
     mI_WeekStartDay?: string;

@@ -1,7 +1,8 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { GenericDataTable, useDataTableProps } from '@/components/ui/data-table/generic-data-table';
+import { useDataTableProps } from '@/components/ui/data-table/generic-data-table';
+import { MSDataTable } from '@/components/ui/ms-data-table/MS_data-table';
 import React, { use, useState } from 'react';
 
 import { CollapsibleSection } from '@/components/ui/form/collapsible-section';
@@ -102,7 +103,7 @@ function MasterStudentFeeGroupMapping({
                     variant='default'
                     size='lg'
                     className='shadow-lg transition-shadow duration-300 hover:shadow-xl'>
-                    <GenericDataTable<IMasterStudentFeeGroupMappingList>
+                    <MSDataTable<IMasterStudentFeeGroupMappingList>
                         {...tableProps}
                         columns={masterStudentFeeGroupMapping}
                         isLoading={isLoading}

@@ -73,9 +73,24 @@ export const getStudentNameList = async (asmayId: number, amstId = 0, flag = 'S'
 };
 
 export const searchStudentFilter = async (asmayId: number, amstSol: string, searchfilter: string, flag: string): Promise<any> => {
-    return api.post(
-        'admission',
-        `/StudentTc/searchfilter?ASMAY_Id=${asmayId}&AMST_SOL=${amstSol}&searchfilter=${encodeURIComponent(searchfilter)}&flag=${flag}`,
-        {}
-    );
+    const trimmedFilter = searchfilter.trim();
+    const primaryUrl = `/StudentTc/searchfilter?ASMAY_Id=${asmayId}&AMST_SOL=${amstSol}&searchfilter=${encodeURIComponent(trimmedFilter)}&flag=${flag}`;
+    const response = await api.post<any>('admission', primaryUrl, {});
+    const list = Array.isArray(response) ? response : response?.data;
+
+    if (Array.isArray(list) && list.length > 0) {
+        return response;
+    }
+
+    // Retry with alternate search flag (Admission No <-> Name) when primary search returns empty
+    const fallbackFlag = flag === 'A' ? 'N' : 'A';
+    const fallbackUrl = `/StudentTc/searchfilter?ASMAY_Id=${asmayId}&AMST_SOL=${amstSol}&searchfilter=${encodeURIComponent(trimmedFilter)}&flag=${fallbackFlag}`;
+    const fallbackResponse = await api.post<any>('admission', fallbackUrl, {});
+    const fallbackList = Array.isArray(fallbackResponse) ? fallbackResponse : fallbackResponse?.data;
+
+    if (Array.isArray(fallbackList) && fallbackList.length > 0) {
+        return fallbackResponse;
+    }
+
+    return response;
 };

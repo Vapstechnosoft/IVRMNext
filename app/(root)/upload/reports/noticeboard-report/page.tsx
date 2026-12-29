@@ -185,7 +185,14 @@ export default function NoticeBoardUploadReportPage() {
                             control={control}
                             name='fromdate'
                             render={({ field, fieldState }) => (
-                                <DateField field={field} fieldState={fieldState} label='From Date' placeholder='From Date' required />
+                                <DateField
+                                    field={field}
+                                    fieldState={fieldState}
+                                    label='From Date'
+                                    placeholder='From Date'
+                                    outputFormat='date'
+                                    required
+                                />
                             )}
                         />
 
@@ -194,7 +201,14 @@ export default function NoticeBoardUploadReportPage() {
                             control={control}
                             name='todate'
                             render={({ field, fieldState }) => (
-                                <DateField field={field} fieldState={fieldState} label='To Date' placeholder='To Date' required />
+                                <DateField
+                                    field={field}
+                                    fieldState={fieldState}
+                                    label='To Date'
+                                    placeholder='To Date'
+                                    outputFormat='date'
+                                    required
+                                />
                             )}
                         />
 

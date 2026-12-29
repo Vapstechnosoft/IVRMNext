@@ -18,13 +18,17 @@ import {
     useStudentAttendanceInitialData,
     useViewAttendance
 } from '@/hooks/admission/preadmission/transactions/useStudentAttendanceEntry';
-import { useMasterMonthDropDownList } from '@/hooks/admission/preadmission/useMasters';
+import {
+    useMasterClassDropdown,
+    useMasterMonthDropDownList,
+    useMasterSectionDropdown
+} from '@/hooks/admission/preadmission/useMasters';
 import type {
     StudentAttendanceDetail,
     StudentAttendanceStudent
 } from '@/server/admission/preadmission/attendance-entry/student_attendance';
 import { Eye, Search } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { AttendanceDetailsModal } from './_components/AttendanceDetailsModal';
 import { getStudentAttendanceColumns } from './_components/columns';
@@ -35,13 +39,49 @@ export default function StudentAttendancePage() {
     const initialData = initialDataRes?.data;
     const { data: monthRes } = useMasterMonthDropDownList();
     const monthList: any[] = Array.isArray(monthRes?.data) ? monthRes?.data : (monthRes?.data as any)?.monthList || [];
+    const { data: masterClassRes } = useMasterClassDropdown();
+    const { data: masterSectionRes } = useMasterSectionDropdown();
+
+    const masterClassList: any[] = useMemo(() => {
+        if (!masterClassRes) return [];
+        if (Array.isArray(masterClassRes)) return masterClassRes;
+        if (Array.isArray((masterClassRes as any).data)) return (masterClassRes as any).data;
+        return [];
+    }, [masterClassRes]);
+
+    const masterSectionList: any[] = useMemo(() => {
+        if (!masterSectionRes) return [];
+        if (Array.isArray(masterSectionRes)) return masterSectionRes;
+        if (Array.isArray((masterSectionRes as any).data)) return (masterSectionRes as any).data;
+        return [];
+    }, [masterSectionRes]);
 
     // Form States
     const [selectedYear, setSelectedYear] = useState<string>('');
     const [selectedClass, setSelectedClass] = useState<string>('');
     const [selectedSection, setSelectedSection] = useState<string>('');
+    const [dynamicSectionList, setDynamicSectionList] = useState<any[]>([]);
     const [attendanceType, setAttendanceType] = useState<string>('Dailyonce');
     const [doe, setDoe] = useState<string>(new Date().toISOString().slice(0, 10));
+
+    const classList = useMemo(() => {
+        const list = initialData?.classList;
+        if (Array.isArray(list) && list.length > 0) {
+            return list;
+        }
+        return masterClassList;
+    }, [initialData?.classList, masterClassList]);
+
+    const sectionList = useMemo(() => {
+        if (dynamicSectionList.length > 0) {
+            return dynamicSectionList;
+        }
+        const initialSections = initialData?.sectionList;
+        if (Array.isArray(initialSections) && initialSections.length > 0) {
+            return initialSections;
+        }
+        return masterSectionList;
+    }, [dynamicSectionList, initialData?.sectionList, masterSectionList]);
 
     // Monthly States
     const [selectedMonth, setSelectedMonth] = useState<string>('');
@@ -60,6 +100,7 @@ export default function StudentAttendancePage() {
     const [periodList, setPeriodList] = useState<any[]>([]);
 
     const [searched, setSearched] = useState(false);
+    const [isSearching, setIsSearching] = useState(false);
     const [students, setStudents] = useState<StudentAttendanceStudent[]>([]);
     const [filteredStudents, setFilteredStudents] = useState<StudentAttendanceStudent[]>([]);
     const [noDataMessage, setNoDataMessage] = useState<string>('');
@@ -90,6 +131,7 @@ export default function StudentAttendancePage() {
     const handleClassChange = (classId: string) => {
         setSelectedClass(classId);
         setSelectedSection('');
+        setDynamicSectionList([]);
         setSearched(false);
         setStudents([]);
 
@@ -111,14 +153,20 @@ export default function StudentAttendancePage() {
             },
             {
                 onSuccess: (res) => {
-                    if (res?.data) {
-                        const type = res.data.asA_Att_EntryType;
+                    const data = res?.data?.data || res?.data || res;
+                    if (data) {
+                        const type = data.asA_Att_EntryType || data.ASA_Att_EntryType;
                         if (type === 'D') setAttendanceType('Dailyonce');
-                        else if (type === 'H') setAttendanceType('Dailytwice');
+                        else if (type === 'H'||type === 'DT') setAttendanceType('Dailytwice');
                         else if (type === 'M') setAttendanceType('monthly');
                         else if (type === 'P') setAttendanceType('period');
-                    } else {
-                        toast.error('No Records Found');
+
+                        const sList = data.sectionList || data.section || [];
+                        if (Array.isArray(sList) && sList.length > 0) {
+                            setDynamicSectionList(sList);
+                        }
+                    } else if (res?.message) {
+                        toast.error(res.message);
                     }
                 }
             }
@@ -143,6 +191,7 @@ export default function StudentAttendancePage() {
                 return;
             }
             // Period Wise Search
+            setIsSearching(true);
             getStdListPeriod.mutate(
                 {
                     asmay_Id: Number(selectedYear),
@@ -156,13 +205,15 @@ export default function StudentAttendancePage() {
                     asasB_Id: Number(selectedBatch) || 0
                 },
                 {
-                    onSuccess: handleStudentResponse
+                    onSuccess: handleStudentResponse,
+                    onSettled: () => setIsSearching(false)
                 }
             );
             return;
         }
 
         // Default Search for Daily/Monthly
+        setIsSearching(true);
         getStudentData.mutate(
             {
                 asmaY_Id: Number(selectedYear),
@@ -178,19 +229,34 @@ export default function StudentAttendancePage() {
                 ttmP_Id: 0
             },
             {
-                onSuccess: handleStudentResponse
+                onSuccess: handleStudentResponse,
+                onSettled: () => setIsSearching(false)
             }
         );
     };
 
     const handleStudentResponse = (res: any) => {
-        if (res?.data?.studentList?.length > 0) {
-            let processedStudents = res.data.studentList;
+        const data = res?.data?.data || res?.data || res;
+        const attendanceEntryFlag =
+            data?.attendanceentryflag ??
+            data?.attendanceEntryFlag ??
+            data?.asC_Att_DefaultEntry_Type ??
+            data?.standardConfig?.[0]?.asC_Att_DefaultEntry_Type ??
+            data?.admissionStandard?.[0]?.asC_Att_DefaultEntry_Type ??
+            initialData?.attendance_entrytype?.[0]?.asC_Att_DefaultEntry_Type;
+        const isAbsentDefault = String(attendanceEntryFlag ?? '')
+            .trim()
+            .toUpperCase() === 'A';
+        const studentList = data?.studentList || data?.data?.studentList || data?.studestudentList1;
+
+        if (studentList?.length > 0) {
+            let processedStudents = studentList;
 
             // Format data based on response
             const type = attendanceType?.toLowerCase() || '';
             if (type === 'dailytwice') {
                 processedStudents = processedStudents.map((s: any) => {
+                    // biome-ignore lint/style/useSingleVarDeclarator: <explanation>
                     let first = false,
                         second = false;
                     if (s.pdays === 0.5) {
@@ -200,7 +266,7 @@ export default function StudentAttendancePage() {
                         first = true;
                         second = true;
                     }
-                    if (res.data.attendanceentryflag === 'A') {
+                    if (isAbsentDefault) {
                         // Absent mapping
                         if (s.pdays === 0) {
                             first = true;
@@ -223,7 +289,7 @@ export default function StudentAttendancePage() {
             } else if (type === 'dailyonce' || type === 'period') {
                 processedStudents = processedStudents.map((s: any) => ({
                     ...s,
-                    selected: res.data.attendanceentryflag === 'A' ? s.pdays === 0 : s.pdays > 0
+                    selected: isAbsentDefault ? s.pdays === 0 : s.pdays > 0
                 }));
             }
 
@@ -231,7 +297,7 @@ export default function StudentAttendancePage() {
             setFilteredStudents(processedStudents);
             setSearched(true);
 
-            const flagMsg = res.data.attendanceentryflag === 'A' ? 'Attendance Entry Type Is Absent' : 'Attendance Entry Type Is Present';
+            const flagMsg = isAbsentDefault ? 'Attendance Entry Type Is Absent' : 'Attendance Entry Type Is Present';
             setAttendanceEntryMsg(flagMsg);
             setNoDataMessage('');
         } else {
@@ -431,11 +497,11 @@ export default function StudentAttendancePage() {
 
         saveMutation.mutate(payload, {
             onSuccess: (res) => {
-                if (res?.data?.returnval) {
-                    toast.success('Record Saved Successfully!');
+                if (res?.success || res?.data?.returnval) {
+                    toast.success(res?.message || 'Record Saved Successfully!');
                     handleSearch();
                 } else {
-                    toast.error(res?.data?.message || 'Failed to save attendance');
+                    toast.error(res?.message || res?.data?.message || 'Failed to save attendance');
                 }
             }
         });
@@ -453,7 +519,16 @@ export default function StudentAttendancePage() {
                                     <Label className='text-left font-medium text-sm md:text-right'>
                                         Academic Year: <span className='text-red-500'>*</span>
                                     </Label>
-                                    <Select value={selectedYear} onValueChange={setSelectedYear}>
+                                    <Select
+                                        value={selectedYear}
+                                        onValueChange={(val) => {
+                                            setSelectedYear(val);
+                                            setSelectedClass('');
+                                            setSelectedSection('');
+                                            setDynamicSectionList([]);
+                                            setSearched(false);
+                                            setStudents([]);
+                                        }}>
                                         <SelectTrigger className='border-blue-400'>
                                             <SelectValue placeholder='Select Academic Year' />
                                         </SelectTrigger>
@@ -477,11 +552,16 @@ export default function StudentAttendancePage() {
                                             <SelectValue placeholder='Select Class' />
                                         </SelectTrigger>
                                         <SelectContent>
-                                            {initialData?.classList?.map((cls: any) => (
-                                                <SelectItem key={cls.asmcL_Id} value={cls.asmcL_Id.toString()}>
-                                                    {cls.asmcL_ClassName}
-                                                </SelectItem>
-                                            ))}
+                                            {classList.map((cls: any) => {
+                                                const id = cls.asmcL_Id ?? cls.ASMCL_Id;
+                                                const name = cls.asmcL_ClassName ?? cls.ASMCL_ClassName;
+                                                if (id == null) return null;
+                                                return (
+                                                    <SelectItem key={String(id)} value={String(id)}>
+                                                        {name}
+                                                    </SelectItem>
+                                                );
+                                            })}
                                         </SelectContent>
                                     </Select>
                                 </div>
@@ -547,11 +627,16 @@ export default function StudentAttendancePage() {
                                                     <SelectValue placeholder='Select Section' />
                                                 </SelectTrigger>
                                                 <SelectContent>
-                                                    {initialData?.sectionList?.map((sec: any) => (
-                                                        <SelectItem key={sec.asmS_Id} value={sec.asmS_Id.toString()}>
-                                                            {sec.asmC_SectionName}
-                                                        </SelectItem>
-                                                    ))}
+                                                    {sectionList.map((sec: any) => {
+                                                        const id = sec.asmS_Id ?? sec.ASMS_Id;
+                                                        const name = sec.asmC_SectionName ?? sec.ASMC_SectionName;
+                                                        if (id == null) return null;
+                                                        return (
+                                                            <SelectItem key={String(id)} value={String(id)}>
+                                                                {name}
+                                                            </SelectItem>
+                                                        );
+                                                    })}
                                                 </SelectContent>
                                             </Select>
                                         </div>
@@ -690,8 +775,18 @@ export default function StudentAttendancePage() {
                                     </div>
 
                                     <div className='flex justify-end pt-4'>
-                                        <Button onClick={handleSearch} className='bg-orange-600 text-white hover:bg-orange-700'>
-                                            <Search className='mr-2 h-4 w-4' /> Search
+                                        <Button
+                                            onClick={handleSearch}
+                                            isLoading={isSearching}
+                                            loadingText='Searching...'
+                                            className='bg-orange-600 text-white hover:bg-orange-700'>
+                                            {isSearching ? (
+                                                'Search'
+                                            ) : (
+                                                <>
+                                                    <Search className='mr-2 h-4 w-4' /> Search
+                                                </>
+                                            )}
                                         </Button>
                                     </div>
                                 </div>

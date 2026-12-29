@@ -1,6 +1,8 @@
 'use server';
 
 import { api } from '@/lib/apiService';
+import { auth } from '@/lib/auth';
+import type { IGroupTermMapping } from '@/types/student-portal/masters/fee_online_payment';
 
 export interface AcademicYear {
     asmaY_Id: number;
@@ -21,6 +23,10 @@ export interface StudentInfo {
     amst_mobile: number;
     asmaY_Id: number;
     amaY_RollNo: string;
+    amsT_PerCity?: string;
+    amsT_Address?: string;
+    mI_Id?: number;
+    MI_Id?: number;
 }
 
 export interface FeeGroup {
@@ -84,27 +90,72 @@ export async function getAcademicYears(): Promise<AcademicYear[]> {
     }
 }
 
-export async function getStudentInformation(academicYearId: number): Promise<{
+export interface FeeSummaryDetails {
+    charges: number;
+    paid: number;
+    outstanding: number;
+    concession: number;
+}
+
+export async function getStudentInformation(
+    academicYearId: number,
+    feeConfig: any,
+    amst_Id: number
+): Promise<{
     studentInfo: StudentInfo | null;
-    groupTermMappings: GroupTermMapping[];
+    groupTermMappings: IGroupTermMapping[];
     feeConfig: any;
+    filonlinepaymentgrid?: FeeStructure[];
+    feeSummary?: FeeSummaryDetails;
+    fillpaymentgateway?: any[];
+    mI_Id?: number;
 }> {
     try {
-        //const url = '/OnlinePayment/getalldetails';
-        const url = '/OnlinePayment/student-information';
+        const url = '/FeeOnlinePaymentFacade/getdetails';
+        //const url = '/OnlinePayment/student-information';
 
-        const response = await api.post<any>('portal', url, {
+        const response = await api.post<any>('fees', url, {
+            configset: feeConfig,
+            MI_Id: 0,
             ASMAY_Id: academicYearId,
-            configset: 'group'
+            Amst_Id: amst_Id
         });
 
         if (!response.data) {
             throw new Error('Failed to fetch student information');
         }
-        console.log('Server Action received response:', JSON.stringify(response, null, 2));
+        //console.log('Server Action received response:', JSON.stringify(response, null, 2));
+
+        const grid: FeeStructure[] = response.data?.filonlinepaymentgrid || response.data?.fillstudentviewdetails || [];
+
+        const charges =
+            grid.length > 0
+                ? grid.reduce((acc: number, curr: any) => acc + (Number(curr.fsS_NetAmount) || 0), 0)
+                : Number(response.data?.fsS_NetAmount || 0);
+        const paid =
+            grid.length > 0
+                ? grid.reduce((acc: number, curr: any) => acc + (Number(curr.fsS_PaidAmount) || 0), 0)
+                : Number(response.data?.fsS_PaidAmount || 0);
+        const outstanding =
+            grid.length > 0
+                ? grid.reduce((acc: number, curr: any) => acc + (Number(curr.fsS_ToBePaid) || 0), 0)
+                : Number(response.data?.fsS_ToBePaid || 0);
+        const concession =
+            grid.length > 0
+                ? grid.reduce((acc: number, curr: any) => acc + (Number(curr.fsS_ConcessionAmount) || 0), 0)
+                : Number(response.data?.fsS_ConcessionAmount || 0);
+
+        const termList = response.data?.termlist || response.data?.termlst || [];
 
         return {
             studentInfo: response.data?.fillstudent?.[0] || null,
+            mI_Id:
+                response.data?.mI_Id ||
+                response.data?.MI_Id ||
+                response.data?.fillstudent?.[0]?.mI_Id ||
+                response.data?.fillstudent?.[0]?.MI_Id ||
+                response.data?.institutiondet?.[0]?.mI_Id ||
+                0,
             groupTermMappings:
                 response.data?.customgrplist?.map((group: any) => ({
                     grp: {
@@ -114,24 +165,45 @@ export async function getStudentInformation(academicYearId: number): Promise<{
                         grpdisable: false
                     },
                     trm_list:
-                        response.data?.termlist
+                        termList
                             ?.filter((term: any) => term.fmgG_Id === group.fmgG_Id)
                             ?.map((term: any) => ({
+                                ...term,
                                 fmT_Id: term.fmT_Id,
                                 fmT_Name: term.fmT_Name,
                                 fmgG_Id: term.fmgG_Id,
+                                fmgG_GroupName: group.fmgG_GroupName,
+                                fmT_Amount: term.fmT_Amount ?? term.payable ?? 0,
+                                fmT_Order: term.fmT_Order ?? 0,
+                                preAdmFlag: term.preAdmFlag ?? false,
                                 checkedheadlst: false,
-                                termdisablechk: false
+                                termdisablechk: term.payable ? Number(term.payable) <= Number(term.paid || 0) : false
                             })) || []
                 })) || [],
-            feeConfig: response.data?.readterms?.[0] || null
+            feeConfig: response.data?.readterms?.[0] || null,
+            filonlinepaymentgrid: grid,
+            fillpaymentgateway: response.data?.fillpaymentgateway || [],
+            feeSummary: {
+                charges,
+                paid,
+                outstanding,
+                concession
+            }
         };
     } catch (error) {
         console.error('Error fetching student information:', error);
         return {
             studentInfo: null,
             groupTermMappings: [],
-            feeConfig: null
+            feeConfig: null,
+            filonlinepaymentgrid: [],
+            fillpaymentgateway: [],
+            feeSummary: {
+                charges: 0,
+                paid: 0,
+                outstanding: 0,
+                concession: 0
+            }
         };
     }
 }
@@ -301,5 +373,94 @@ export async function getPaymentCharges(): Promise<{
             razorpay: {},
             paytm: {}
         };
+    }
+}
+
+// Added the student view details by Durga
+
+function unwrapArrayField(val: any): any[] {
+    if (Array.isArray(val)) return val;
+    if (val && typeof val === 'object' && Array.isArray(val.$values)) return val.$values;
+    return [];
+}
+
+function unwrapStudentViewDetails(res: any): Record<string, any> | null {
+    if (!res || typeof res !== 'object') return null;
+
+    const candidate = res.data && typeof res.data === 'object' ? res.data : res;
+    if (res.success === false && !res.data) return null;
+
+    const normalized: Record<string, any> = {};
+    for (const [key, value] of Object.entries(candidate)) {
+        if (value && typeof value === 'object' && Array.isArray((value as any).$values)) {
+            normalized[key] = (value as any).$values;
+        } else {
+            normalized[key] = value;
+        }
+    }
+
+    const joined = unwrapArrayField(normalized.viewstudentjoineddetails ?? normalized.Viewstudentjoineddetails);
+    const details = unwrapArrayField(normalized.viewstudentdetails ?? normalized.Viewstudentdetails);
+
+    if (joined.length === 0 && details.length === 0) {
+        return null;
+    }
+
+    return normalized;
+}
+
+export async function getStudentViewDetails() {
+    try {
+        const url = '/OnlinePayment/viewStudentAllDetails';
+        const response = await api.get<any>('portal', url);
+        const unwrapped = unwrapStudentViewDetails(response);
+        if (unwrapped) {
+            return unwrapped;
+        }
+    } catch (error) {
+        console.warn('Primary /OnlinePayment/viewStudentAllDetails failed, falling back to StudentDashboardFacade/ViewStudentProfile:', error);
+    }
+
+    try {
+        const session = await auth();
+        let miId = (session as any)?.mi_id;
+        let amstId = (session as any)?.amst_id ?? (session as any)?.amstid;
+        let asmayId = (session as any)?.asmay_id ?? (session as any)?.asmayid;
+
+        if (!miId || !amstId || !asmayId) {
+            const portalInfo = await getStudentPortalInformation();
+            const infoData = portalInfo?.data && typeof portalInfo.data === 'object' ? portalInfo.data : portalInfo;
+            miId = miId ?? infoData?.mI_Id ?? infoData?.MI_Id ?? infoData?.mi_id;
+            amstId = amstId ?? infoData?.amsT_Id ?? infoData?.amst_Id ?? infoData?.AMST_Id ?? infoData?.amst_id;
+            asmayId = asmayId ?? infoData?.asmY_Id ?? infoData?.asmaY_Id ?? infoData?.ASMAY_Id ?? infoData?.asmay_id;
+        }
+
+        const payload = {
+            MI_Id: Number(miId) || 0,
+            AMST_Id: Number(amstId) || 0,
+            ASMAY_Id: Number(asmayId) || 0
+        };
+
+        if (!payload.AMST_Id) {
+            return null;
+        }
+
+        const fallbackUrl = '/StudentDashboardFacade/ViewStudentProfile';
+        try {
+            const getRes = await api.request<any>('portal', 'GET', fallbackUrl, undefined, payload);
+            const unwrappedGet = unwrapStudentViewDetails(getRes);
+            if (unwrappedGet) return unwrappedGet;
+        } catch {
+            // Fallback to POST if route expects POST
+        }
+
+        const postRes = await api.post<any>('portal', fallbackUrl, payload);
+        const unwrappedPost = unwrapStudentViewDetails(postRes);
+        if (unwrappedPost) return unwrappedPost;
+
+        throw new Error('Empty response from student view details endpoints');
+    } catch (error) {
+        console.error('Error fetching student view details:', error);
+        throw new Error('Failed to fetch student view details');
     }
 }

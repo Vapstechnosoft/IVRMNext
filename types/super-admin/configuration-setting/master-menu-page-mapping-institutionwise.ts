@@ -104,3 +104,10 @@ export interface SaveMasterMenuPageMappingInstitutionwiseRequest {
         ivrmmP_Id: number;
     }[];
 }
+
+export interface DeleteMasterMenuPageMappingRequest {
+    MI_Id: number;
+    privilagedata: {
+        IVRMMMPMI_Id: number;
+    }[];
+}

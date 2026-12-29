@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { createStringOnlySchema } from '../validationSchemas';
+import { createStringOnlyOptionalSchema, createStringOnlySchema } from '../validationSchemas';
 
 /**
  * HRMS Employee Register Zod Schemas
@@ -34,29 +34,34 @@ export const validatePincode = (pincode: string) => {
     return cleaned.length >= 5 && cleaned.length <= 10;
 };
 
+const requiredStringSchema = (fieldName: string) => {
+    const message = `${fieldName} is required`;
+    return z.string({ required_error: message }).min(1, message);
+};
+
 // Qualification details schema
 export const qualificationDetailSchema = z
     .object({
         hrmeQ_Id: z.number().optional(), // ID for updates
-        qualification: z.string().min(1, 'Qualification is required').max(50, 'Qualification must not exceed 50 characters'),
-        course: z.string().min(1, 'Course is required'),
-        college: z.string().min(1, 'College is required').max(100, 'College must not exceed 100 characters'),
-        university: z.string().min(1, 'University is required').max(100, 'University must not exceed 100 characters'),
+        qualification: requiredStringSchema('Qualification').max(50, 'Qualification must not exceed 50 characters'),
+        course: requiredStringSchema('Course'),
+        college: requiredStringSchema('College').max(100, 'College must not exceed 100 characters'),
+        university: requiredStringSchema('University').max(100, 'University must not exceed 100 characters'),
         yearOfPassing: z
-            .string()
+            .string({ required_error: 'Year of Passing is required' })
             .min(1, 'Year of Passing is required')
             .refine((val) => {
                 const year = Number.parseInt(val);
                 return !Number.isNaN(year) && year >= 1900 && year <= new Date().getFullYear();
             }, 'Year of Passing must be a valid year'),
-        qualificationCountry: z.string().min(1, 'Country is required'),
-        qualificationState: z.string().min(1, 'State is required'),
-        registrationNo: z.string().min(1, 'Registration No is required').max(50, 'Registration No must not exceed 50 characters'),
-        result: z.string().min(1, 'Result is required').max(20, 'Result must not exceed 20 characters'),
-        cgpaOrPercentage: z.string().min(1, 'CGPA or Percentage type is required'),
+        qualificationCountry: requiredStringSchema('Country'),
+        qualificationState: requiredStringSchema('State'),
+        registrationNo: requiredStringSchema('Registration No').max(50, 'Registration No must not exceed 50 characters'),
+        result: requiredStringSchema('Result').max(20, 'Result must not exceed 20 characters'),
+        cgpaOrPercentage: requiredStringSchema('CGPA or Percentage type'),
         cgpa: z.string().optional(),
         percentage: z.string().optional(),
-        areaOfSpecialisation: z.string().min(1, 'Area Of Specialization is required'),
+        areaOfSpecialisation: requiredStringSchema('Area Of Specialization'),
         phdFlag: z.boolean().optional(),
         medicalCouncil: z.string().max(50, 'Medical Council must not exceed 50 characters').optional(),
         thesisTitle: z.string().max(255, 'Thesis Title must not exceed 255 characters').optional(),
@@ -143,9 +148,9 @@ export const experienceDetailSchema = z
 // Document schema
 export const documentSchema = z
     .object({
-        documentName: z.string().min(1, 'Name of Document is required').max(255, 'Name of Document must not exceed 255 characters'),
+        documentName: requiredStringSchema('Name of Document').max(255, 'Name of Document must not exceed 255 characters'),
         documentDescription: z
-            .string()
+            .string({ required_error: 'Document Description is required' })
             .min(1, 'Document Description is required')
             .max(400, 'Document Description must not exceed 400 characters'),
         document: z.any(),
@@ -215,7 +220,7 @@ export const documentSchema = z
 // Payroll Item Schema (for earnings, deductions, arrears)
 export const payrollItemSchema = z.object({
     hreeD_Id: z.number().default(0),
-    hrmeD_Id: z.string().min(1, 'Head Required'),
+    hrmeD_Id: requiredStringSchema('Head'),
     hreeD_Amount: z.preprocess((val) => Number(val) || 0, z.number().min(0, 'Amount must be positive')),
     hreeD_Percentage: z.string().optional().default('0'),
     hreeD_ActiveFlag: z.boolean().default(true)
@@ -227,14 +232,14 @@ const baseEmployeeRegisterSchema = z.object({
     firstName: createStringOnlySchema('First Name', 1, 50),
     middleName: z.string().max(50, 'Middle Name must not exceed 50 characters').optional(),
     lastName: z.string().max(50, 'Last Name must not exceed 50 characters').optional(),
-    employeeCode: z.string().min(1, 'Employee Code Required').max(20, 'Employee Code must not exceed 20 characters'),
-    typeOfEmployment: z.string().min(1, 'Type of Employment Required'),
-    employeeGroup: z.string().min(1, 'Employee Group Required'),
-    department: z.string().min(1, 'Department Required'),
-    designation: z.string().min(1, 'Designation Required'),
-    grade: z.string().min(1, 'Grade Required'),
-    fatherName: createStringOnlySchema("Father's Name", 1, 50),
-    motherName: createStringOnlySchema("Mother's Name", 1, 50),
+    employeeCode: requiredStringSchema('Employee Code').max(20, 'Employee Code must not exceed 20 characters'),
+    typeOfEmployment: requiredStringSchema('Type of Employment'),
+    employeeGroup: requiredStringSchema('Employee Group'),
+    department: requiredStringSchema('Department'),
+    designation: requiredStringSchema('Designation'),
+    grade: requiredStringSchema('Grade'),
+    fatherName: createStringOnlyOptionalSchema("Father's Name", 0, 50),
+    motherName: createStringOnlyOptionalSchema("Mother's Name", 0, 50),
     spouseName: z.string().max(50, 'Spouse Name must not exceed 50 characters').optional(),
     spouseOccupation: z.string().max(50, 'Spouse Occupation must not exceed 50 characters').optional(),
     spouseMobileNo: z
@@ -248,19 +253,19 @@ const baseEmployeeRegisterSchema = z.object({
         .optional()
         .refine((val) => !val || validateEmail(val), 'Spouse Email must be in valid format'),
     spouseAddress: z.string().max(255, 'Spouse Address must not exceed 255 characters').optional(),
-    dateOfBirth: z.string().optional(),
-    dateOfJoining: z.string().optional(),
+    dateOfBirth: requiredStringSchema('Date Of Birth'),
+    dateOfJoining: requiredStringSchema('Date Of Joining'),
     dateOfConfirmation: z.string().optional(),
     dateOfRetirement: z.string().optional(),
-    gender: z.string().min(1, 'Gender Required'),
-    maritalStatus: z.string().min(1, 'Marital Status Required'),
-    religion: z.string().min(1, 'Religion Required'),
-    casteCategory: z.string().min(1, 'Caste Category Required'),
-    caste: z.string().min(1, 'Caste Required'),
+    gender: requiredStringSchema('Gender'),
+    maritalStatus: requiredStringSchema('Marital Status'),
+    religion: requiredStringSchema('Religion'),
+    casteCategory: requiredStringSchema('Caste Category'),
+    caste: requiredStringSchema('Caste'),
     bloodGroup: z.string().optional(),
-    salaryType: z.string().min(1, 'Salary Type Required'),
-    modeOfPayment: z.string().min(1, 'Mode of Payment Required'),
-    employeePhoto: z.string().min(1, 'Employee Photo Required'),
+    salaryType: z.string().optional(),
+    modeOfPayment: requiredStringSchema('Mode of Payment'),
+    employeePhoto: requiredStringSchema('Employee Photo'),
     subjectTaught: z.string().max(50, 'Subject Taught must not exceed 50 characters').optional(),
     epf: z.preprocess((val) => val === true || val === 'on', z.boolean()).optional(),
     ppf: z.preprocess((val) => val === true || val === 'on', z.boolean()).optional(),
@@ -270,7 +275,7 @@ const baseEmployeeRegisterSchema = z.object({
         .max(4, 'Recognition Year must not exceed 4 characters')
         .regex(/^\d*$/, 'Recognition Year must contain only numbers')
         .optional(),
-    teachingNonTeaching: z.string().min(1, 'Teaching/Non-Teaching Required'),
+    teachingNonTeaching: requiredStringSchema('Teaching/Non-Teaching'),
     pfApplicable: z.preprocess((val) => val === true || val === 'on', z.boolean()).optional(),
     ptMaxAmount: z
         .string()
@@ -296,21 +301,19 @@ const baseEmployeeRegisterSchema = z.object({
         .optional(),
     aadharNo: z
         .string()
-        .min(1, 'Aadhaar No. Required')
         .max(12, 'Aadhar No. must not exceed 12 characters')
-        .refine((val) => validateAadharNumber(val), 'Aadhar No. must be a valid 12-digit number'),
+        .refine((val) => !val || validateAadharNumber(val), 'Aadhar No. must be a valid 12-digit number')
+        .optional(),
     panCardNo: z
         .string()
-        .min(1, 'PAN Card No. Required')
         .max(10, 'PAN Card No. must not exceed 10 characters')
-        .refine((val) => validatePANNumber(val), 'PAN Card No. must be in valid format (e.g., ABCDE1234F)'),
+        .refine((val) => !val || validatePANNumber(val), 'PAN Card No. must be in valid format (e.g., ABCDE1234F)')
+        .optional(),
     mobileDetails: z
         .array(
             z.object({
                 hrmemnO_Id: z.number().optional(),
-                mobileNo: z
-                    .string()
-                    .min(1, 'Mobile No. Required')
+                mobileNo: requiredStringSchema('Mobile No.')
                     .max(10, 'Mobile No. must not exceed 10 characters')
                     .refine((val) => validateMobileNumber(val), 'Mobile No. must be a valid 10-digit number'),
                 type: z.string().optional()
@@ -321,12 +324,10 @@ const baseEmployeeRegisterSchema = z.object({
         .array(
             z.object({
                 hrmeeM_Id: z.number().optional(),
-                emailId: z
-                    .string()
-                    .min(1, 'Email ID is required')
+                emailId: requiredStringSchema('Email ID')
                     .max(100, 'Email must not exceed 100 characters')
                     .refine((val) => validateEmail(val), 'Email must be in valid format'),
-                type: z.string().min(1, 'Type is required')
+                type: requiredStringSchema('Type')
             })
         )
         .min(1, 'At least one email address is required'),
@@ -334,32 +335,32 @@ const baseEmployeeRegisterSchema = z.object({
         .array(
             z.object({
                 hrmeB_Id: z.number().optional(), // ID for updates
-                employerBankName: z.string().min(1, 'Bank Name Required'),
-                bankAccountNo: z.string().min(1, 'Account No. Required'),
+                employerBankName: requiredStringSchema('Bank Name'),
+                bankAccountNo: requiredStringSchema('Account No.'),
                 accountType: z.string().optional()
             })
         )
         .optional(),
     // Address tab fields
-    contactAddress: z.string().min(1, 'Please enter address').max(100, 'Contact Address must not exceed 100 characters'),
-    contactArea: z.string().min(1, 'Area Required'),
-    contactCountry: z.string().min(1, 'Country Required'),
-    contactState: z.string().min(1, 'State Required'),
-    contactCity: z.string().min(1, 'City Required'),
+    contactAddress: requiredStringSchema('Contact Address').max(100, 'Contact Address must not exceed 100 characters'),
+    contactArea: requiredStringSchema('Area'),
+    contactCountry: requiredStringSchema('Country'),
+    contactState: requiredStringSchema('State'),
+    contactCity: requiredStringSchema('City'),
     contactPincode: z
-        .string()
-        .min(1, 'Pincode Required')
+        .string({ required_error: 'Pincode is required' })
+        .min(1, 'Pincode is required')
         .refine((val) => {
             return validatePincode(val);
         }, 'Pincode must be a valid numerical value (5-10 digits)'),
-    permanentAddress: z.string().min(1, 'Please enter address').max(100, 'Permanent Address must not exceed 100 characters'),
-    permanentArea: z.string().min(1, 'Area Required'),
-    permanentCountry: z.string().min(1, 'Country Required'),
-    permanentState: z.string().min(1, 'State Required'),
-    permanentCity: z.string().min(1, 'City Required'),
+    permanentAddress: requiredStringSchema('Permanent Address').max(100, 'Permanent Address must not exceed 100 characters'),
+    permanentArea: requiredStringSchema('Area'),
+    permanentCountry: requiredStringSchema('Country'),
+    permanentState: requiredStringSchema('State'),
+    permanentCity: requiredStringSchema('City'),
     permanentPincode: z
-        .string()
-        .min(1, 'Pincode Required')
+        .string({ required_error: 'Pincode is required' })
+        .min(1, 'Pincode is required')
         .refine((val) => {
             return validatePincode(val);
         }, 'Pincode must be a valid numerical value (5-10 digits)'),

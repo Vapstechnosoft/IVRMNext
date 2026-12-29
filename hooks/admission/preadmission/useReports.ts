@@ -406,15 +406,16 @@ export const useAdmissionRegister = (ASMAY_Id: number, AttendanceType: number, p
             queryKey: [ADMISSION_QUERY_KEYS.ADMISSION_REGISTER, ASMAY_Id, AttendanceType, payload, searchParams ?? {}],
             queryFn: async () => getAdmissionRegister(ASMAY_Id, AttendanceType, payload, searchParams),
             staleTime: 0,
-            enabled: !!ASMAY_Id && !!AttendanceType && !!payload
+            enabled: Boolean(ASMAY_Id && AttendanceType !== undefined && AttendanceType !== null && payload)
         }),
         refetchAll: () => {
-            return queryClient.invalidateQueries({
+             queryClient.invalidateQueries({
                 queryKey: [ADMISSION_QUERY_KEYS.ADMISSION_REGISTER]
             });
         }
     };
 };
+
 export const ClasswiseStudentDetails = (
     asmaY_Id: number,
     studentScope: number,

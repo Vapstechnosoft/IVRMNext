@@ -14,7 +14,7 @@ export { getCollegeCourses, getCollegeBranches, getCollegeSemesters, getCollegeS
 export async function getCollegeFeeChequeBounceAllDetails(searchParams?: ApiSearchparams) {
     const urlParams = getSearchParamsUrl(searchParams ?? {}, 'asmaY_Year,amcsT_FirstName,fyP_ReceiptNo,fccB_Amount,fccB_Date');
     const url = `/CLGFeeChequeBounceFacade/getalldetails?${urlParams}`;
-    return await api.get<ICollegeFeeChequeBounceAllDetailsResponse>('fees', url);
+    return await api.get<ICollegeFeeChequeBounceAllDetailsResponse>('clg_fee', url);
 }
 
 export async function getCollegeFeeChequeBounceReceipts(payload: {
@@ -22,7 +22,7 @@ export async function getCollegeFeeChequeBounceReceipts(payload: {
     amcsT_Id: number;
 }) {
     const url = '/CLGFeeChequeBounceFacade/get_receipts';
-    return await api.post<{ receiptlist?: ICollegeFeeChequeBounceReceipt[] }>('fees', url, {
+    return await api.post<{ receiptlist?: ICollegeFeeChequeBounceReceipt[] }>('clg_fee', url, {
         asmaY_Id: payload.asmaY_Id,
         amcsT_Id: payload.amcsT_Id
     });
@@ -30,10 +30,10 @@ export async function getCollegeFeeChequeBounceReceipts(payload: {
 
 export async function saveCollegeFeeChequeBounce(data: ICollegeFeeChequeBounceSavePayload) {
     const url = '/CLGFeeChequeBounce/savedata';
-    return await api.post<any>('fees', url, data);
+    return await api.post<any>('clg_fee', url, data);
 }
 
 export async function deleteCollegeFeeChequeBounce(fccB_Id: number) {
     const url = `/CLGFeeChequeBounce/DeletRecord/${fccB_Id}`;
-    return await api.delete<any>('fees', url);
+    return await api.delete<any>('clg_fee', url);
 }

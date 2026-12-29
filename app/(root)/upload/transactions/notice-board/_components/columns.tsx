@@ -10,25 +10,26 @@ export const getNoticeBoardColumns = (
     onEdit: (row: INoticeBoard) => void,
     onToggle: (row: INoticeBoard) => void,
     onViewRecords: (row: INoticeBoard) => void,
-    onViewAttachment: (row: INoticeBoard) => void
+    onViewAttachment: (row: INoticeBoard) => void,
+    rowOffset = 0
 ): ColumnDef<INoticeBoard>[] => [
     {
         accessorKey: 'index',
         header: 'SL.NO',
-        cell: ({ row }) => row.index + 1,
+        cell: ({ row }) => rowOffset + row.index + 1,
         enableSorting: false
     },
     {
         accessorKey: 'asmaY_Year',
         header: 'Academic Year',
         enableSorting: true,
-        cell: ({ row }) => <div className='font-medium text-slate-700'>{row.original.asmaY_Year || '---'}</div>
+        cell: ({ row }) => <div className='whitespace-nowrap font-medium text-slate-700'>{row.original.asmaY_Year || '---'}</div>
     },
     {
         accessorKey: 'intB_Title',
         header: 'Notice Title',
         enableSorting: true,
-        cell: ({ row }) => <div className='font-medium'>{row.original.intB_Title}</div>
+        cell: ({ row }) => <div className='min-w-[130px] max-w-[180px] whitespace-normal break-words font-medium'>{row.original.intB_Title}</div>
     },
     {
         header: 'Target',
@@ -36,7 +37,7 @@ export const getNoticeBoardColumns = (
             const isStaff = row.original.intB_ToStaffFlg === 'true' || row.original.intB_ToStaffFlg === true;
             const isStudent = row.original.intB_ToStudentFlg === 'true' || row.original.intB_ToStudentFlg === true;
             return (
-                <div className='flex gap-1'>
+                <div className='flex flex-wrap gap-1'>
                     {isStaff && (
                         <span className='rounded bg-orange-100 px-2 py-0.5 font-bold text-[10px] text-orange-700 uppercase'>Staff</span>
                     )}
@@ -54,7 +55,7 @@ export const getNoticeBoardColumns = (
         cell: ({ row }) => (
             <div className='flex justify-center'>
                 {row.original.FilesCount > 0 ? (
-                    <span className='inline-flex items-center gap-1 rounded border border-green-100 bg-green-50 px-2 py-1 font-bold text-[10px] text-green-700'>
+                    <span className='inline-flex items-center gap-1 whitespace-nowrap rounded border border-green-100 bg-green-50 px-2 py-1 font-bold text-[10px] text-green-700'>
                         {row.original.FilesCount} FILES
                     </span>
                 ) : (
@@ -67,14 +68,18 @@ export const getNoticeBoardColumns = (
         accessorKey: 'intB_Description',
         header: 'Description',
         enableSorting: true,
-        cell: ({ row }) => <div>{row.original.intB_Description || '---'}</div>
+        cell: ({ row }) => (
+            <div className='min-w-[180px] max-w-[280px] whitespace-normal break-words'>
+                {row.original.intB_Description || '---'}
+            </div>
+        )
     },
     {
         accessorKey: 'intB_StartDate',
         header: 'Start Date',
         cell: ({ row }) => {
             const date = row.original.intB_StartDate;
-            return date ? format(new Date(date), 'dd/MM/yyyy') : '---';
+            return <span className='whitespace-nowrap'>{date ? format(new Date(date), 'dd/MM/yyyy') : '---'}</span>;
         }
     },
     {
@@ -82,7 +87,7 @@ export const getNoticeBoardColumns = (
         header: 'End Date',
         cell: ({ row }) => {
             const date = row.original.intB_EndDate;
-            return date ? format(new Date(date), 'dd/MM/yyyy') : '---';
+            return <span className='whitespace-nowrap'>{date ? format(new Date(date), 'dd/MM/yyyy') : '---'}</span>;
         }
     },
     {
@@ -90,7 +95,7 @@ export const getNoticeBoardColumns = (
         header: 'Display Date',
         cell: ({ row }) => {
             const date = row.original.intB_DisplayDate;
-            return date ? format(new Date(date), 'dd/MM/yyyy') : '---';
+            return <span className='whitespace-nowrap'>{date ? format(new Date(date), 'dd/MM/yyyy') : '---'}</span>;
         }
     },
     {
@@ -151,7 +156,7 @@ export const getNoticeBoardColumns = (
                         size='sm'
                         onClick={() => onToggle(row.original)}
                         className={cn(
-                            'h-8 px-2 font-semibold transition-colors',
+                            'h-8 whitespace-nowrap px-2 font-semibold transition-colors',
                             isActive ? 'text-destructive hover:text-red-700' : 'text-green-600 hover:text-green-700'
                         )}>
                         {isActive ? 'De-Activate' : 'Activate'}

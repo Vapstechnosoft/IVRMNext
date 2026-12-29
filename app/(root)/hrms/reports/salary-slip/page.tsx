@@ -11,10 +11,9 @@ import {
     useSalarySlipOnload,
     useSendSalarySlipEmailSMS
 } from '@/hooks/hrms/useReports';
-import { Loader2, Mail, MessageSquare, Printer, X } from 'lucide-react';
+import { Loader2, Mail, Printer, X } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FaWhatsapp } from 'react-icons/fa';
 import { toast } from 'sonner';
 import type { EmployeeSalarySlipDisplay } from './_components/columns';
 import { SalarySlipFilters, type SalarySlipFilters as SalarySlipFiltersType } from './_components/filters';
@@ -144,6 +143,7 @@ export default function SalarySlipPage() {
                         } else {
                             setEmployees([]);
                             setTableResponse(null);
+                            toast.error(res.message || 'No employees found for the selected criteria');
                         }
                     }
                 }
@@ -474,7 +474,11 @@ export default function SalarySlipPage() {
                                 className='border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 hover:text-blue-800'
                                 onClick={() => handleSendCommunication('Email')}
                                 disabled={isSending}>
-                                {isSending && sendingType === 'Email' ? <Loader2 className='mr-2 h-4 w-4 animate-spin' /> : <Mail className='mr-2 h-4 w-4' />}
+                                {isSending && sendingType === 'Email' ? (
+                                    <Loader2 className='mr-2 h-4 w-4 animate-spin' />
+                                ) : (
+                                    <Mail className='mr-2 h-4 w-4' />
+                                )}
                                 EMAIL
                             </Button>
 

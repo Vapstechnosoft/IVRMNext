@@ -73,10 +73,12 @@ export async function getInstitutionDropdown() {
     }
 }
 
-export async function deleteInstitutionRolePrivileges(payload: any) {
+export async function deleteInstitutionRolePrivileges(payload: { PrivilegeData: { IVRMIRP_Id: number }[] }) {
     try {
         console.log('deleteInstitutionRolePrivileges Payload Sent to API:', JSON.stringify(payload, null, 2));
-        const response = await api.post(API_KEY, 'MasterInstitutionRoleandModuleMappingFacade/delete_saved_records', payload);
+        const response = await api.delete(API_KEY, 'MasterInstitutionRoleandModuleMappingFacade/delete_saved_records', {
+            data: payload
+        });
         console.log('deleteInstitutionRolePrivileges API Response:', JSON.stringify(response, null, 2));
 
         if (response.success) {

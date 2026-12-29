@@ -225,7 +225,7 @@ export const studentApplicationColumns: ColumnDef<IPreadmissionStudentApplicatio
             useEffect(() => {
                 if (pasrId && applicationFormDetails?.data && !applicationFormDetailsLoading) {
                     try {
-                        const resp = applicationFormDetails.data;
+                        const resp = applicationFormDetails.data?.result || applicationFormDetails.data;
                         const student = resp?.student_details || resp || {};
                         const normalizeGender = (sex: string | undefined | null) => {
                             if (!sex) return undefined;
@@ -237,7 +237,7 @@ export const studentApplicationColumns: ColumnDef<IPreadmissionStudentApplicatio
 
                         const payload = {
                             ...student,
-                            pasR_Id: student.pasR_Id || student.pasr_id || resp.pasr_id || resp.pasR_Id,
+                            pasR_Id: student.pasR_Id || student.pasr_id || resp.pasr_id || resp.pasR_Id || pasrId,
                             pasR_DOB: student.pasR_DOB ? new Date(student.pasR_DOB) : undefined,
                             pasR_Sex: student.pasR_Sex || student.pasr_sex || resp.pasr_sex || resp.pasR_Sex || undefined,
                             asmcL_Id: Number(student.asmcL_Id || resp.asmcL_Id || resp.pasR_AppliedClassId || student.asmcL_id || 0),
@@ -303,11 +303,12 @@ export const studentApplicationColumns: ColumnDef<IPreadmissionStudentApplicatio
                             })),
                             siblingsDetails: resp?.student_siblings || [],
                             previousSchoolDetails: resp?.previous_schools || [],
-                            selectedDocuments: (resp?.student_documents || []).map((d: any) => ({
-                                pasrD_Id: d.pasrD_Id,
-                                pasR_Id: d.pasR_Id,
+                            selectedDocuments: (resp?.student_documents || resp?.selectedDocuments || []).map((d: any) => ({
+                                pasrD_Id: d.pasrD_Id || 0,
+                                pasR_Id: d.pasR_Id || 0,
                                 amsmD_Id: d.amsmD_Id,
-                                document_Path: d.document_Path
+                                document_Path: d.document_Path,
+                                documentName: d.amsmD_DocumentName || d.documentName || ''
                             }))
                         };
                         openEditForm(payload);

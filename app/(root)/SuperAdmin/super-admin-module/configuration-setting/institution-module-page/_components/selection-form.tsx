@@ -11,7 +11,11 @@ import type { InstitutionDTO, ModuleDTO, RoleDTO } from '@/types/super-admin/con
 import { useEffect, useState } from 'react';
 import { Controller, useFormContext } from 'react-hook-form';
 
-export default function SelectionForm() {
+interface SelectionFormProps {
+    withLoading: <T,>(request: () => Promise<T>) => Promise<T>;
+}
+
+export default function SelectionForm({ withLoading }: SelectionFormProps) {
     const {
         control,
         formState: { errors }
@@ -23,7 +27,9 @@ export default function SelectionForm() {
     useEffect(() => {
         const loadData = async () => {
             try {
-                const [instRes, modRes, roleRes] = await Promise.all([getInstitutionDropdown(), getModuleDropdown(), getRoleDropdown()]);
+                const [instRes, modRes, roleRes] = await withLoading(() =>
+                    Promise.all([getInstitutionDropdown(), getModuleDropdown(), getRoleDropdown()])
+                );
 
                 console.log('Institution Dropdown Response:', instRes);
                 console.log('Module Dropdown Response:', modRes);
@@ -47,7 +53,7 @@ export default function SelectionForm() {
         };
 
         loadData();
-    }, []);
+    }, [withLoading]);
 
     return (
         <div className='col-sm-6 col-sm-offset-3 grid grid-cols-1 gap-4 md:grid-cols-2'>
