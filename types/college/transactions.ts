@@ -97,3 +97,183 @@ export interface ISaveCourseBranchChangePayload {
     amcsT_Id?: number;
 }
 
+export interface IAttenLoginUserYear {
+    asmaY_Id: number;
+    asmaY_Year: string;
+    Selected?: boolean;
+    selected?: boolean;
+}
+
+export interface IAttenLoginUserStaff {
+    hrmE_Id: number;
+    hrmE_EmployeeFirstName: string;
+    Selected?: boolean;
+    selected?: boolean;
+}
+
+export interface IAttenLoginUserCourse {
+    amcO_Id: number;
+    amcO_CourseName: string;
+}
+
+export interface IAttenLoginUserBranch {
+    amB_Id: number;
+    amB_BranchName: string;
+}
+
+export interface IAttenLoginUserSemester {
+    amsE_Id: number;
+    amsE_SEMName: string;
+}
+
+export interface IAttenLoginUserSection {
+    acmS_Id: number;
+    acmS_SectionName: string;
+}
+
+export interface IAttenLoginUserSubject {
+    ismS_Id: number;
+    ismS_SubjectName: string;
+}
+
+export interface IAttenLoginUserMappedSubject {
+    ismS_Id?: number;
+    ismS_SubjectName: string;
+    acalD_ActiveFlag: boolean;
+    [key: string]: unknown;
+}
+
+export interface IAttenLoginUserSavedRecord {
+    acalU_Id: number;
+    asmaY_Id: number;
+    asmaY_Year: string;
+    hrmE_Id: number;
+    hrmE_EmployeeFirstName: string;
+    amcO_Id: number;
+    amcO_CourseName: string;
+    amB_Id: number;
+    amB_BranchName: string;
+    amsE_Id: number;
+    amsE_SEMName: string;
+    acmS_Id: number;
+    acmS_SectionName: string;
+    ismS_SubjectName?: string;
+    [key: string]: unknown;
+}
+
+export interface IAttenLoginUserTempSubject {
+    ISMS_Id: number;
+    ISMS_SubjectName: string;
+}
+
+export interface IAttenLoginUserTempRow {
+    ASMAY_Id: number;
+    ASMAY_Year: string;
+    HRME_Id: number;
+    HRME_EmployeeFirstName: string;
+    AMCO_Id: number;
+    AMCO_CourseName: string;
+    AMB_Id: number;
+    AMB_BranchName: string;
+    AMSE_Id: number;
+    AMSE_SEMName: string;
+    ACMS_Id: number;
+    ACMS_SectionName: string;
+    subjects: IAttenLoginUserTempSubject[];
+}
+
+export interface IAttenLoginUserSavePayload {
+    ASMAY_Id: number;
+    HRME_Id: number;
+    Details: {
+        AMCO_Id: number;
+        AMB_Id: number;
+        AMSE_Id: number;
+        ACMS_Id: number;
+        ISMS_Ids: number[];
+    }[];
+}
+
+export interface IAttenSubjectMaxPeriodYear {
+    asmaY_Id: number;
+    asmaY_Year: string;
+    Selected?: boolean;
+    selected?: boolean;
+}
+
+export interface IAttenSubjectMaxPeriodCourse {
+    amcO_Id: number;
+    amcO_CourseName: string;
+}
+
+export interface IAttenSubjectMaxPeriodBranch {
+    amB_Id: number;
+    amB_BranchName: string;
+}
+
+export interface IAttenSubjectMaxPeriodSemester {
+    amsE_Id: number;
+    amsE_SEMName: string;
+}
+
+export interface IAttenSubjectMaxPeriodSection {
+    acmS_Id: number;
+    acmS_SectionName: string;
+    Selected?: boolean;
+    selected?: boolean;
+}
+
+export interface IAttenSubjectMaxPeriodSubject {
+    ismS_Id: number;
+    ismS_SubjectName: string;
+    amsT_Id?: number;
+    selected: boolean;
+    ACASMP_MaxPeriod: string;
+}
+
+export interface IAttenSubjectMaxPeriodSavedSubject {
+    ismS_Id: number;
+    acasmP_MaxPeriod?: number | string | null;
+    [key: string]: unknown;
+}
+
+export interface IAttenSubjectMaxPeriodRecord {
+    acasmP_Id?: number;
+    asmaY_Id: number;
+    asmaY_Year: string;
+    amcO_Id: number;
+    amcO_CourseName: string;
+    amB_Id: number;
+    amB_BranchName: string;
+    amsE_Id: number;
+    amsE_SEMName: string;
+    acmS_Id: number;
+    acmS_SectionName: string;
+    [key: string]: unknown;
+}
+
+export interface IAttenSubjectMaxPeriodModalItem {
+    acasmP_Id?: number;
+    asmaY_Year: string;
+    amcO_CourseName: string;
+    amB_BranchName: string;
+    amsE_SEMName: string;
+    acmS_SectionName: string;
+    ismS_SubjectName: string;
+    acasmP_MaxPeriod: number | string;
+    acasmP_ActiveFlag: boolean;
+    [key: string]: unknown;
+}
+
+export interface IAttenSubjectMaxPeriodSavePayload {
+    ASMAY_Id: number;
+    AMCO_Id: number;
+    AMB_Id: number;
+    AMSE_Id: number;
+    ACMS_Id: number;
+    sub_data: {
+        ISMS_Id: number;
+        ACASMP_MaxPeriod: string | number;
+    }[];
+}
+
