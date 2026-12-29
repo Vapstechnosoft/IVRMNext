@@ -276,4 +276,73 @@ export interface IAttenSubjectMaxPeriodSavePayload {
         ACASMP_MaxPeriod: string | number;
     }[];
 }
+export interface IClgSeatDistributionYear {
+    asmaY_Id: number;
+    asmaY_Year: string;
+    Selected?: boolean;
+}
+
+export interface IClgSeatDistributionCourse {
+    amcO_Id: number;
+    amcO_CourseName: string;
+    Selected?: boolean;
+}
+
+export interface IClgSeatDistributionBranch {
+    amB_Id: number;
+    amB_BranchName: string;
+    Selected?: boolean;
+}
+
+export interface IClgSeatDistributionBranchDetail {
+    amB_Id: number;
+    amB_AidedUnAided: string;
+    amB_StudentCapacity: number;
+    Selected?: boolean | number;
+}
+
+export interface IClgSeatDistributionSemester {
+    amsE_Id: number;
+    amsE_SEMName: string;
+    checkedsub?: boolean;
+}
+
+export interface IClgSeatCategoryItem {
+    acscD_Id?: number;
+    acQ_Id: number;
+    acQ_QuotaName: string;
+    acqC_Id: number;
+    acqC_CategoryName: string;
+    acscD_SeatPer?: number | string;
+    acscD_SeatNos?: number | string;
+    acscD_Remarks?: string;
+    xyz?: boolean;
+}
+
+export interface IClgSeatDistributionRecord {
+    acscD_Id?: number;
+    amcO_CourseName: string;
+    amB_BranchName: string;
+    amsE_SEMName: string;
+    acQ_QuotaName: string;
+    acqC_CategoryName: string;
+    acscD_SeatPer: number;
+    acscD_SeatNos: number;
+    acscD_Remarks?: string;
+}
+
+export interface ISaveClgSeatDistributionPayload {
+    ASMAY_Id: number | string;
+    AMCO_Id: number | string;
+    AMB_Id: number | string;
+    AMSE_Sem: number[];
+    seat_data: {
+        acQ_Id: number;
+        acqC_Id: number;
+        acscD_SeatPer: number | string;
+        acscD_SeatNos: number | string;
+        acscD_Remarks: string;
+    }[];
+}
+
 
