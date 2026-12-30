@@ -23,7 +23,7 @@ export default function AddCollegeMasterCasteForm({ onSuccess, className = '' }:
     const { data: response, refetchAll } = useCollegeMasterCaste();
     const { mutateAsync: saveCaste } = useSaveCollegeMasterCaste();
 
-    const categoryList = response?.data?.mastercastename || response?.mastercastename || [];
+    const categoryList = response?.data?.allname || response?.data?.Allname || response?.data?.mastercastename || response?.mastercastename || [];
 
     const {
         register,

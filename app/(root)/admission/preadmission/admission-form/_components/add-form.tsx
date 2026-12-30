@@ -4502,13 +4502,22 @@ export default function AddStudentAdmissionForm({
                                                         <Controller
                                                             name='amsT_ConPincode'
                                                             control={control}
+                                                            rules={{
+                                                                maxLength: {
+                                                                    value: conZipLength || 6,
+                                                                    message: `Pin code must not exceed ${conZipLength || 6} digits`
+                                                                }
+                                                            }}
                                                             render={({ field }) => (
                                                                 <InputText
                                                                     id='amsT_ConPincode'
                                                                     placeholder='Enter pin code'
+                                                                    maxLength={conZipLength || 6}
                                                                     {...field}
+                                                                    value={field.value ?? ''}
                                                                     onChange={(e) => {
-                                                                        const val = e.target.value.replace(/\D/g, '');
+                                                                        const maxLen = conZipLength || 6;
+                                                                        const val = e.target.value.replace(/\D/g, '').slice(0, maxLen);
                                                                         field.onChange(val);
                                                                     }}
                                                                     error={errors.amsT_ConPincode?.message}
@@ -4629,13 +4638,22 @@ export default function AddStudentAdmissionForm({
                                                         <Controller
                                                             name='amsT_PerPincode'
                                                             control={control}
+                                                            rules={{
+                                                                maxLength: {
+                                                                    value: perZipLength || 6,
+                                                                    message: `Pin code must not exceed ${perZipLength || 6} digits`
+                                                                }
+                                                            }}
                                                             render={({ field }) => (
                                                                 <InputText
                                                                     id='amsT_PerPincode'
                                                                     placeholder='Enter pin code'
+                                                                    maxLength={perZipLength || 6}
                                                                     {...field}
+                                                                    value={field.value ?? ''}
                                                                     onChange={(e) => {
-                                                                        const val = e.target.value.replace(/\D/g, '');
+                                                                        const maxLen = perZipLength || 6;
+                                                                        const val = e.target.value.replace(/\D/g, '').slice(0, maxLen);
                                                                         field.onChange(val);
                                                                     }}
                                                                     error={errors.amsT_PerPincode?.message}
@@ -5037,9 +5055,7 @@ export default function AddStudentAdmissionForm({
                                                                                     const raw = valueOrEvent?.target?.value ?? valueOrEvent;
                                                                                     const str =
                                                                                         raw == null ? '' : String(raw).replace(/\D/g, '');
-                                                                                    const truncated = fatherZipLength
-                                                                                        ? str.slice(0, fatherZipLength)
-                                                                                        : str;
+                                                                                    const truncated = str.slice(0, fatherZipLength || 6);
                                                                                     field.onChange(truncated);
 
                                                                                     if (
@@ -5058,7 +5074,7 @@ export default function AddStudentAdmissionForm({
                                                                                     trigger('fatherPresentAddress.pincode');
                                                                                 }}
                                                                                 minLength={fatherZipLength}
-                                                                                maxLength={fatherZipLength}
+                                                                                maxLength={fatherZipLength || 6}
                                                                                 type='number'
                                                                                 showSpinner={false}
                                                                             />
@@ -5228,9 +5244,7 @@ export default function AddStudentAdmissionForm({
                                                                                     const raw = valOrEvent?.target?.value ?? valOrEvent;
                                                                                     const str =
                                                                                         raw == null ? '' : String(raw).replace(/\D/g, '');
-                                                                                    const truncated = fatherZipLength
-                                                                                        ? str.slice(0, fatherZipLength)
-                                                                                        : str;
+                                                                                    const truncated = str.slice(0, fatherZipLength || 6);
 
                                                                                     field.onChange(truncated);
 
@@ -5250,7 +5264,7 @@ export default function AddStudentAdmissionForm({
                                                                                     trigger('fatherPermanentAddress.pincode');
                                                                                 }}
                                                                                 minLength={fatherZipLength}
-                                                                                maxLength={fatherZipLength}
+                                                                                maxLength={fatherZipLength || 6}
                                                                                 type='number'
                                                                                 showSpinner={false}
                                                                             />
@@ -5920,9 +5934,7 @@ export default function AddStudentAdmissionForm({
                                                                                     const raw = valueOrEvent?.target?.value ?? valueOrEvent;
                                                                                     const str =
                                                                                         raw == null ? '' : String(raw).replace(/\D/g, '');
-                                                                                    const truncated = motherZipLength
-                                                                                        ? str.slice(0, motherZipLength)
-                                                                                        : str;
+                                                                                    const truncated = str.slice(0, motherZipLength || 6);
                                                                                     field.onChange(truncated);
 
                                                                                     if (
@@ -5941,7 +5953,7 @@ export default function AddStudentAdmissionForm({
                                                                                     trigger('motherPresentAddress.pincode');
                                                                                 }}
                                                                                 minLength={motherZipLength}
-                                                                                maxLength={motherZipLength}
+                                                                                maxLength={motherZipLength || 6}
                                                                                 type='number'
                                                                                 showSpinner={false}
                                                                             />
@@ -6122,9 +6134,7 @@ export default function AddStudentAdmissionForm({
                                                                                     const raw = valueOrEvent?.target?.value ?? valueOrEvent;
                                                                                     const str =
                                                                                         raw == null ? '' : String(raw).replace(/\D/g, '');
-                                                                                    const truncated = motherZipLength
-                                                                                        ? str.slice(0, motherZipLength)
-                                                                                        : str;
+                                                                                    const truncated = str.slice(0, motherZipLength || 6);
 
                                                                                     field.onChange(truncated);
 
@@ -6144,7 +6154,7 @@ export default function AddStudentAdmissionForm({
                                                                                     trigger('motherPermanentAddress.pincode');
                                                                                 }}
                                                                                 minLength={motherZipLength}
-                                                                                maxLength={motherZipLength}
+                                                                                maxLength={motherZipLength || 6}
                                                                                 type='number'
                                                                                 showSpinner={false}
                                                                             />

@@ -6,16 +6,15 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { FormError, Label } from '@/components/ui/extension/field';
 import { InputText } from '@/components/ui/extension/input-text';
+import { ActionButtons } from '@/components/ui/form/action-buttons';
 import { Textarea } from '@/components/ui/textarea';
 import {
     ArrowUpDown,
     Check,
-    CheckCircle2,
     ChevronLeft,
     ChevronRight,
     ChevronsLeft,
     ChevronsRight,
-    Edit,
     GraduationCap,
     Loader2,
     RefreshCw,
@@ -23,8 +22,7 @@ import {
     Save,
     Search,
     SlidersHorizontal,
-    X,
-    XCircle
+    X
 } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
@@ -88,14 +86,24 @@ export default function ClgExamMasterPage() {
         try {
             setIsLoading(true);
             const response = await getClgExamMasterDetails();
+            console.log('[ClgExamMaster] loadData response:', response);
 
             if (response.success && response.data) {
-                const data = response.data;
-                const list: IClgMasterExam[] =
-                    data.exammastername ||
-                    (Array.isArray(data) ? data : []);
+                const rawData: any = response.data;
+                const list: IClgMasterExam[] = Array.isArray(rawData)
+                    ? rawData
+                    : Array.isArray(rawData?.exammastername)
+                      ? rawData.exammastername
+                      : Array.isArray(rawData?.examlist)
+                        ? rawData.examlist
+                        : Array.isArray(rawData?.data?.exammastername)
+                          ? rawData.data.exammastername
+                          : Array.isArray(rawData?.data)
+                            ? rawData.data
+                            : [];
                 setExams(list);
             } else {
+                setExams([]);
                 toast.error(response.message || 'Failed to load college exam master list');
             }
         } catch (error: any) {
@@ -114,42 +122,36 @@ export default function ClgExamMasterPage() {
         try {
             setIsSaving(true);
             const payload = {
-                EME_Id: formData.emE_Id ? Number(formData.emE_Id) : 0,
-                EME_ExamName: formData.emE_ExamName.trim(),
-                EME_IVRSExamName: formData.emE_IVRSExamName.trim(),
-                EME_ExamCode: formData.emE_ExamCode.trim(),
-                EME_ExamDescription: formData.emE_ExamDescription ? formData.emE_ExamDescription.trim() : '',
-                EME_FinalExamFlag: Boolean(formData.emE_FinalExamFlag)
+                emE_Id: formData.emE_Id ? Number(formData.emE_Id) : 0,
+                emE_ExamName: formData.emE_ExamName.trim(),
+                emE_ExamCode: formData.emE_ExamCode.trim(),
+                emE_IVRSExamName: formData.emE_IVRSExamName.trim(),
+                emE_ExamDescription: formData.emE_ExamDescription ? formData.emE_ExamDescription.trim() : '',
+                emE_FinalExamFlag: Boolean(formData.emE_FinalExamFlag)
             };
 
             const response = await saveClgExamMaster(payload);
             const resData = response?.data;
 
-            if (resData?.returnval === true) {
-                if (resData.emE_Id === 0 || (resData.emE_Id && resData.emE_Id < 0) || !formData.emE_Id) {
-                    Swal.fire({
-                        icon: 'success',
-                        title: 'Success',
-                        text: 'Record saved successfully'
-                    });
-                } else {
-                    Swal.fire({
-                        icon: 'success',
-                        title: 'Success',
-                        text: 'Record updated successfully'
-                    });
-                }
-                handleCancel();
-                await loadData();
-            } else if (resData?.returnduplicatestatus === 'Duplicate') {
+            if (resData?.returnduplicatestatus === 'Duplicate') {
                 Swal.fire({
                     icon: 'warning',
                     title: 'Duplicate Record',
-                    text: 'Record already exist'
+                    text: response?.message || 'Record already exist'
                 });
+            } else if (resData?.returnval === true || (response.success && resData?.returnval !== false)) {
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Success',
+                    text:
+                        response?.message ||
+                        (payload.emE_Id > 0 ? 'Record updated successfully' : 'Record saved successfully')
+                });
+                handleCancel();
+                await loadData();
             } else {
                 const msg =
-                    formData.emE_Id > 0
+                    payload.emE_Id > 0
                         ? 'Failed to update, please contact administrator'
                         : 'Failed to save, please contact administrator';
                 Swal.fire({
@@ -218,7 +220,7 @@ export default function ClgExamMasterPage() {
         }
 
         const actionText = isActive ? 'Deactivate' : 'Activate';
-        const pastActionText = isActive ? 'De-activated' : 'Activated';
+        const pastActionText = isActive ? 'Deactivated' : 'Activated';
 
         const result = await Swal.fire({
             title: 'Are you sure?',
@@ -240,28 +242,28 @@ export default function ClgExamMasterPage() {
         }
 
         try {
-            const response = await deactivateClgExamMaster(item);
+            const response = await deactivateClgExamMaster(item.emE_Id);
             const resData = response?.data;
 
             if (resData?.already_cnt === true) {
                 Swal.fire({
                     icon: 'warning',
                     title: 'Dependency Warning',
-                    text: 'You Can Not Deactivate This Record, It Has Dependency'
+                    text: response?.message || 'You Can Not Deactivate This Record, It Has Dependency'
                 });
-            } else if (resData?.returnval === true) {
+            } else if (resData?.returnval === true || (response.success && resData?.returnval !== false)) {
+                handleCancel();
+                await loadData();
                 Swal.fire({
                     icon: 'success',
                     title: 'Success',
-                    text: `Record ${pastActionText} successfully`
+                    text: `${pastActionText} successfully`
                 });
-                handleCancel();
-                await loadData();
             } else {
                 Swal.fire({
                     icon: 'error',
                     title: 'Failed',
-                    text: `Record ${actionText} Failed`
+                    text: response?.message || `Record ${actionText} Failed`
                 });
             }
         } catch (err: any) {
@@ -500,7 +502,7 @@ export default function ClgExamMasterPage() {
                             <Button
                                 type='submit'
                                 disabled={isSaving}
-                                className='min-w-[100px] gap-2'>
+                                className='w-auto min-w-[100px] gap-2'>
                                 {isSaving ? (
                                     <>
                                         <Loader2 className='h-4 w-4 animate-spin' />
@@ -519,7 +521,7 @@ export default function ClgExamMasterPage() {
                                 variant='outline'
                                 onClick={handleCancel}
                                 disabled={isSaving}
-                                className='min-w-[100px] gap-2'>
+                                className='w-auto min-w-[100px] gap-2'>
                                 <RotateCcw className='h-4 w-4' />
                                 <span>Cancel</span>
                             </Button>
@@ -529,7 +531,7 @@ export default function ClgExamMasterPage() {
                                 variant='secondary'
                                 onClick={() => setOrderModalOpen(true)}
                                 disabled={exams.length === 0 || isSaving}
-                                className='gap-2'>
+                                className='w-auto gap-2'>
                                 <SlidersHorizontal className='h-4 w-4' />
                                 <span>Set Order</span>
                             </Button>
@@ -552,6 +554,7 @@ export default function ClgExamMasterPage() {
                                 <Search className='absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground' />
                                 <input
                                     type='text'
+                                    autoComplete='off'
                                     placeholder='Search exams...'
                                     value={searchQuery}
                                     onChange={(e) => {
@@ -629,7 +632,7 @@ export default function ClgExamMasterPage() {
                                         </div>
                                     </th>
                                     <th className='py-3 px-4 text-center w-28'>Final-Exam Flag</th>
-                                    <th className='py-3 px-4 text-center w-28'>Actions</th>
+                                    <th className='py-3 px-4 text-center w-44'>Actions</th>
                                 </tr>
                             </thead>
                             <tbody className='divide-y'>
@@ -651,7 +654,6 @@ export default function ClgExamMasterPage() {
                                 ) : (
                                     paginatedExams.map((item, idx) => {
                                         const slNo = (currentPage - 1) * pageSize + idx + 1;
-                                        const isActive = item.emE_ActiveFlag === true || item.emE_ActiveFlag === 1;
                                         const isFinal = item.emE_FinalExamFlag === true || item.emE_FinalExamFlag === 1;
 
                                         return (
@@ -686,33 +688,14 @@ export default function ClgExamMasterPage() {
                                                     )}
                                                 </td>
                                                 <td className='py-3 px-4 text-center'>
-                                                    <div className='flex items-center justify-center gap-2'>
-                                                        {/* Edit Button */}
-                                                        <button
-                                                            type='button'
-                                                            onClick={() => handleEdit(item)}
-                                                            className='p-1.5 text-primary hover:bg-primary/10 rounded-md transition-colors'
-                                                            title='Edit'>
-                                                            <Edit className='h-4 w-4' />
-                                                        </button>
-
-                                                        {/* Toggle Active/Deactivate Button */}
-                                                        <button
-                                                            type='button'
-                                                            onClick={() => handleToggleActive(item)}
-                                                            className={`p-1.5 rounded-md transition-colors ${
-                                                                isActive
-                                                                    ? 'text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
-                                                                    : 'text-destructive hover:bg-destructive/10'
-                                                            }`}
-                                                            title={isActive ? 'Deactivate Now' : 'Activate Now'}>
-                                                            {isActive ? (
-                                                                <CheckCircle2 className='h-4 w-4' />
-                                                            ) : (
-                                                                <XCircle className='h-4 w-4' />
-                                                            )}
-                                                        </button>
-                                                    </div>
+                                                    <ActionButtons
+                                                        rowData={item}
+                                                        buttons={{ edit: true, toggle: true, delete: false }}
+                                                        onEdit={handleEdit}
+                                                        onToggle={handleToggleActive}
+                                                        toggleConditionKey='emE_ActiveFlag'
+                                                        className='justify-center'
+                                                    />
                                                 </td>
                                             </tr>
                                         );

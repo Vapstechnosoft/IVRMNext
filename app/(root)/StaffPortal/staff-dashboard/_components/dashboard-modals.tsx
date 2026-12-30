@@ -90,6 +90,7 @@ export function ProfileModal({
             : normalizedStatusFlag === null
               ? 'Pending'
               : null;
+    const profilePhoto = statusLabel === 'Pending' ? profileStatus?.hrmereQ_Photo : empData.hrmE_PhotoNo;
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -100,22 +101,23 @@ export function ProfileModal({
                 <div className='grid grid-cols-1 gap-6 py-4 md:grid-cols-3'>
                     <div className='flex flex-col items-center space-y-4 md:col-span-1'>
                         <div className='flex h-56 w-48 items-center justify-center overflow-hidden rounded-lg border bg-muted'>
-                            {/* {empData.hrmE_PhotoNo ? (
-                                <img src={empData.hrmE_PhotoNo} alt='Profile' className='h-full w-full object-cover' />
-                            ) : (
-                                <User className='h-24 w-24 text-muted-foreground' />
-                            )} */}
-                            {profileStatus?.hrmereQ_Photo ? (
-                                <img src={profileStatus.hrmereQ_Photo} alt='Profile' className='h-full w-full object-cover' />
+                            
+                            {profilePhoto ? (
+                                <img src={profilePhoto} alt='Profile' className='h-full w-full object-cover' />
                             ) : (
                                 <User className='h-24 w-24 text-muted-foreground' />
                             )}
+                            {/* {profileStatus?.hrmereQ_Photo ? (
+                                <img src={profileStatus.hrmereQ_Photo} alt='Profile' className='h-full w-full object-cover' />
+                            ) : (
+                                <User className='h-24 w-24 text-muted-foreground' />
+                            )} */}
                         </div>
                         <Button variant='outline' size='sm' className='gap-2' onClick={onPhotoUpload}>
                             <Upload className='h-4 w-4' />
                             Update Photo
                         </Button>
-                        {statusLabel && (
+                        {statusLabel === 'Pending' && (
                             <div className='text-center'>
                                 <Badge
                                     variant={

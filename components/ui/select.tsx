@@ -55,9 +55,10 @@ const Select = ({ children, searchable = true, allowZero = false, onOpenChange, 
         [onOpenChange]
     );
 
-    // Normalize common "empty" values to undefined so Radix shows placeholder.
+    // Keep empty values controlled so resetting a Select clears Radix's selection.
     const { value, ...restProps } = props as any;
-    const normalizedValue = value === '' || value === null || (!allowZero && (value === 0 || value === '0')) ? undefined : value;
+    const normalizedValue =
+        value === undefined ? undefined : value === null || (!allowZero && (value === 0 || value === '0')) ? '' : value;
 
     const contextValue = React.useMemo(
         () => ({

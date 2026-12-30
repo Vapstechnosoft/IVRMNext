@@ -30,53 +30,31 @@ export default function ProgressCardReportPage() {
         try {
             console.log('Progress Card Report payload:', payload);
             let flatRows: any[] = [];
-            let isPreview = false;
 
-            try {
-                const res = await getExamReportCard(payload);
-                console.log('progress card report api response', res);
+            const res = await getExamReportCard(payload);
+            console.log('progress card report api response', res);
 
-                const rawData = res?.data ?? res;
-                if (Array.isArray(rawData)) {
-                    flatRows = rawData;
-                } else if (rawData && typeof rawData === 'object') {
-                    if (Array.isArray(rawData.$values)) flatRows = rawData.$values;
-                    else if (Array.isArray(rawData.getstudentmarksdetails)) flatRows = rawData.getstudentmarksdetails;
-                    else if (Array.isArray(rawData.getstudentmarksdetails?.$values)) flatRows = rawData.getstudentmarksdetails.$values;
-                    else if (Array.isArray(rawData.savelist)) flatRows = rawData.savelist;
-                    else if (Array.isArray(rawData.savelist?.$values)) flatRows = rawData.savelist.$values;
-                    else if (Array.isArray(rawData.studentlist)) flatRows = rawData.studentlist;
-                    else if (Array.isArray(rawData.reportlist)) flatRows = rawData.reportlist;
-                    else if (Array.isArray(rawData.getstudentdetails)) flatRows = rawData.getstudentdetails;
-                    else {
-                        for (const key of Object.keys(rawData)) {
-                            if (Array.isArray(rawData[key]) && rawData[key].length > 0) {
-                                flatRows = rawData[key];
-                                break;
-                            }
+            const rawData = res?.data ?? res;
+            if (Array.isArray(rawData)) {
+                flatRows = rawData;
+            } else if (rawData && typeof rawData === 'object') {
+                if (Array.isArray(rawData.$values)) flatRows = rawData.$values;
+                else if (Array.isArray(rawData.getstudentmarksdetails)) flatRows = rawData.getstudentmarksdetails;
+                else if (Array.isArray(rawData.getstudentmarksdetails?.$values)) flatRows = rawData.getstudentmarksdetails.$values;
+                else if (Array.isArray(rawData.savelist)) flatRows = rawData.savelist;
+                else if (Array.isArray(rawData.savelist?.$values)) flatRows = rawData.savelist.$values;
+                else if (Array.isArray(rawData.studentlist)) flatRows = rawData.studentlist;
+                else if (Array.isArray(rawData.reportlist)) flatRows = rawData.reportlist;
+                else if (Array.isArray(rawData.getstudentdetails)) flatRows = rawData.getstudentdetails;
+                else {
+                    for (const key of Object.keys(rawData)) {
+                        if (Array.isArray(rawData[key]) && rawData[key].length > 0) {
+                            flatRows = rawData[key];
+                            break;
                         }
                     }
                 }
-            } catch (apiErr: any) {
-                console.warn('API error from getExamReportCard:', apiErr);
-                const errMsg = String(apiErr?.message || '');
-                // if (errMsg.includes('ESTMP_TotalObtMarks') || errMsg.includes('System.Decimal')) {
-                //     toast.warning(
-                //         'Student marks calculation has not been processed in the database for this exam. Generating preview progress card with student details.',
-                //         { duration: 8000 }
-                //     );
-                //     flatRows = generateStaticData(payload);
-                //     isPreview = true;
-                // } else {
-                //     throw apiErr;
-                // }
             }
-
-            // if (!flatRows || flatRows.length === 0) {
-            //     console.warn('No records returned, generating preview cards for selected student(s)');
-            //     flatRows = generateStaticData(payload);
-            //     isPreview = true;
-            // }
 
             console.log('progress card report response Data', flatRows);
 
@@ -149,6 +127,7 @@ export default function ProgressCardReportPage() {
                 .sort((a, b) => (a.eyceS_SubjectOrder ?? 999) - (b.eyceS_SubjectOrder ?? 999));
 
             const firstRow = flatRows[0] || {};
+            const hasRecords = studentMap.size > 0;
 
             setSubjects(filteredSubjects);
             setReportData(Array.from(studentMap.values()));
@@ -158,10 +137,11 @@ export default function ProgressCardReportPage() {
             });
             setExamName(firstRow.emE_ExamName ?? firstRow.EME_ExamName ?? payload.selectedExamName ?? 'Progress Card');
             setYear(firstRow.asmaY_Year ?? firstRow.ASMAY_Year ?? payload.selectedYearName ?? new Date().getFullYear().toString());
-            setIsReportVisible(true);
-            if (!isPreview) {
-                toast.warning('No Progress Card Found for the selected student(s).');
-                // toast.success(`${studentMap.size} progress card(s) generated successfully!`);
+            setIsReportVisible(hasRecords);
+            if (hasRecords) {
+                toast.success(`${studentMap.size} progress card(s) fetched successfully!`);
+            } else {
+                toast.warning('No records found for the selected student(s).');
             }
         } catch (e: any) {
             console.error('Progress Card Report Error:', e);

@@ -35,8 +35,7 @@ export const useCheckPreadmissionLive = (subDomain: string) => {
         ...useQuery({
             queryKey: [PREADMISSION_QUERY_KEYS.CHECK_PREADMISSION_LIVE, subDomain],
             queryFn: async () => checkPreadmissionLive(subDomain),
-            staleTime: 50000, // 5 seconds
-            enabled: !!subDomain
+            staleTime: 50000 // 5 seconds
         }),
         refetchAll: () => {
             return queryClient.invalidateQueries({

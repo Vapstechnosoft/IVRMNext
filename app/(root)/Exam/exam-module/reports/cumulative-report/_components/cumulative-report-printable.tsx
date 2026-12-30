@@ -323,7 +323,7 @@ export default function CumulativeReportPrintView({
                                     <td>{isAbsent ? '' : getTotalMaxMarks(student)}</td>
                                     <td>{isAbsent ? '' : getTotalObtMarks(student)}</td>
                                     {columnFlags.readmit && (
-                                        <td>{isAbsent ? '-' : student.estmP_Percentage ? `${student.estmP_Percentage}` : '-'}</td>
+                                        <td>{isAbsent ? '-' : student.estmP_Percentage != null ? `${student.estmP_Percentage}` : '-'}</td>
                                     )}
                                     {columnFlags.gradecolm && <td>{isAbsent ? '' : (student.estmP_TotalGrade ?? '-')}</td>}
                                     {columnFlags.sectionrank && (

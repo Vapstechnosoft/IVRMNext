@@ -594,7 +594,7 @@ export default function CumulativeReportGridView({
                                             <td className='border border-gray-300 px-3 py-2 text-center'>
                                                 {isAbsent
                                                     ? '-'
-                                                    : student.estmP_Percentage
+                                                    : student.estmP_Percentage != null
                                                         ? `${student.estmP_Percentage}`
                                                         : '-'}
                                             </td>

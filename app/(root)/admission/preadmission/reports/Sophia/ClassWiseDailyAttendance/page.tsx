@@ -210,9 +210,12 @@ const summary = useMemo(() => {
     };
 
     const exportToExcel = () => {
-        if (!reportData.length) return;
+        if (!selectedStudents.length) {
+            toast.warning('Please select at least one student to export.');
+            return;
+        }
         const ws = XLSX.utils.json_to_sheet(
-            reportData.map((row: any, idx: number) => ({
+            selectedStudents.map((row: any, idx: number) => ({
                 'SL. No.': idx + 1,
                 'Student Name': row.studentname || row.AMST_FirstName,
                 'Roll No.': row.amay_rollno || row.AMAY_RollNo,
@@ -395,7 +398,11 @@ const summary = useMemo(() => {
                             <RotateCcw className='mr-2 h-4 w-4' />
                             Cancel
                         </Button>
-                        <Button variant='outline' type='button' disabled={!showReport || !reportData.length} onClick={exportToExcel}>
+                        <Button
+                            variant='outline'
+                            type='button'
+                            disabled={!showReport || !reportData.length || selectedStudents.length === 0}
+                            onClick={exportToExcel}>
                             <FileSpreadsheet className='mr-2 h-4 w-4 text-green-600' />
                             Export
                         </Button>

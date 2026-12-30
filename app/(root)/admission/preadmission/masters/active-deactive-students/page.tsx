@@ -60,7 +60,6 @@ export default function MasterActiveDeactiveStudentPage(props: {
     const [classId, setClassId] = useState<number>(0);
     const [sectionId, setSectionId] = useState<number>(0);
     const [selectedStudents, setSelectedStudents] = useState<Set<number>>(new Set());
-    const [studentData, setStudentData] = useState<Map<number, StudentData>>(new Map());
     const studentDataRef = useRef<Map<number, StudentData>>(new Map());
     const [isSaving, setIsSaving] = useState(false);
     const [isSelectingAll, setIsSelectingAll] = useState(false);
@@ -85,16 +84,27 @@ export default function MasterActiveDeactiveStudentPage(props: {
         mode: 'onChange'
     });
 
-    const apiSearchParams: ApiSearchparams | undefined = searchParams
-        ? {
-              page: Number(searchParams.page) || 1,
-              page_size: Number(searchParams.page_size) || 10,
-              sort_column: String(searchParams.sort_column || ''),
-              sort_direction: String(searchParams.sort_direction || 'asc'),
-              search_query: String(searchParams.search_query || ''),
-              search_columns: String(searchParams.search_columns || '')
-          }
-        : undefined;
+    const apiSearchParams: ApiSearchparams | undefined = useMemo(
+        () =>
+            searchParams
+                ? {
+                      page: Number(searchParams.page) || 1,
+                      page_size: Number(searchParams.page_size) || 10,
+                      sort_column: String(searchParams.sort_column || ''),
+                      sort_direction: String(searchParams.sort_direction || 'asc'),
+                      search_query: String(searchParams.search_query || ''),
+                      search_columns: String(searchParams.search_columns || '')
+                  }
+                : undefined,
+        [
+            searchParams?.page,
+            searchParams?.page_size,
+            searchParams?.sort_column,
+            searchParams?.sort_direction,
+            searchParams?.search_query,
+            searchParams?.search_columns
+        ]
+    );
 
     const {
         data: StudentListData,
@@ -113,7 +123,6 @@ export default function MasterActiveDeactiveStudentPage(props: {
         setValue('asmcL_Id', 0);
         setValue('asmS_Id', 0);
         setSelectedStudents(new Set());
-        setStudentData(new Map());
         studentDataRef.current = new Map();
     };
 
@@ -124,7 +133,6 @@ export default function MasterActiveDeactiveStudentPage(props: {
         setSectionId(0);
         setValue('asmS_Id', 0);
         setSelectedStudents(new Set());
-        setStudentData(new Map());
         studentDataRef.current = new Map();
     };
 
@@ -133,7 +141,6 @@ export default function MasterActiveDeactiveStudentPage(props: {
         setSectionId(numValue);
         setValue('asmS_Id', numValue);
         setSelectedStudents(new Set());
-        setStudentData(new Map());
         studentDataRef.current = new Map();
     };
 
@@ -141,7 +148,6 @@ export default function MasterActiveDeactiveStudentPage(props: {
         setAmst_sol(value);
         setValue('amsT_SOL', value as any);
         setSelectedStudents(new Set());
-        setStudentData(new Map());
         studentDataRef.current = new Map();
     };
 
@@ -236,7 +242,6 @@ export default function MasterActiveDeactiveStudentPage(props: {
             ...(studentDataRef.current.get(numId) || { student_id: numId, reason: '', remark: '' }),
             [field]: value
         });
-        setStudentData(new Map(studentDataRef.current));
     }, []);
 
     const handleClear = () => {
@@ -310,14 +315,19 @@ export default function MasterActiveDeactiveStudentPage(props: {
         }
     };
 
-    const tableProps = {
-        data: students,
-        totalItems: (StudentListData as any)?.total || 0,
-        success: StudentListData?.success ?? true,
-        errorMessage: StudentListData?.message,
-        enableRowSelection: true,
-        getRowId: (row: Student) => row.student_id.toString()
-    };
+    const getRowId = useCallback((row: Student) => row.student_id.toString(), []);
+
+    const tableProps = useMemo(
+        () => ({
+            data: students,
+            totalItems: (StudentListData as any)?.total || 0,
+            success: StudentListData?.success ?? true,
+            errorMessage: StudentListData?.message,
+            enableRowSelection: true,
+            getRowId
+        }),
+        [students, StudentListData, getRowId]
+    );
 
     const columns = useMemo(
         () =>

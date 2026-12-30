@@ -98,6 +98,10 @@ function resolveSubDomain(
         } catch {}
     }
 
+    // 5. Environment fallback (useful for localhost /sign-in without subdomain in URL)
+    const envSubDomain = cleanCandidate(process.env.NEXT_PUBLIC_SUB_DOMAIN || process.env.NEXT_PUBLIC_DEFAULT_SUB_DOMAIN);
+    if (envSubDomain) return envSubDomain;
+
     return '';
 }
 
@@ -145,7 +149,11 @@ export default function PreadmissionRegistration({ sub_domain: propSubDomain }: 
                 className={cn('h-12 w-full border-2 border-gray-200', isPreadmissionLive && 'bg-success')}
                 onClick={() => handleEdit()}
                 toolTip={
-                    isPreadmissionLive === false ? 'Preadmission Registration is not available yet.' : 'Preadmission Registration is live.'
+                    !resolvedSubDomain
+                        ? 'Subdomain not detected. Open /sign-in/<subdomain> or configure NEXT_PUBLIC_SUB_DOMAIN.'
+                        : isPreadmissionLive === false
+                          ? 'Preadmission Registration is not available yet.'
+                          : 'Preadmission Registration is live.'
                 }
                 disabled={isPreadmissionLive === false}>
                 {isPreadmissionLive === false ? (

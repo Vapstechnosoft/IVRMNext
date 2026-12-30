@@ -10,7 +10,7 @@ import type {
 const BASE_URL = 'CollegeStudenttctransaction';
 
 export async function getInitialData() {
-    return await api.get<ISMSCollegeStudentTCInitialData>('admission', `/${BASE_URL}/loaddata/4`);
+    return await api.get<ISMSCollegeStudentTCInitialData>('admission', `/${BASE_URL}/loaddata`);
 }
 
 export async function onYearChange(asmaY_Id: number) {

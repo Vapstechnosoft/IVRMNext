@@ -407,7 +407,7 @@ export default function StJamesIXXReportForm({
                             <Button
                                 type='submit'
                                 isLoading={isSubmitting}
-                                disabled={isSubmitting || (reportType === 'indi' && selectedExams?.length === 0)}
+                                disabled={isSubmitting}
                                 className='min-w-[140px]'>
                                 {isSubmitting ? 'Generating...' : 'Report'}
                             </Button>

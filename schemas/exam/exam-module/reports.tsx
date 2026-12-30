@@ -28,6 +28,7 @@ export const cumulativereportSchema = {
             nonApplicableFlag: z.boolean().default(true).optional(),
             classrank: z.boolean().optional(),
             sectionrank: z.boolean().optional(),
+            Percentage_Flag: z.boolean().optional(),
             OverallGrade_Flag: z.boolean().optional()
         })
         .superRefine((data, ctx) => {
@@ -683,7 +684,15 @@ export const stJamesIX_XReportSchema = z.object({
                 emE_Id: z.number({ required_error: 'Exam is required' }).min(1, { message: 'Please select Exam' })
             })
         )
-        .min(1, { message: 'At least one Exam must be selected' })
+        .default([])
+}).superRefine(({ reporttype, emE_Id }, context) => {
+    if (reporttype === 'indi' && emE_Id.length === 0) {
+        context.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['emE_Id'],
+            message: 'At least one Exam must be selected'
+        });
+    }
 });
 export type StJamesIX_XReportSchema = z.infer<typeof stJamesIX_XReportSchema>;
 
