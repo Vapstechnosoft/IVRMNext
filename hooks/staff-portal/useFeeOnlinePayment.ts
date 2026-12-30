@@ -35,15 +35,15 @@ export const useAcademicYears = () => {
     };
 };
 
-export const useStudentInformation = (academicYearId: number | null, feeConfig: any, amst_Id: number) => {
+export const useStudentInformation = (academicYearId: number | null, feeConfig: any, amst_Id: number, miId?: number) => {
     const queryClient = useQueryClient();
 
     return {
         ...useQuery({
-            queryKey: [STAFF_PORTAL_QUERY_KEYS.FEE_STUDENT_INFORMATION, academicYearId],
+            queryKey: [STAFF_PORTAL_QUERY_KEYS.FEE_STUDENT_INFORMATION, academicYearId, feeConfig, amst_Id, miId ?? 0],
             queryFn: async () => {
                 if (!academicYearId) return null;
-                return getStudentInformation(academicYearId, feeConfig, amst_Id);
+                return getStudentInformation(academicYearId, feeConfig, amst_Id, miId);
             },
             enabled: !!academicYearId
         }),
