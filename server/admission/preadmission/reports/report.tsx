@@ -46,7 +46,7 @@ export async function getExcelMonthEndReport(data: {
 
 export async function getPreAdmissionMonthEndReport(data: any, searchParams?: ApiSearchparams) {
     const urlParams = getSearchParamsUrl(searchParams ?? {}, 'Name');
-    const url = `/PreAdmissionMonthEndReport/GetPreAdmissionMonthEndReport?Year=${data.year}&Month=${data.month}&Amay=${data.ASMAY_Id}&${urlParams}`;
+    const url = `/PreAdmissionMonthEndReport/GetPreAdmissionMonthEndReport?Year=${data.ASMAY_Id}&Month=${data.month}&Amay=${data.year}&${urlParams}`;
     return await api.post<any>('admission', url, data);
 }
 const REGISTRATION_REPORT_SEARCH_COLUMNS = 'User_Name,Name,Email_Id,Mob_No';
