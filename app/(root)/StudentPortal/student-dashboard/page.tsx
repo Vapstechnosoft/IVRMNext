@@ -41,8 +41,8 @@ import { DashboardWidget } from './_components/dashboard-widget';
 import { NoticeBoardTable } from './_components/notice-board-table';
 
 import { useStudentPortalAcademic } from '@/hooks/fees/useReports';
-import { useStudentInformation, useStudentPortalInformation } from '@/hooks/staff-portal/useFeeOnlinePayment';
-import { useClasswork, useNoticeBoard, useStudentAttendance } from '@/hooks/student-portal/useStudentDashboard';
+import { useStudentPortalInformation } from '@/hooks/staff-portal/useFeeOnlinePayment';
+import { useClasswork, useNoticeBoard, useStudentAttendance, useStudentDashboardFeeDetails } from '@/hooks/student-portal/useStudentDashboard';
 
 // Sample Data for Tables
 const mockNotices: NoticeBoardData[] = [
@@ -120,18 +120,9 @@ export default function StudentDashboardPage() {
         studentInfoDetails?.mi_Id ??
         (studentInfoDetails as any)?.MI_Id;
 
-    const { data: feeInfo, isLoading: isFeeLoading } = useStudentInformation(asmayId ?? null, 'T', amstId ?? 0);
+    const { data: feeInfo, isLoading: isFeeLoading } = useStudentDashboardFeeDetails(asmayId);
 
-    const isFeeMapped = Boolean(
-        !isFeeLoading &&
-        feeInfo &&
-        ((feeInfo.groupTermMappings && feeInfo.groupTermMappings.length > 0) ||
-            (feeInfo.filonlinepaymentgrid && feeInfo.filonlinepaymentgrid.length > 0) ||
-            (feeInfo.feeSummary &&
-                (Number(feeInfo.feeSummary.charges) > 0 ||
-                    Number(feeInfo.feeSummary.paid) > 0 ||
-                    Number(feeInfo.feeSummary.outstanding) > 0)))
-    );
+    const isFeeMapped = Boolean(!isFeeLoading && feeInfo?.hasData);
 
     const { data: noticeBoardData, isLoading: isNoticeBoardLoading } = useNoticeBoard(amstId, asmayId, miId);
     const { data: classworkData, isLoading: isClassworkLoading } = useClasswork(amstId, asmayId, miId);
@@ -191,7 +182,12 @@ export default function StudentDashboardPage() {
                     colorClass='bg-blue-500'
                     footerText='FEE DETAILS'
                     onViewClick={() => router.push('/StudentPortal/student-dashboard/Fees/FeeDetails')}>
-                    {isFeeMapped ? (
+                    {isFeeLoading ? (
+                        <div className='mt-2 space-y-2'>
+                            <div className='h-4 animate-pulse rounded bg-gray-200' />
+                            <div className='h-3 w-3/4 animate-pulse rounded bg-gray-200' />
+                        </div>
+                    ) : isFeeMapped ? (
                         <div className='mt-2 space-y-1 text-slate-700 text-sm dark:text-slate-300'>
                             <div className='flex justify-between'>
                                 <span>Total Fees:</span>
@@ -528,7 +524,12 @@ export default function StudentDashboardPage() {
 
                 {/* Charts */}
                 <div className='lg:col-span-2'>
-                    <DashboardCharts isFeeMapped={isFeeMapped} feeSummary={feeInfo?.feeSummary} attendanceData={attendanceRows} />
+                    <DashboardCharts
+                        isFeeMapped={isFeeMapped}
+                        isFeeLoading={isFeeLoading}
+                        feeSummary={feeInfo?.feeSummary}
+                        attendanceData={attendanceRows}
+                    />
                 </div>
             </div>
         </div>
