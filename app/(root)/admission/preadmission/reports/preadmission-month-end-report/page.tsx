@@ -37,11 +37,12 @@ export default function MonthendreportPage() {
         year: Number(selectedYear)
     };
     const excelrequestData = {
-        amay: academicYearId,
+        year: academicYearId,
         month: selectedMonth,
-        year: selectedYear
+        amay: selectedYear
     };
     const monthList = [
+        { id: 0, name: 'All' },
         { id: 1, name: 'January' },
         { id: 2, name: 'February' },
         { id: 3, name: 'March' },
@@ -252,8 +253,9 @@ export default function MonthendreportPage() {
                         </Label>
 
                         <Select
+                            allowZero
                             onValueChange={(value) => setSelectedMonth(value)}
-                            value={selectedMonth ? String(selectedMonth) : undefined}>
+                            value={selectedMonth !== '' ? String(selectedMonth) : undefined}>
                             <SelectTrigger>
                                 <SelectValue placeholder='Select Month' />
                             </SelectTrigger>
