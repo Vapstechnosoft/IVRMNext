@@ -100,7 +100,8 @@ export interface FeeSummaryDetails {
 export async function getStudentInformation(
     academicYearId: number,
     feeConfig: any,
-    amst_Id: number
+    amst_Id: number,
+    miId?: number
 ): Promise<{
     studentInfo: StudentInfo | null;
     groupTermMappings: IGroupTermMapping[];
@@ -116,7 +117,7 @@ export async function getStudentInformation(
 
         const response = await api.post<any>('fees', url, {
             configset: feeConfig,
-            MI_Id: 0,
+            MI_Id: miId ?? 0,
             ASMAY_Id: academicYearId,
             Amst_Id: amst_Id
         });

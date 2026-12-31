@@ -899,6 +899,16 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
     const section_name = studentMeta?.sectionname || (rowData as any).sectionname || (rowData as any).asmC_SectionName || '';
     const full_class = section_name ? `${class_name} - ${section_name}` : class_name;
     const academic_year = asmayYear || (rowData as any).asmaY_Year || studentMeta?.asmaY_Year || '';
+    const targetFypIdForMeta = Number(rowData.fyP_Id || (rowData as any).fP_Id || 0);
+    const asOnDateBalances =
+        rawPrintResponse?.printtermDTOs?.fee_receipt_ason_date_balances ||
+        rawPrintResponse?.data?.printtermDTOs?.fee_receipt_ason_date_balances ||
+        rawPrintResponse?.fee_receipt_ason_date_balances ||
+        rawPrintResponse?.data?.fee_receipt_ason_date_balances ||
+        [];
+    const matchingBalanceRow = Array.isArray(asOnDateBalances)
+        ? (asOnDateBalances.find((item: any) => Number(item?.fyp_id || item?.fyP_Id || 0) === targetFypIdForMeta) ?? asOnDateBalances[0])
+        : undefined;
     const parentNameSources = [
         studentMeta,
         rawPrintResponse?.printtermDTOs?.mergeFeeInstallments?.[0],
@@ -907,6 +917,7 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
         rawPrintResponse?.data?.printcommonDTOs?.fillstudentviewdetails?.[0],
         rawPrintResponse?.fillstudentviewdetails?.[0],
         rawPrintResponse?.data?.fillstudentviewdetails?.[0],
+        matchingBalanceRow,
         rawPrintResponse?.printtermDTOs,
         rawPrintResponse?.printinstallmentDTOs,
         rawPrintResponse?.printcommonDTOs,
@@ -940,7 +951,12 @@ export default function ReceiptViewPage({ rowData, onClose, asmayId, asmayYear }
         }
         return '';
     })();
-    const concession_name = studentMeta?.fmcC_ConcessionName || (rowData as any).fmcC_ConcessionName || '';
+    const concession_name = pickFirstNonEmptyString(parentNameSources, [
+        'fmcC_ConcessionName',
+        'FMCC_ConcessionName',
+        'fmcc_concessionname',
+        'concessionName'
+    ]);
 
     const currentPaidAmount =
         currentPaymentDetails.reduce((sum, p) => {
