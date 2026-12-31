@@ -6,7 +6,7 @@ const CTRL = 'TransfrPreToAdmClg';
 
 export async function getTransferLoadData() {
     try {
-        return await api.get<any>('college', `/${CTRL}/getloaddata`);
+        return await api.get<any>('clg_admission', `/${CTRL}/getloaddata`);
     } catch (error) {
         return { success: false, message: 'Failed to load data' } as any;
     }
@@ -14,7 +14,7 @@ export async function getTransferLoadData() {
 
 export async function getTransferBranches(data: { courselistarray: { AMCO_Id: number }[] }) {
     try {
-        return await api.post<any>('college', `/${CTRL}/get_branchs`, data);
+        return await api.post<any>('clg_admission', `/${CTRL}/get_branchs`, data);
     } catch (error) {
         return { success: false, message: 'Failed to fetch branches' } as any;
     }
@@ -25,7 +25,7 @@ export async function getTransferSemesters(data: {
     branchlistarray: { AMB_Id: number }[];
 }) {
     try {
-        return await api.post<any>('college', `/${CTRL}/get_semester`, data);
+        return await api.post<any>('clg_admission', `/${CTRL}/get_semester`, data);
     } catch (error) {
         return { success: false, message: 'Failed to fetch semesters' } as any;
     }
@@ -38,7 +38,7 @@ export async function searchTransferStudents(data: {
     semesterlistarray: { AMSE_Id: number }[];
 }) {
     try {
-        return await api.post<any>('college', `/${CTRL}/searchdata`, data);
+        return await api.post<any>('clg_admission', `/${CTRL}/searchdata`, data);
     } catch (error) {
         return { success: false, message: 'Failed to search students' } as any;
     }
@@ -53,7 +53,7 @@ export async function exportToAdmission(data: {
     configurationsettings: any;
 }) {
     try {
-        return await api.post<any>('college', `/${CTRL}/exporttoadmission`, data);
+        return await api.post<any>('clg_admission', `/${CTRL}/exporttoadmission`, data);
     } catch (error) {
         return { success: false, message: 'Failed to export to admission' } as any;
     }

@@ -208,11 +208,13 @@ export default function SmartcardReportPage() {
         toast.success(`Exported ${rows.length} records!`);
     };
 
-    const filteredStudents = students.filter(
-        (s) =>
-            (s.studentnam || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-            (s.AdmNo || '').toLowerCase().includes(searchQuery.toLowerCase())
-    );
+    const normalizedQuery = searchQuery.trim().toLowerCase();
+    const filteredStudents = students.filter((s) => {
+        if (!normalizedQuery) return true;
+        const name = String(s.studentname || s.studentnam || '').toLowerCase();
+        const admNo = String(s.admno || s.AdmNo || '').toLowerCase();
+        return name.includes(normalizedQuery) || admNo.includes(normalizedQuery);
+    });
 
     const toggleAll = (checked: boolean) => {
         if (checked) {
