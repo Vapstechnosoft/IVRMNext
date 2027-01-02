@@ -99,6 +99,7 @@ import {
     type salaryCertificateEmployeesRequest,
     type salaryCertificateRequest
 } from '@/server/hrms/reports/salary-certificate';
+import { getEmployeeGraduityReport, getGraduityReportEmployeesByGroupTypeDeptAndDesignation, type employeeGraduityRequest } from '@/server/hrms/reports/employee-graduity';
 
 export function useCumulativeSalaryReport() {
     return useMutation({
@@ -715,6 +716,30 @@ export function useSalaryCertificateReport() {
         onError: (error: Error) => {
             toast.error(error.message || 'Failed to fetch Salary Certificate Report');
         }
+    });
+}
+
+export function useEmployeeGraduityReport() {
+    return useMutation({
+        mutationFn: (data: employeeGraduityRequest) => getEmployeeGraduityReport(data),
+        onError: (error: Error) => {
+            toast.error(error.message || 'Failed to fetch Employee Gratuity Report');
+        }
+    });
+}
+
+export function useGraduityReportEmployeesByGroupTypeDeptAndDesignation(groupTypeIds: number[], deptIds: number[], desigIds: number[]) {
+    return useQuery({
+        queryKey: ['graduity-report-employees', groupTypeIds, deptIds, desigIds],
+        queryFn: () => getGraduityReportEmployeesByGroupTypeDeptAndDesignation(groupTypeIds, deptIds, desigIds),
+        enabled:
+            Array.isArray(groupTypeIds) &&
+            groupTypeIds.length > 0 &&
+            Array.isArray(deptIds) &&
+            deptIds.length > 0 &&
+            Array.isArray(desigIds) &&
+            desigIds.length > 0,
+        staleTime: 1000 * 60 * 5
     });
 }
 

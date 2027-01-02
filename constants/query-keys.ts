@@ -392,6 +392,7 @@ export const HRMS_QUERY_KEYS = {
     MASTER_DEPARTMENT: 'hrms_master_department',
     MASTER_DEPARTMENT_SET_ORDER: 'hrms_master_department_set_order',
     MASTER_EMPLOYEE_TYPE: 'hrms_master_employee_type',
+    MASTER_EMPLOYEE_EARNINGS_DEDUCTIONS_TYPE: 'hrms_master_employee_earnings_deductions_type',
     MASTER_GRADE: 'hrms_master_grade',
     MASTER_GRADE_SET_ORDER: 'hrms_master_grade_set_order',
     MASTER_GENDER: 'hrms_master_gender',
