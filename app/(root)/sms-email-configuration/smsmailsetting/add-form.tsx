@@ -182,7 +182,7 @@ export function AddForm({ initialData, editData, onClear, onCancel }: AddFormPro
     }, [initialData, form]);
 
     useEffect(() => {
-        if (editData && editData.emailSmsSettingList.length > 0) {
+        if (editData?.emailSmsSettingList && editData.emailSmsSettingList.length > 0) {
             const setting = editData.emailSmsSettingList[0];
             form.setValue('ISES_Id', setting.iseS_Id);
             form.setValue('IVRMIM_Id', setting.ivrmiM_Id);
@@ -403,8 +403,33 @@ export function AddForm({ initialData, editData, onClear, onCancel }: AddFormPro
             <form onSubmit={form.handleSubmit(onSubmit)} className='space-y-6'>
                 {/* Common Setting */}
                 <Card>
-                    <CardHeader>
+                    <CardHeader className='flex flex-row items-center justify-between border-border/50 border-b pb-4'>
                         <CardTitle>Common Setting</CardTitle>
+                        <div className='flex items-center gap-2'>
+                            <Button
+                                type='button'
+                                variant='outline'
+                                size='sm'
+                                onClick={() => {
+                                    form.reset();
+                                    onClear();
+                                }}
+                            >
+                                Reset
+                            </Button>
+                            <Button
+                                type='button'
+                                variant='outline'
+                                size='sm'
+                                onClick={() => {
+                                    form.reset();
+                                    onClear();
+                                    onCancel();
+                                }}
+                            >
+                                <X className='mr-1 h-4 w-4' /> Cancel
+                            </Button>
+                        </div>
                     </CardHeader>
                     <CardContent>
                         <div className='grid grid-cols-1 gap-6 md:grid-cols-2 md:px-12'>

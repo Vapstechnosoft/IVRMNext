@@ -728,6 +728,7 @@ export const COLLEGE_QUERY_KEYS = {
     COLLEGE_USERNAME_CREATION: 'college_username_creation',
     CLG_YEARLY_COURSE_MAPPING: 'college_yearly_course_mapping',
     CLG_SECTION_ALLOTMENT: 'college_section_allotment',
+    CLG_SEAT_DISTRIBUTION: 'college_seat_distribution',
     COLLEGE_FEE_TRANSACTION: 'college_fee_transaction',
     COLLEGE_FEE_TRANSACTION_ACADEMIC_YEARS: 'college_fee_transaction_academic_years',
     COLLEGE_LOAN_SCHOLARSHIP_LOAD: 'college_loan_scholarship_load',
@@ -757,7 +758,9 @@ export const COLLEGE_QUERY_KEYS = {
     COLLEGE_FEE_OPENING_BALANCE_INSTALLMENTS: 'college_fee_opening_balance_installments',
     COLLEGE_FEE_OPENING_BALANCE_STUDENTS: 'college_fee_opening_balance_students',
     DCPS_BONAFIDE_CERTIFICATE: 'college_dcps_bonafide_certificate',
-    COLLEGE_OVERALL_DAILY_ATTENDANCE_REPORT: 'college_overall_daily_attendance_report'
+    COLLEGE_OVERALL_DAILY_ATTENDANCE_REPORT: 'college_overall_daily_attendance_report',
+    ATTEN_LOGIN_USER: 'college_atten_login_user',
+    ATTEN_SUBJECT_MAX_PERIOD: 'college_atten_subject_max_period'
 };
 export const ONLINE_EXAM_QUERY_KEYS = {
     MASTER_QUESTION: 'online_exam_master_question',

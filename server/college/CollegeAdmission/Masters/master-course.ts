@@ -9,7 +9,7 @@ export async function getMasterCourseInitialData(id?: number) {
     try {
         const session = (await auth()) as any;
         const miId = id || Number(session?.mi_id || session?.user?.mi_id || 2);
-        return await api.get<any>('college', `${BASE_URL}/getalldetails/${miId}`);
+        return await api.get<any>('clg_admission', `${BASE_URL}/getalldetails/${miId}`);
     } catch (error: any) {
         console.error('[Server] getMasterCourseInitialData error:', error);
         return {
@@ -59,7 +59,7 @@ export async function saveMasterCourse(data: any) {
             AMCO_ActiveFlag: data.amcO_ActiveFlag ?? data.AMCO_ActiveFlag ?? true
         };
 
-        const response = await api.post<any>('college', `${BASE_URL}/Savedetails`, payload);
+        const response = await api.post<any>('clg_admission', `${BASE_URL}/Savedetails`, payload);
         console.info('[Server] saveMasterCourse response:', {
             returnval: (response as any)?.returnval,
             duplicateval: (response as any)?.duplicateval,
@@ -88,7 +88,7 @@ export async function editMasterCourse(data: any) {
             AMCO_Id: data.amcO_Id ?? data.AMCO_Id ?? 0,
             ...data
         };
-        const response = await api.post<any>('college', `${BASE_URL}/EditData`, payload);
+        const response = await api.post<any>('clg_admission', `${BASE_URL}/EditData`, payload);
         return response;
     } catch (error: any) {
         console.error('[Server] editMasterCourse error:', error);
@@ -110,7 +110,7 @@ export async function deactivateMasterCourse(data: any) {
             amcO_Id: data.amcO_Id ?? data.AMCO_Id ?? 0,
             AMCO_Id: data.amcO_Id ?? data.AMCO_Id ?? 0
         };
-        const response = await api.post<any>('college', `${BASE_URL}/Deletedetails`, payload);
+        const response = await api.post<any>('clg_admission', `${BASE_URL}/Deletedetails`, payload);
         return response;
     } catch (error: any) {
         console.error('[Server] deactivateMasterCourse error:', error);
@@ -131,7 +131,7 @@ export async function saveMasterCourseOrder(data: any) {
             MI_Id: miId,
             ...data
         };
-        const response = await api.post<any>('college', `${BASE_URL}/getOrder`, payload);
+        const response = await api.post<any>('clg_admission', `${BASE_URL}/getOrder`, payload);
         return response;
     } catch (error: any) {
         console.error('[Server] saveMasterCourseOrder error:', error);

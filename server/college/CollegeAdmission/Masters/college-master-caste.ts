@@ -6,7 +6,7 @@ const BASE_URL = '/Collegemastercaste';
 
 export async function getCollegeMasterCasteInitialData() {
     try {
-        return await api.get<any>('college', `${BASE_URL}/Getdetails`);
+        return await api.get<any>('clg_admission', `${BASE_URL}/Getdetails`);
     } catch (error: any) {
         console.error('[Server] getCollegeMasterCasteInitialData error:', error);
         return {
@@ -18,7 +18,7 @@ export async function getCollegeMasterCasteInitialData() {
 
 export async function getCollegeMasterCasteById(id: number) {
     try {
-        return await api.post<any>('college', `${BASE_URL}/GetSelectedRowDetails?IMC_Id=${id}`);
+        return await api.post<any>('clg_admission', `${BASE_URL}/GetSelectedRowDetails?IMC_Id=${id}`);
     } catch (error: any) {
         console.error('[Server] getCollegeMasterCasteById error:', error);
         return {
@@ -40,7 +40,7 @@ export async function saveCollegeMasterCaste(data: any) {
             IC_CasteName: data.iC_CasteName ?? data.IC_CasteName ?? '',
             IC_CasteDesc: data.iC_CasteDesc ?? data.IC_CasteDesc ?? ''
         };
-        return await api.post<any>('college', `${BASE_URL}/SaveClgMasterCaste`, payload);
+        return await api.post<any>('clg_admission', `${BASE_URL}/SaveClgMasterCaste`, payload);
     } catch (error: any) {
         console.error('[Server] saveCollegeMasterCaste error:', error);
         return {
@@ -52,7 +52,7 @@ export async function saveCollegeMasterCaste(data: any) {
 
 export async function deleteCollegeMasterCaste(id: number) {
     try {
-        return await api.post<any>('college', `${BASE_URL}/MasterDeleteModulesDATA?IMC_Id=${id}`);
+        return await api.post<any>('clg_admission', `${BASE_URL}/MasterDeleteModulesDATA?IMC_Id=${id}`);
     } catch (error: any) {
         console.error('[Server] deleteCollegeMasterCaste error:', error);
         return {

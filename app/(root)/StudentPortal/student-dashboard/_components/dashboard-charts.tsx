@@ -6,6 +6,7 @@ import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAx
 
 interface DashboardChartsProps {
     isFeeMapped?: boolean;
+    isFeeLoading?: boolean;
     feeSummary?: {
         charges?: number;
         paid?: number;
@@ -15,7 +16,7 @@ interface DashboardChartsProps {
     attendanceData?: IAttendanceData[];
 }
 
-export function DashboardCharts({ isFeeMapped = false, feeSummary, attendanceData = [] }: DashboardChartsProps = {}) {
+export function DashboardCharts({ isFeeMapped = false, isFeeLoading = false, feeSummary, attendanceData = [] }: DashboardChartsProps = {}) {
     const chartAttendanceData = attendanceData.map((item) => ({
         month: item.month_name,
         present: item.total_present,
@@ -35,7 +36,11 @@ export function DashboardCharts({ isFeeMapped = false, feeSummary, attendanceDat
                     <CardTitle>Academic Year Fees Details</CardTitle>
                 </CardHeader>
                 <CardContent>
-                    {isFeeMapped ? (
+                    {isFeeLoading ? (
+                        <div className='flex h-[300px] items-center justify-center'>
+                            <div className='h-48 w-full animate-pulse rounded bg-gray-200' />
+                        </div>
+                    ) : isFeeMapped ? (
                         <div className='h-[300px]'>
                             <ResponsiveContainer width='100%' height='100%'>
                                 <BarChart data={feesData}>

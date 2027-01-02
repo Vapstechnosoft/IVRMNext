@@ -1,6 +1,8 @@
 import { Bar, BarChart, CartesianGrid, Legend, Tooltip as RechartsTooltip, ResponsiveContainer, XAxis, YAxis } from 'recharts';
 
 const getMonthName = (monthNumber: number) => {
+    if (monthNumber === 0) return 'All';
+    if (!Number.isFinite(monthNumber) || monthNumber < 1 || monthNumber > 12) return '';
     return new Date(0, monthNumber - 1).toLocaleString('en-US', {
         month: 'long'
     });

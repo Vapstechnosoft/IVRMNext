@@ -30,6 +30,7 @@ export type ApiBaseUrlKey =
     | 'default'
     | 'preadmission'
     | 'admission'
+    | 'clg_admission'
     | 'college'
     | 'fees'
     | 'exam'
@@ -66,6 +67,7 @@ class ApiService {
             default: process.env.NEXT_PUBLIC_API_BASE_URL || '',
             preadmission: process.env.NEXT_PUBLIC_PREADMISSION_API_BASE_URL || process.env.NEXT_PUBLIC_API_BASE_URL || '',
             admission: process.env.NEXT_PUBLIC_ADMISSION_API_BASE_URL || process.env.NEXT_PUBLIC_API_BASE_URL || '',
+            clg_admission: process.env.NEXT_PUBLIC_CLG_ADMISSION_API_BASE_URL || process.env.NEXT_PUBLIC_API_BASE_URL || '',
             fees: process.env.NEXT_PUBLIC_FEES_API_BASE_URL || process.env.NEXT_PUBLIC_API_BASE_URL || '',
             exam: process.env.NEXT_PUBLIC_EXAM_API_BASE_URL || process.env.NEXT_PUBLIC_API_BASE_URL || '',
             naac: process.env.NEXT_PUBLIC_NAAC_API_BASE_URL || 'http://localhost:5000/api',
@@ -98,6 +100,7 @@ class ApiService {
                 process.env.NEXT_PUBLIC_API_BASE_URL ||
                 '',
             clg_fee: process.env.NEXT_PUBLIC_CLG_FEE_API_BASE_URL || process.env.NEXT_PUBLIC_API_BASE_URL || ''
+
         };
 
         // Debug: info base URLs in development
