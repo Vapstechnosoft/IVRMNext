@@ -125,11 +125,51 @@ export default function StudentTCApplyPage() {
     const [isTemporaryTC, setIsTemporaryTC] = useState<boolean>(false);
     const [searchOrder, setSearchOrder] = useState<string>('admno_name');
 
+    const getPropCI = (obj: any, candidates: string[]) => {
+        if (!obj || typeof obj !== 'object') return undefined;
+        for (const key of candidates) {
+            if (obj[key] !== undefined && obj[key] !== null && obj[key] !== '') return obj[key];
+        }
+        const lowerMap: Record<string, any> = {};
+        for (const k of Object.keys(obj)) {
+            lowerMap[k.toLowerCase()] = obj[k];
+        }
+        for (const key of candidates) {
+            const val = lowerMap[key.toLowerCase()];
+            if (val !== undefined && val !== null && val !== '') return val;
+        }
+        return undefined;
+    };
+
     const toLocalDateInputValue = (value?: string | Date | null): string => {
         if (!value) return '';
         if (typeof value === 'string') {
             const trimmed = value.trim();
-            if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+            if (!trimmed) return '';
+
+            // Handle YYYY-MM-DD or YYYY/MM/DD (with optional time/timezone suffix) without timezone shift
+            const isoMatch = trimmed.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[T\s].*)?$/);
+            if (isoMatch) {
+                const [, y, m, d] = isoMatch;
+                const month = Number(m);
+                const day = Number(d);
+                if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+                    return `${y}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                }
+                return '';
+            }
+
+            // Handle DD-MM-YYYY or DD/MM/YYYY (Indian/IVRM date format, with optional time suffix)
+            const dmyMatch = trimmed.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})(?:[T\s].*)?$/);
+            if (dmyMatch) {
+                const [, d, m, y] = dmyMatch;
+                const day = Number(d);
+                const month = Number(m);
+                if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+                    return `${y}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                }
+                return '';
+            }
         }
         const date = value instanceof Date ? value : new Date(value);
         if (Number.isNaN(date.getTime())) return '';
@@ -470,6 +510,23 @@ export default function StudentTCApplyPage() {
                         .join(', ');
 
                     if (studentInfo) {
+                        const admissionDateRaw =
+                            getPropCI(studentInfo, [
+                                'amst_date',
+                                'amsT_Date',
+                                'AMST_Date',
+                                'amst_admdate',
+                                'amsT_AdmDate',
+                                'AMST_AdmDate',
+                                'admission_date',
+                                'admissionDate',
+                                'dateOfAdmission'
+                            ]) ??
+                            getPropCI(resolvedStudentListById[0], ['amst_date', 'amsT_Date', 'AMST_Date', 'amst_admdate']) ??
+                            getPropCI(joinedInfo, ['amst_date', 'amsT_Date', 'AMST_Date', 'amst_admdate']);
+
+                        const dobRaw = getPropCI(studentInfo, ['amst_dob', 'amsT_DOB', 'amsT_Dob', 'AMST_DOB']);
+
                         setFormData((prev: ITCFormData) => ({
                             ...prev,
                             // Map existing fields
@@ -497,7 +554,7 @@ export default function StudentTCApplyPage() {
                             promotion_date: joinedInfo?.astC_PromotionDate
                                 ? toLocalDateInputValue(joinedInfo.astC_PromotionDate)
                                 : toLocalDateInputValue(new Date()),
-                            admission_date: toLocalDateInputValue(studentInfo.amst_date),
+                            admission_date: toLocalDateInputValue(admissionDateRaw),
                             working_days:
                                 joinedInfo?.astC_WorkingDays || actualData.studentList1?.[0]?.Classes || actualData.totalworkingdays || 0,
                             present_days:
@@ -524,7 +581,7 @@ export default function StudentTCApplyPage() {
                             Medically_Exam_Flag: joinedInfo?.astC_MedicallyExam || 'no',
                             qual_class: joinedInfo?.astC_Qual_Class || '',
                             // Personal Details (Mapping from studentInfo)
-                            dob: toLocalDateInputValue(studentInfo.amst_dob),
+                            dob: toLocalDateInputValue(dobRaw),
                             dob_words: studentInfo.amst_dob_words || '',
                             bank_ifsc: studentInfo.amst_stubankifsc_code || '',
                             birth_place: studentInfo.amst_birthplace || '',
@@ -1205,7 +1262,17 @@ export default function StudentTCApplyPage() {
                                 const previewAdmissionDate =
                                     formData.admission_date ||
                                     toLocalDateInputValue(
-                                        previewStudent?.amst_date || previewStudent?.amsT_Date || previewStudent?.AMST_Date
+                                        getPropCI(previewStudent, [
+                                            'amst_date',
+                                            'amsT_Date',
+                                            'AMST_Date',
+                                            'amst_admdate',
+                                            'amsT_AdmDate',
+                                            'AMST_AdmDate',
+                                            'admission_date',
+                                            'admissionDate',
+                                            'dateOfAdmission'
+                                        ])
                                     ) ||
                                     '-';
                                 const previewCaste =

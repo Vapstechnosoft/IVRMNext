@@ -7,7 +7,7 @@ import { api } from '@/lib/apiService';
  */
 export async function getDCPSBonafideLoadData() {
     const url = '/CollegeStudyCertificateReport/getdata';
-    return await api.get<any>('college', url);
+    return await api.get<any>('clg_admission', url);
 }
 
 /**
@@ -15,7 +15,7 @@ export async function getDCPSBonafideLoadData() {
  */
 export async function changeYearDCPSBonafide(data: { ASMAY_Id: number }) {
     const url = `/CollegeStudyCertificateReport/onchangeyear?ASMAY_Id=${data.ASMAY_Id}`;
-    return await api.post<any>('college', url, data);
+    return await api.post<any>('clg_admission', url, data);
 }
 
 /**
@@ -23,7 +23,7 @@ export async function changeYearDCPSBonafide(data: { ASMAY_Id: number }) {
  */
 export async function changeCourseDCPSBonafide(data: { ASMAY_Id: number; AMCO_Id: number }) {
     const url = `/CollegeStudyCertificateReport/onchangecourse?ASMAY_Id=${data.ASMAY_Id}&AMCO_Id=${data.AMCO_Id}`;
-    return await api.post<any>('college', url, data);
+    return await api.post<any>('clg_admission', url, data);
 }
 
 /**
@@ -31,7 +31,7 @@ export async function changeCourseDCPSBonafide(data: { ASMAY_Id: number; AMCO_Id
  */
 export async function changeBranchDCPSBonafide(data: { ASMAY_Id: number; AMCO_Id: number; AMB_Id: number }) {
     const url = `/CollegeStudyCertificateReport/onchangebranch?ASMAY_Id=${data.ASMAY_Id}&AMCO_Id=${data.AMCO_Id}&AMB_Id=${data.AMB_Id}`;
-    return await api.post<any>('college', url, data);
+    return await api.post<any>('clg_admission', url, data);
 }
 
 /**
@@ -44,7 +44,7 @@ export async function changeSemesterDCPSBonafide(data: {
     AMSE_Id: number;
 }) {
     const url = `/CollegeStudyCertificateReport/onchangesemester?ASMAY_Id=${data.ASMAY_Id}&AMCO_Id=${data.AMCO_Id}&AMB_Id=${data.AMB_Id}&AMSE_Id=${data.AMSE_Id}`;
-    return await api.post<any>('college', url, data);
+    return await api.post<any>('clg_admission', url, data);
 }
 
 /**
@@ -62,7 +62,7 @@ export async function searchDCPSBonafideStudents(data: {
     allorindid: string;
 }) {
     const url = `/CollegeStudyCertificateReport/searchfilter?ASMAY_Id=${data.ASMAY_Id}&AMCST_SOL=${data.AMCST_SOL}&AMCO_Id=${data.AMCO_Id}&AMB_Id=${data.AMB_Id}&AMSE_Id=${data.AMSE_Id}&ACMS_Id=${data.ACMS_Id}&allorindid=${data.allorindid}&searchfilter=${encodeURIComponent(data.searchfilter || '')}`;
-    return await api.post<any>('college', url, data);
+    return await api.post<any>('clg_admission', url, data);
 }
 
 /**
@@ -79,5 +79,5 @@ export async function getDCPSBonafideReport(data: {
     allorindid: string;
 }) {
     const url = `/CollegeStudyCertificateReport/onclickreport?ASMAY_Id=${data.ASMAY_Id}&AMCST_SOL=${data.AMCST_SOL}&AMCO_Id=${data.AMCO_Id}&AMB_Id=${data.AMB_Id}&AMSE_Id=${data.AMSE_Id}&ACMS_Id=${data.ACMS_Id}&AMCST_Id=${data.AMCST_Id}&allorindid=${data.allorindid}`;
-    return await api.post<any>('college', url, data);
+    return await api.post<any>('clg_admission', url, data);
 }

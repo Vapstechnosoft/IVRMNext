@@ -46,12 +46,14 @@ export async function getExcelMonthEndReport(data: {
 
 export async function getPreAdmissionMonthEndReport(data: any, searchParams?: ApiSearchparams) {
     const urlParams = getSearchParamsUrl(searchParams ?? {}, 'Name');
-    const url = `/PreAdmissionMonthEndReport/GetPreAdmissionMonthEndReport?Year=${data.year}&Month=${data.month}&Amay=${data.ASMAY_Id}&${urlParams}`;
+    const url = `/PreAdmissionMonthEndReport/GetPreAdmissionMonthEndReport?Year=${data.ASMAY_Id}&Month=${data.month}&Amay=${data.year}&${urlParams}`;
     return await api.post<any>('admission', url, data);
 }
-export async function getPreAdmissionRegistrationReport(data: any, searchParams?: ApiSearchparams) {
-    const urlParams = getSearchParamsUrl(searchParams ?? {}, 'Name');
-    let url = `/RegistrationReport/GetRegistrationReport?${urlParams}`;
+const REGISTRATION_REPORT_SEARCH_COLUMNS = 'User_Name,Name,Email_Id,Mob_No';
+const REGISTRATION_REPORT_FILTER_KEYS = ['user_Name', 'name', 'email_Id', 'mob_No', 'created_Date'];
+
+function buildRegistrationReportUrl(basePath: string, urlParams: string, data: any) {
+    let url = `${basePath}?${urlParams}`;
 
     // YEAR WISE
     if (data?.academicYearId) {
@@ -67,25 +69,100 @@ export async function getPreAdmissionRegistrationReport(data: any, searchParams?
         url += `&To_Date=${data.toDate}`;
     }
 
-    return await api.post<any>('admission', url, {});
+    return url;
+}
+
+export async function getPreAdmissionRegistrationReport(data: any, searchParams?: ApiSearchparams) {
+    const activeParams = searchParams ?? {};
+    const searchQuery = typeof activeParams.search_query === 'string' ? activeParams.search_query.trim() : '';
+    const requestedColumns = typeof activeParams.search_columns === 'string' ? activeParams.search_columns.trim() : '';
+    const defaultSearchColumns = requestedColumns ? undefined : REGISTRATION_REPORT_SEARCH_COLUMNS;
+
+    const urlParams = getSearchParamsUrl(activeParams, defaultSearchColumns);
+    const url = buildRegistrationReportUrl('/RegistrationReport/GetRegistrationReport', urlParams, data);
+
+    let primaryResponse: any = null;
+    try {
+        primaryResponse = await api.post<any>('admission', url, {});
+    } catch (error) {
+        if (!searchQuery) {
+            throw error;
+        }
+    }
+
+    const primaryRows = primaryResponse?.data?.searchstudentDetails;
+    if (!searchQuery || (Array.isArray(primaryRows) && primaryRows.length > 0)) {
+        return primaryResponse;
+    }
+
+    // Fallback when backend search_column filtering doesn't match name/email/mobile/username
+    const unfilteredParams: ApiSearchparams = {
+        ...activeParams,
+        page: 1,
+        page_size: 100000,
+        search_query: '',
+        search_columns: ''
+    };
+    const fallbackUrlParams = getSearchParamsUrl(unfilteredParams);
+    const fallbackUrl = buildRegistrationReportUrl('/RegistrationReport/GetRegistrationReport', fallbackUrlParams, data);
+    const fallbackResponse = await api.post<any>('admission', fallbackUrl, {});
+    const allRows = Array.isArray(fallbackResponse?.data?.searchstudentDetails) ? fallbackResponse.data.searchstudentDetails : [];
+
+    const needle = searchQuery.toLowerCase();
+    const filterKeys = requestedColumns
+        ? requestedColumns
+              .split(',')
+              .map((col) => col.trim().toLowerCase())
+              .filter(Boolean)
+        : REGISTRATION_REPORT_FILTER_KEYS.map((col) => col.toLowerCase());
+
+    const filteredRows = allRows.filter((row: any) => {
+        if (!row || typeof row !== 'object') return false;
+        const lowerKeyValues = Object.entries(row).reduce<Record<string, unknown>>((acc, [key, value]) => {
+            acc[key.toLowerCase()] = value;
+            return acc;
+        }, {});
+
+        return filterKeys.some((key) => {
+            const rawValue = lowerKeyValues[key];
+            if (rawValue === undefined || rawValue === null) return false;
+            const text = String(rawValue).toLowerCase();
+            if (text.includes(needle)) return true;
+
+            if (key === 'created_date') {
+                const parsedDate = new Date(rawValue as string | number);
+                if (!Number.isNaN(parsedDate.getTime())) {
+                    return format(parsedDate, 'dd-MM-yyyy').toLowerCase().includes(needle);
+                }
+            }
+
+            return false;
+        });
+    });
+
+    const page = Math.max(1, Number(activeParams.page) || 1);
+    const pageSize = Math.max(1, Number(activeParams.page_size) || 10);
+    const startIndex = (page - 1) * pageSize;
+    const pagedRows = filteredRows.slice(startIndex, startIndex + pageSize);
+
+    return {
+        ...fallbackResponse,
+        success: true,
+        data: {
+            ...(fallbackResponse?.data || {}),
+            searchstudentDetails: pagedRows
+        },
+        total: filteredRows.length,
+        page,
+        page_Size: pageSize
+    };
 }
 export async function getPreAdmissionExcelRegistrationReport(data: any, searchParams?: ApiSearchparams) {
-    const urlParams = getSearchParamsUrl(searchParams ?? {}, 'Name');
-    let url = `/RegistrationReport/ExportRegistrationReport?${urlParams}`;
-
-    // YEAR WISE
-    if (data?.academicYearId) {
-        url += `&ASMAY_Id=${data.academicYearId}`;
-    }
-
-    // BETWEEN DATES — pass each date if available
-    if (data?.fromDate !== null && data?.fromDate !== undefined) {
-        url += `&From_Date=${data.fromDate}`;
-    }
-
-    if (data?.toDate !== null && data?.toDate !== undefined) {
-        url += `&To_Date=${data.toDate}`;
-    }
+    const activeParams = searchParams ?? {};
+    const requestedColumns = typeof activeParams.search_columns === 'string' ? activeParams.search_columns.trim() : '';
+    const defaultSearchColumns = requestedColumns ? undefined : REGISTRATION_REPORT_SEARCH_COLUMNS;
+    const urlParams = getSearchParamsUrl(activeParams, defaultSearchColumns);
+    const url = buildRegistrationReportUrl('/RegistrationReport/ExportRegistrationReport', urlParams, data);
 
     return await api.post<any>('admission', url, {});
 }

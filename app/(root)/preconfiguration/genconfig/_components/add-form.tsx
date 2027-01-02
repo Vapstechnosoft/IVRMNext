@@ -206,7 +206,14 @@ export default function GenConfigAddForm({ pagelist, usernamearray }: GenConfigA
                 }
             });
             if (mappedConfig.IVRMGC_Classwise_Payment != null) {
-                mappedConfig.IVRMGC_Classwise_Payment = mappedConfig.IVRMGC_Classwise_Payment.toString();
+                const cwVal = String(mappedConfig.IVRMGC_Classwise_Payment).trim().toUpperCase();
+                if (cwVal === '1' || cwVal === 'TRUE' || cwVal === 'YES') {
+                    mappedConfig.IVRMGC_Classwise_Payment = '1';
+                } else if (cwVal === '0' || cwVal === 'FALSE' || cwVal === 'NO') {
+                    mappedConfig.IVRMGC_Classwise_Payment = '0';
+                } else {
+                    mappedConfig.IVRMGC_Classwise_Payment = cwVal;
+                }
             }
 
             const otpMobileNo = config.ivrmgC_OTPMobileNo;
@@ -220,7 +227,7 @@ export default function GenConfigAddForm({ pagelist, usernamearray }: GenConfigA
                 IVRMGC_ClassCapacity: config.ivrmgC_ClassCapacity?.toString() || '',
                 IVRMGC_SectionCapacity: config.ivrmgC_SectionCapacity?.toString() || '',
                 IVRMGC_AdmNo_RegNo_RollNo_DefaultFlag: config.ivrmgC_AdmNo_RegNo_RollNo_DefaultFlag?.toString() || '',
-                IVRMGC_APIOrSMTPFlg: config.ivrmgC_APIOrSMTPFlg || '',
+                IVRMGC_APIOrSMTPFlg: config.ivrmgC_APIOrSMTPFlg ? String(config.ivrmgC_APIOrSMTPFlg).trim().toUpperCase() : '',
                 IVRMGC_PortNo: config.ivrmgC_PortNo?.toString() || '',
                 IVRMGC_OTPMobileNo: otpMobileNo && otpMobileNo !== 0 && otpMobileNo !== '0' ? otpMobileNo.toString() : '',
                 IVRMGC_StudentDataChangeAlertDays: config.ivrmgC_StudentDataChangeAlertDays?.toString() || '',

@@ -56,20 +56,27 @@ export default function SmsMailSettingPage() {
 
     return (
         <div className='space-y-6'>
-            {isFormOpen && (
+            <div className={isFormOpen ? 'block' : 'hidden'}>
                 <AddForm
                     initialData={(initialData?.data as any) || undefined}
                     editData={editData}
                     onClear={handleClear}
                     onCancel={() => setIsFormOpen(false)}
                 />
-            )}
+            </div>
 
             <Card>
                 <CardHeader className='flex flex-row items-center justify-between border-border/50 border-b pb-4'>
                     <CardTitle>SMS &amp; Email Setting Details</CardTitle>
                     {!isFormOpen && (
-                        <Button onClick={() => setIsFormOpen(true)} className='bg-primary text-primary-foreground'>
+                        <Button
+                            onClick={() => {
+                                setEditData(undefined);
+                                setIsFormOpen(true);
+                                window.scrollTo({ top: 0, behavior: 'smooth' });
+                            }}
+                            className='bg-primary text-primary-foreground'
+                        >
                             <Plus className='mr-2 h-4 w-4' /> Add New
                         </Button>
                     )}

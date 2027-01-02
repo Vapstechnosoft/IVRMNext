@@ -1,12 +1,19 @@
 'use server';
 
 import { api } from '@/lib/apiService';
+import { auth } from '@/lib/auth';
 
-const BASE_URL = '/ClgMasterCategory';
+const BASE_URL = '/ClgMasterCategoryFacade';
 
-export async function getClgMasterCategoryInitialData() {
+async function getMiId() {
+    const session = (await auth()) as any;
+    return Number(session?.mi_id || session?.user?.mi_id || 0);
+}
+
+export async function getClgMasterCategoryInitialData(id?: number) {
     try {
-        return await api.get<any>('college', `${BASE_URL}/getalldetails?pageid=2`);
+        const miId = id || (await getMiId());
+        return await api.get<any>('clg_admission', `${BASE_URL}/getalldetails/${miId}`);
     } catch (error) {
         console.error('[Server] getClgMasterCategoryInitialData error:', error);
         return { success: false, message: 'Failed to fetch initial data' } as any;
@@ -14,9 +21,11 @@ export async function getClgMasterCategoryInitialData() {
 }
 
 export async function saveClgMasterCategory(data: any) {
-    return await api.post<any>('college', `${BASE_URL}/Savedetails`, data);
+    const miId = data?.MI_Id || data?.mI_Id || (await getMiId());
+    return await api.post<any>('clg_admission', `${BASE_URL}/Savedetails`, { ...data, MI_Id: miId, mI_Id: miId });
 }
 
 export async function deactivateClgMasterCategory(data: any) {
-    return await api.post<any>('college', `${BASE_URL}/deactivate`, data);
+    const miId = data?.MI_Id || data?.mI_Id || (await getMiId());
+    return await api.post<any>('clg_admission', `${BASE_URL}/deactivate`, { ...data, MI_Id: miId, mI_Id: miId });
 }

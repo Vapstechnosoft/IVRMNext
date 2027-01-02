@@ -6,7 +6,7 @@ const BASE_URL = '/BranchChange';
 
 export async function getBranchChangeInitialData() {
     try {
-        return await api.get<any>('college', `${BASE_URL}/getalldetails`);
+        return await api.get<any>('clg_admission', `${BASE_URL}/getalldetails`);
     } catch (error: any) {
         console.error('[Server] getBranchChangeInitialData error:', error);
         return {
@@ -18,7 +18,7 @@ export async function getBranchChangeInitialData() {
 
 export async function getBranchChangeCourses(data: { ASMAY_Id: number }) {
     try {
-        return await api.post<any>('college', '/Atten_Subject_MaxPeriod/get_courses', data);
+        return await api.post<any>('clg_admission', '/Atten_Subject_MaxPeriod/get_courses', data);
     } catch (error: any) {
         console.error('[Server] getBranchChangeCourses error:', error);
         return {
@@ -30,7 +30,7 @@ export async function getBranchChangeCourses(data: { ASMAY_Id: number }) {
 
 export async function getBranchChangeBranches(data: { ASMAY_Id: number; AMCO_Id: number }) {
     try {
-        return await api.post<any>('college', '/Atten_Subject_MaxPeriod/get_branches', data);
+        return await api.post<any>('clg_admission', '/Atten_Subject_MaxPeriod/get_branches', data);
     } catch (error: any) {
         console.error('[Server] getBranchChangeBranches error:', error);
         return {
@@ -42,7 +42,7 @@ export async function getBranchChangeBranches(data: { ASMAY_Id: number; AMCO_Id:
 
 export async function getBranchChangeSemesters(data: { ASMAY_Id: number; AMCO_Id: number; AMB_Id: number }) {
     try {
-        return await api.post<any>('college', '/Atten_Subject_MaxPeriod/get_semisters', data);
+        return await api.post<any>('clg_admission', '/Atten_Subject_MaxPeriod/get_semisters', data);
     } catch (error: any) {
         console.error('[Server] getBranchChangeSemesters error:', error);
         return {
@@ -60,7 +60,7 @@ export async function getBranchChangeStudents(data: {
     ACMS_Id_Old: number;
 }) {
     try {
-        return await api.post<any>('college', `${BASE_URL}/Studentdetails`, data);
+        return await api.post<any>('clg_admission', `${BASE_URL}/Studentdetails`, data);
     } catch (error: any) {
         console.error('[Server] getBranchChangeStudents error:', error);
         return {
@@ -72,7 +72,7 @@ export async function getBranchChangeStudents(data: {
 
 export async function saveBranchChange(data: any) {
     try {
-        return await api.post<any>('college', `${BASE_URL}/Savedetails`, data);
+        return await api.post<any>('clg_admission', `${BASE_URL}/Savedetails`, data);
     } catch (error: any) {
         console.error('[Server] saveBranchChange error:', error);
         return {
@@ -84,7 +84,7 @@ export async function saveBranchChange(data: any) {
 
 export async function deactivateBranchChange(data: any) {
     try {
-        return await api.post<any>('college', `${BASE_URL}/deactive`, data);
+        return await api.post<any>('clg_admission', `${BASE_URL}/deactive`, data);
     } catch (error: any) {
         console.error('[Server] deactivateBranchChange error:', error);
         return {

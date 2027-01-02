@@ -134,19 +134,22 @@ const LeaveApplicationForm = ({
             return;
         }
 
+        console.log('Form Values:', values);
+
         const payload = {
             hrelaP_Id: 0,
             hrelaP_ApplicationID: null,
             hrelaP_LeaveReason: values.reason,
             hrelT_LeaveReason: values.reason,
-            hrelT_Reportingdate: values.reportingDate.toISOString(),
+            hrelT_Reportingdate: format(values.reportingDate, 'yyyy-MM-dd'),
             hrelT_SupportingDocument: values.supportingDocument || 'leave_doc.pdf',
+            hrelaP_ApplicationDate: format(new Date(), 'yyyy-MM-dd'),
             asmay_id: 0,
             hrmE_MobileNo: Number(values.contact),
             frmToDates: [
                 {
-                    hrelaP_FromDate: (selectedFromDate || values.fromDate).toISOString(),
-                    hrelaP_ToDate: (selectedToDate || values.toDate).toISOString(),
+                    hrelaP_FromDate: format(selectedFromDate || values.fromDate, 'yyyy-MM-dd'),
+                    hrelaP_ToDate: format(selectedToDate || values.toDate, 'yyyy-MM-dd'),
                     hrelaP_TotalDays: totalDays || 0
                 }
             ],

@@ -7,7 +7,7 @@ const CTRL = 'CollegePreadmissionStatus';
 
 export async function getPreadmissionStatusData(data: any = {}) {
     try {
-        return await api.post<any>('college', `/${CTRL}/getalldetails`, data);
+        return await api.post<any>('clg_admission', `/${CTRL}/getalldetails`, data);
     } catch (error) {
         return { success: false, message: 'Failed to fetch preadmission status data' } as any;
     }
@@ -15,7 +15,7 @@ export async function getPreadmissionStatusData(data: any = {}) {
 
 export async function searchPreadmissionStudents(data: IClgPreadmissionStatusFilter) {
     try {
-        return await api.post<any>('college', `/${CTRL}/searchuser`, data);
+        return await api.post<any>('clg_admission', `/${CTRL}/searchuser`, data);
     } catch (error) {
         return { success: false, message: 'Failed to search students' } as any;
     }
@@ -23,7 +23,7 @@ export async function searchPreadmissionStudents(data: IClgPreadmissionStatusFil
 
 export async function updatePreadmissionStatus(data: IClgPreadmissionStatusUpdate) {
     try {
-        return await api.post<any>('college', `/${CTRL}/saveUseronce`, data);
+        return await api.post<any>('clg_admission', `/${CTRL}/saveUseronce`, data);
     } catch (error) {
         return { success: false, message: 'Failed to update status' } as any;
     }
@@ -31,7 +31,7 @@ export async function updatePreadmissionStatus(data: IClgPreadmissionStatusUpdat
 
 export async function sendStatusOTP(data: { otptype: string; sms?: boolean; email?: boolean }) {
     try {
-        return await api.post<any>('college', `/${CTRL}/sendotpsms`, data);
+        return await api.post<any>('clg_admission', `/${CTRL}/sendotpsms`, data);
     } catch (error) {
         return { success: false, message: 'Failed to send OTP' } as any;
     }
@@ -39,7 +39,7 @@ export async function sendStatusOTP(data: { otptype: string; sms?: boolean; emai
 
 export async function verifyStatusOTP(data: { forgetEmailOTP: string }) {
     try {
-        return await api.post<any>('college', `/${CTRL}/VerifyforgetEmailOtp`, data);
+        return await api.post<any>('clg_admission', `/${CTRL}/VerifyforgetEmailOtp`, data);
     } catch (error) {
         return { success: false, message: 'Failed to verify OTP' } as any;
     }
@@ -47,7 +47,7 @@ export async function verifyStatusOTP(data: { forgetEmailOTP: string }) {
 
 export async function getClgApplicationStudentRemarks(data: { pacA_Id: number }) {
     try {
-        return await api.post<any>('college', `/${CTRL}/Clgapplicationsturemarks`, data);
+        return await api.post<any>('clg_admission', `/${CTRL}/Clgapplicationsturemarks`, data);
     } catch (error) {
         return { success: false, message: 'Failed to fetch remarks' } as any;
     }
@@ -55,7 +55,7 @@ export async function getClgApplicationStudentRemarks(data: { pacA_Id: number })
 
 export async function getClgApplicationStudentDocs(data: { pacA_Id: number }) {
     try {
-        return await api.post<any>('college', `/${CTRL}/Clgapplicationstudocs`, data);
+        return await api.post<any>('clg_admission', `/${CTRL}/Clgapplicationstudocs`, data);
     } catch (error) {
         return { success: false, message: 'Failed to fetch documents' } as any;
     }
@@ -63,7 +63,7 @@ export async function getClgApplicationStudentDocs(data: { pacA_Id: number }) {
 
 export async function getClgApplicationData(data: { pacA_Id: number }) {
     try {
-        return await api.post<any>('college', `/${CTRL}/Clgapplicationdata`, data);
+        return await api.post<any>('clg_admission', `/${CTRL}/Clgapplicationdata`, data);
     } catch (error) {
         return { success: false, message: 'Failed to fetch application data' } as any;
     }

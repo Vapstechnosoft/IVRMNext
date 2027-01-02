@@ -253,7 +253,10 @@ export async function getExcelRegistrationReport(
     toDateParam: string | null,
     searchParams?: ApiSearchparams
 ) {
-    const urlParams = getSearchParamsUrl(searchParams ?? {});
+    const activeParams = searchParams ?? {};
+    const requestedColumns = typeof activeParams.search_columns === 'string' ? activeParams.search_columns.trim() : '';
+    const defaultSearchColumns = requestedColumns ? undefined : 'User_Name,Name,Email_Id,Mob_No';
+    const urlParams = getSearchParamsUrl(activeParams, defaultSearchColumns);
 
     let url = `/RegistrationReport/ExportRegistrationReportToExcel?${urlParams}`;
 
@@ -312,9 +315,9 @@ export async function getExcelEmailSmsReport(
     }
 }
 export async function getExcelPreAdmissionMonthEndReport(data: {
-    amay: string;
-    month: string;
     year: string;
+    month: string;
+    amay: string;
 }) {
     const url = '/PreAdmissionMonthEndReport/ExportPreAdmissionMonthEndReportToExcel';
 
