@@ -291,3 +291,15 @@ export interface IMonthDropdown {
     key: number;
     value: string;
 }
+
+
+export interface IMasterEmployeeEarningsDeductionsTypeList {
+    hrmedT_Id: number;
+    hrmedT_EarnDedType: string;
+    hrmedT_ActiveFlag: boolean;
+    createdDate: string;
+    updatedDate: string;
+
+
+    
+}

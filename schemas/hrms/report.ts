@@ -110,3 +110,13 @@ export const FrontOfficeAddLogsSchema = z.object({
 });
 
 export type FrontOfficeAddLogsFormFields = z.infer<typeof FrontOfficeAddLogsSchema>;
+
+// Employee Graduity Report Schema
+export const EmployeeGraduityReportSchema = z.object({
+    groupType: z.array(z.string()).min(1, 'Group Type is required'),
+    department: z.array(z.string()).min(1, 'Department is required'),
+    designation: z.array(z.string()).min(1, 'Designation is required'),
+    employee: z.number().min(1, { message: 'Employee is required' })
+});
+
+export type EmployeeGraduityReportFormFields = z.infer<typeof EmployeeGraduityReportSchema>;

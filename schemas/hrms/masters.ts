@@ -463,6 +463,27 @@ export const employeeTypeMasterSchema = z.object({
         )
 });
 
+
+export const employeeEarningsDeductionsTypeMasterSchema = z.object({
+    hrmedT_Id: z.number().optional(),
+    hrmedT_EarnDedType: z
+        .string({ message: 'Employee Earnings/Deductions Type is required' })
+        .min(1, { message: 'Employee Earnings/Deductions Type must be at least 1 character' })
+        .max(50, { message: 'Employee Earnings/Deductions Type must not exceed 50 characters' })
+        .regex(/^[A-Za-z\s]+$/, {
+            message: 'Employee Earnings/Deductions Type must contain only alphabetic characters and spaces'
+        })
+        .refine(
+            (value) => {
+                const trimmed = value.trim();
+                return trimmed.length > 0 && /[A-Za-z]/.test(trimmed);
+            },
+            {
+                message: 'Employee Earnings/Deductions Type must contain at least one alphabet character'
+            }
+        )
+});
+
 // Specialization Master Schema
 export const specializationMasterSchema = z.object({
     hrmspL_Id: z.number().optional(),
@@ -716,6 +737,11 @@ export const hrmsMasterSchemas = {
     loan: {
         add: loanTypeMasterSchema,
         update: loanTypeMasterSchema
+    },
+
+    employeeEarningsDeductionsType: {
+        add: employeeEarningsDeductionsTypeMasterSchema,
+        update: employeeEarningsDeductionsTypeMasterSchema
     },
     // Attendance Management Masters
     masterHoliday: {

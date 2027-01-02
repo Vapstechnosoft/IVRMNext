@@ -76,6 +76,7 @@ import { getEmployees, getFinancialYearDropdown, getLeave, getLeaveNameCodeDropd
 import type { ApiSearchparams } from '@/types';
 import type { MasterEarningsDeductionsInput } from '@/types/hrms/master-earnings-deductions';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { getMasterEmployeeEarningsDeductionsType, getMasterEmployeeEarningsDeductionsTypeById } from '@/server/hrms/hrmsConfig/master/employee_EarningsDeductionType';
 // ============================================================================
 // DEPARTMENT
 // ============================================================================
@@ -1031,3 +1032,28 @@ export function useEarningAndDeductionDropdown(options?: { enabled?: boolean }) 
     });
 }
 
+
+export function useMasterEmployeeEarningsDeductionsType(searchParams?: ApiSearchparams) {
+    const queryClient = useQueryClient();
+
+    return {
+        ...useQuery({
+            queryKey: [HRMS_QUERY_KEYS.MASTER_EMPLOYEE_EARNINGS_DEDUCTIONS_TYPE, searchParams ?? {}],
+            queryFn: async () => getMasterEmployeeEarningsDeductionsType(searchParams),
+            staleTime: 0
+        }),
+        refetchAll: () => {
+            return queryClient.invalidateQueries({
+                queryKey: [HRMS_QUERY_KEYS.MASTER_EMPLOYEE_EARNINGS_DEDUCTIONS_TYPE]
+            });
+        }
+    };
+}
+
+export function useMasterEmployeeEarningsDeductionsTypeById(id: number) {
+    return useQuery({
+        queryKey: [HRMS_QUERY_KEYS.MASTER_EMPLOYEE_EARNINGS_DEDUCTIONS_TYPE, 'details', id],
+        queryFn: async () => getMasterEmployeeEarningsDeductionsTypeById(id),
+        enabled: id > 0
+    });
+}
