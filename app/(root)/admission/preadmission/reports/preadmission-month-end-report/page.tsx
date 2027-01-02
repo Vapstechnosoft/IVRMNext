@@ -111,55 +111,90 @@ export default function MonthendreportPage() {
             const res = await refetch();
             toast.dismiss(toastId);
 
+            const getPropCI = (obj: Record<string, any> | undefined, key: string) => {
+                if (!obj) return undefined;
+                if (obj[key] !== undefined && obj[key] !== null) return obj[key];
+                const lowerKey = key.toLowerCase();
+                for (const k of Object.keys(obj)) {
+                    if (k.toLowerCase() === lowerKey && obj[k] !== undefined && obj[k] !== null) {
+                        return obj[k];
+                    }
+                }
+                return undefined;
+            };
+
+            const getNumCI = (obj: Record<string, any> | undefined, key: string): number | undefined => {
+                const raw = getPropCI(obj, key);
+                if (raw === undefined || raw === null || raw === '') return undefined;
+                const parsed = Number(raw);
+                return Number.isNaN(parsed) ? undefined : parsed;
+            };
+
             const data = res?.data?.data;
             const reportList = data?.paginatedResult || data?.reportdatelist || (Array.isArray(data) ? data : []);
             const instDetails = data?.institutionDetails || [];
 
             if (reportList?.length) {
                 const r = reportList[0];
-                const fetchedLogo = r.MI_Logo || r.mI_Logo || r.mi_logo || instDetails[0]?.mI_Logo || '/school-logo.png';
+                const inst = instDetails[0];
+                const fetchedLogo =
+                    getPropCI(r, 'MI_Logo') ||
+                    getPropCI(inst, 'mI_Logo') ||
+                    '/school-logo.png';
                 setLogo(fetchedLogo);
                 setInstitutionDetails(instDetails);
+
+                const totalReg = getNumCI(r, 'total_Reg');
+                const totalFilled = getNumCI(r, 'total_filled');
+                const totalNotFilled = getNumCI(r, 'total_notfilled');
+                const totalRegPaid = getNumCI(r, 'total_regpaid');
+                const totalNotRegPaid = getNumCI(r, 'total_notregpaid');
+                const totalTransferred = getNumCI(r, 'total_transferd');
+                const sentSmsCount = getNumCI(r, 'sent_sms_count');
+                const sentEmailCount = getNumCI(r, 'sent_email_count');
+                const missingPhoto = getNumCI(r, 'missing_photo');
+                const missingEmail = getNumCI(r, 'missing_email');
+                const missingNo = getNumCI(r, 'missing_no');
 
                 setReportData([
                     {
                         name: 'Total Registered',
-                        count: r.total_Reg,
-                        sms: r.sent_sms_count,
-                        emailId: r.sent_email_count,
-                        missingphoto: r.missing_photo,
-                        missingemail: r.missing_email,
-                        missingphone: r.missing_no
+                        count: totalReg,
+                        sms: sentSmsCount,
+                        emailId: sentEmailCount,
+                        missingphoto: missingPhoto,
+                        missingemail: missingEmail,
+                        missingphone: missingNo
                     },
                     {
                         name: 'Total Filled',
-                        count: r.total_filled,
-                        sms: r.sent_sms_count,
-                        emailId: r.sent_email_count
+                        count: totalFilled,
+                        sms: sentSmsCount,
+                        emailId: sentEmailCount
                     },
                     {
                         name: 'Reg. Not Filled',
-                        count: r.total_notfilled
+                        count: totalNotFilled
                     },
                     {
                         name: 'Reg Payment Done',
-                        count: r.total_regpaid,
-                        sms: r.sent_sms_count,
-                        emailId: r.sent_email_count
+                        count: totalRegPaid,
+                        sms: sentSmsCount,
+                        emailId: sentEmailCount
                     },
                     {
                         name: 'Reg Payment Not Done',
-                        count: r.total_notregpaid
+                        count: totalNotRegPaid
                     },
                     {
                         name: 'Total Transferred',
-                        count: r.total_transferd,
-                        sms: r.sent_sms_count,
-                        emailId: r.sent_email_count
+                        count: totalTransferred,
+                        sms: sentSmsCount,
+                        emailId: sentEmailCount
                     },
                     {
                         name: 'Total Entries',
-                        count: (r.total_Reg || 0) + (r.total_filled || 0)
+                        count: (totalReg ?? 0) + (totalFilled ?? 0)
                     }
                 ]);
 

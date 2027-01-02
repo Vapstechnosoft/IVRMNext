@@ -11,10 +11,25 @@ interface DueDetailsTabProps {
 }
 
 export const DueDetailsTab = ({ data, disabled }: DueDetailsTabProps) => {
+    const primaryStudent = data?.studentList?.[0] || data?.studentListById?.[0];
+    const studentList3Total = Array.isArray(data?.studentList3)
+        ? data.studentList3.reduce((sum: number, item: any) => {
+              const val = Number(item?.YearlyCharges ?? item?.yearlyCharges ?? item?.Outstanding ?? item?.outstanding ?? 0);
+              return sum + (Number.isNaN(val) ? 0 : val);
+          }, 0)
+        : 0;
+    const pdaListTotal = Array.isArray(data?.pdadata)
+        ? data.pdadata.reduce((sum: number, item: any) => {
+              const val = Number(item?.pdaS_CBStudentDue ?? item?.pdas_cbstudentdue ?? item?.PDAS_CBStudentDue ?? 0);
+              return sum + (Number.isNaN(val) ? 0 : val);
+          }, 0)
+        : 0;
+
     // Extract totals from data
-    const feeDueAmount = data?.fee_Due_Amnt || 0;
-    const libraryDueCount = data?.library_Due_Amnt || 0;
-    const pdaDueAmount = data?.pdA_Due || 0;
+    const feeDueAmount =
+        data?.fee_Due_Amnt ?? primaryStudent?.feetobepaid ?? primaryStudent?.fss_tobepaid ?? (studentList3Total || 0);
+    const libraryDueCount = data?.library_Due_Amnt ?? (Array.isArray(data?.studentList4) ? data.studentList4.length : 0);
+    const pdaDueAmount = data?.pdA_Due ?? (pdaListTotal || 0);
     const storeDueAmount = 0; // Placeholder as not mapped yet
 
     return (

@@ -406,19 +406,64 @@ export default function StudentTCApplyPage() {
                 const resolvedJoinedDetails = actualData?.getjoineddetails || actualData?.getJoinedDetails || [];
 
                 if (resolvedStudentList.length > 0 || resolvedStudentListById.length > 0 || resolvedJoinedDetails.length > 0) {
-                    setSelectedStudentDetails({
-                        ...actualData,
-                        studentList: resolvedStudentList.length > 0 ? resolvedStudentList : resolvedStudentListById
-                    });
+                    const primaryStudent = resolvedStudentList[0] || resolvedStudentListById[0] || {};
+                    const resolvedClassName =
+                        getPropCI(primaryStudent, ['asmcl_classname', 'asmcL_ClassName', 'ASMCL_ClassName']) || '';
+                    const resolvedSectionName =
+                        getPropCI(primaryStudent, [
+                            'asmc_sectionname',
+                            'asmC_SectionName',
+                            'ASMC_SectionName',
+                            'asms_sectionname',
+                            'asmS_SectionName',
+                            'ASMS_SectionName'
+                        ]) || '';
+                    const resolvedClassId = getPropCI(primaryStudent, ['asmcl_id', 'asmcL_Id', 'ASMCL_Id']);
+                    const resolvedSectionId = getPropCI(primaryStudent, ['asms_id', 'asmS_Id', 'ASMS_Id']);
+                    const resolvedAdmNo = getPropCI(primaryStudent, ['admno', 'amst_admno', 'amsT_AdmNo', 'AMST_AdmNo']) || '';
 
                     // --- 1. Dues Check ---
-                    const feeDueAmount =
-                        actualData.fee_Due_Amnt ||
-                        resolvedStudentList[0]?.fss_tobepaid ||
-                        resolvedStudentListById[0]?.fss_tobepaid ||
-                        0;
-                    const libraryDueCount = actualData.library_Due_Amnt || 0;
-                    const pdaDueAmount = actualData.pdA_Due || 0;
+                    const studentList3Total = ensureArray(actualData.studentList3).reduce((sum: number, item: any) => {
+                        const val = Number(getPropCI(item, ['YearlyCharges', 'yearlyCharges', 'Outstanding', 'outstanding']) ?? 0);
+                        return sum + (Number.isNaN(val) ? 0 : val);
+                    }, 0);
+                    const pdaListTotal = ensureArray(actualData.pdadata).reduce((sum: number, item: any) => {
+                        const val = Number(getPropCI(item, ['pdaS_CBStudentDue', 'pdas_cbstudentdue', 'PDAS_CBStudentDue']) ?? 0);
+                        return sum + (Number.isNaN(val) ? 0 : val);
+                    }, 0);
+
+                    const feeDueAmount = Number(
+                        getPropCI(actualData, ['fee_Due_Amnt', 'fee_due_amnt']) ??
+                            getPropCI(primaryStudent, ['feetobepaid', 'fss_tobepaid', 'FSS_ToBePaid']) ??
+                            (studentList3Total || 0)
+                    );
+                    const libraryDueCount = Number(
+                        getPropCI(actualData, ['library_Due_Amnt', 'library_due_amnt']) ??
+                            ensureArray(actualData.studentList4).length ??
+                            0
+                    );
+                    const pdaDueAmount = Number(getPropCI(actualData, ['pdA_Due', 'pda_due']) ?? (pdaListTotal || 0));
+
+                    setSelectedStudent((prev) =>
+                        prev
+                            ? {
+                                  ...prev,
+                                  admNo: prev.admNo || resolvedAdmNo,
+                                  class: prev.class || resolvedClassName,
+                                  section: prev.section || resolvedSectionName,
+                                  classId: prev.classId ?? (resolvedClassId != null ? Number(resolvedClassId) : prev.classId),
+                                  sectionId: prev.sectionId ?? (resolvedSectionId != null ? Number(resolvedSectionId) : prev.sectionId)
+                              }
+                            : prev
+                    );
+
+                    setSelectedStudentDetails({
+                        ...actualData,
+                        fee_Due_Amnt: feeDueAmount,
+                        library_Due_Amnt: libraryDueCount,
+                        pdA_Due: pdaDueAmount,
+                        studentList: resolvedStudentList.length > 0 ? resolvedStudentList : resolvedStudentListById
+                    });
 
                     // Flags - support both transnumconfigsettings, admTransNumSetting and admissioncongigurationList
                     const config =
@@ -526,84 +571,121 @@ export default function StudentTCApplyPage() {
                             getPropCI(joinedInfo, ['amst_date', 'amsT_Date', 'AMST_Date', 'amst_admdate']);
 
                         const dobRaw = getPropCI(studentInfo, ['amst_dob', 'amsT_DOB', 'amsT_Dob', 'AMST_DOB']);
+                        const rawPromotionFlag = getPropCI(joinedInfo, ['astC_Qual_PromotionFlag', 'ASTC_Qual_PromotionFlag']);
+                        const normalizedPromotionFlag =
+                            typeof rawPromotionFlag === 'string' && rawPromotionFlag.toUpperCase() === 'N'
+                                ? 'notqualified'
+                                : 'qualified';
+                        const rawFeePaidFlag = getPropCI(joinedInfo, ['astC_FeePaid', 'ASTC_FeePaid']);
+                        const normalizedFeeFlag =
+                            typeof rawFeePaidFlag === 'string' && rawFeePaidFlag.toLowerCase() === 'no' ? 'no' : 'yes';
+                        const rawMedicalFlag = getPropCI(joinedInfo, ['astC_MedicallyExam', 'ASTC_MedicallyExam']);
+                        const normalizedMedicalFlag =
+                            typeof rawMedicalFlag === 'string' &&
+                            (rawMedicalFlag.toLowerCase() === 'fit' || rawMedicalFlag.toLowerCase() === 'yes')
+                                ? 'yes'
+                                : 'no';
+                        const rawNccFlag = getPropCI(joinedInfo, ['astC_NCCDetails', 'astC_NCC', 'ASTC_NCCDetails']);
+                        const normalizedNccFlag =
+                            typeof rawNccFlag === 'string' && rawNccFlag.toLowerCase() === 'yes' ? 'yes' : 'no';
 
                         setFormData((prev: ITCFormData) => ({
                             ...prev,
                             // Map existing fields
-                            tc_no: joinedInfo?.astC_TCNO || '',
-                            sts_no: studentInfo.stsno || '',
-                            reason: joinedInfo?.astC_LeavingReason || '',
-                            remarks: joinedInfo?.astC_Remarks || '',
-                            conduct: joinedInfo?.astC_Conduct || 'Good',
-                            last_class: studentInfo.classstudying || studentInfo.classStudying || studentInfo.asmcl_classname || '',
-                            academic_year_join: joinedInfo?.asmaY_Year ? joinedInfo.asmaY_Year.toString() : studentInfo.asmay_year || '',
+                            tc_no: getPropCI(joinedInfo, ['astC_TCNO', 'ASTC_TCNO']) || '',
+                            sts_no: getPropCI(studentInfo, ['stsno', 'stsNo', 'amst_bplcardno', 'amsT_BPLCardNo']) || '',
+                            reason: getPropCI(joinedInfo, ['astC_LeavingReason', 'ASTC_LeavingReason']) || '',
+                            remarks: getPropCI(joinedInfo, ['astC_Remarks', 'ASTC_Remarks']) || '',
+                            conduct: getPropCI(joinedInfo, ['astC_Conduct', 'ASTC_Conduct']) || 'Good',
+                            last_class:
+                                getPropCI(joinedInfo, ['last_Class_Studied', 'Last_Class_Studied']) ||
+                                getPropCI(studentInfo, ['classstudying', 'classStudying', 'asmcl_classname', 'asmcL_ClassName']) ||
+                                '',
+                            academic_year_join:
+                                getPropCI(joinedInfo, ['asmaY_Year', 'ASMAY_Year'])?.toString() ||
+                                getPropCI(studentInfo, ['asmay_year', 'ASMAY_Year'])?.toString() ||
+                                '',
 
                             // Dates
-                            app_date: joinedInfo?.astC_TCApplicationDate
-                                ? toLocalDateInputValue(joinedInfo.astC_TCApplicationDate)
+                            app_date: getPropCI(joinedInfo, ['astC_TCApplicationDate', 'ASTC_TCApplicationDate'])
+                                ? toLocalDateInputValue(getPropCI(joinedInfo, ['astC_TCApplicationDate', 'ASTC_TCApplicationDate']))
                                 : toLocalDateInputValue(new Date()),
-                            tc_date: joinedInfo?.astC_TCIssueDate
-                                ? toLocalDateInputValue(joinedInfo.astC_TCIssueDate)
+                            tc_date: getPropCI(joinedInfo, ['astC_TCIssueDate', 'ASTC_TCIssueDate'])
+                                ? toLocalDateInputValue(getPropCI(joinedInfo, ['astC_TCIssueDate', 'ASTC_TCIssueDate']))
                                 : toLocalDateInputValue(new Date()),
                             last_date_attendance: actualData.todateatt
                                 ? toLocalDateInputValue(actualData.todateatt)
                                 : toLocalDateInputValue(new Date()),
-                            left_date: joinedInfo?.astC_TCDate
-                                ? toLocalDateInputValue(joinedInfo.astC_TCDate)
+                            left_date: getPropCI(joinedInfo, ['astC_TCDate', 'ASTC_TCDate'])
+                                ? toLocalDateInputValue(getPropCI(joinedInfo, ['astC_TCDate', 'ASTC_TCDate']))
                                 : toLocalDateInputValue(new Date()),
-                            promotion_date: joinedInfo?.astC_PromotionDate
-                                ? toLocalDateInputValue(joinedInfo.astC_PromotionDate)
+                            promotion_date: getPropCI(joinedInfo, ['astC_PromotionDate', 'ASTC_PromotionDate'])
+                                ? toLocalDateInputValue(getPropCI(joinedInfo, ['astC_PromotionDate', 'ASTC_PromotionDate']))
                                 : toLocalDateInputValue(new Date()),
                             admission_date: toLocalDateInputValue(admissionDateRaw),
-                            working_days:
-                                joinedInfo?.astC_WorkingDays || actualData.studentList1?.[0]?.Classes || actualData.totalworkingdays || 0,
-                            present_days:
-                                joinedInfo?.astC_AttendedDays ||
-                                actualData.studentList1?.[0]?.Attendance ||
-                                actualData.totalpresentdays ||
-                                0,
+                            working_days: Number(
+                                getPropCI(joinedInfo, ['astC_WorkingDays', 'ASTC_WorkingDays']) ??
+                                    getPropCI(actualData.studentList1?.[0], ['Classes', 'classes']) ??
+                                    actualData.totalworkingdays ??
+                                    0
+                            ),
+                            present_days: Number(
+                                getPropCI(joinedInfo, ['astC_AttendedDays', 'ASTC_AttendedDays']) ??
+                                    getPropCI(actualData.studentList1?.[0], ['Attendance', 'attendance']) ??
+                                    actualData.totalpresentdays ??
+                                    0
+                            ),
 
                             // Other Details
-                            scholarship: joinedInfo?.astC_Scholarship || '',
-                            electives_stud: electiveSub || joinedInfo?.astC_ElectivesStudied || '',
-                            language_stud: langSub || joinedInfo?.astC_LanguageStudied || '',
-                            extracurricular: joinedInfo?.astC_ExtraActivities || '',
-                            subjects_stud: subjects || joinedInfo?.astC_SubjectsStudied || '',
-                            games_played: joinedInfo?.astC_ExtraActivities || '', // Mapping extra activities to games played as fallback or check specific field
+                            scholarship: getPropCI(joinedInfo, ['astC_Scholarship', 'ASTC_Scholarship']) || '',
+                            electives_stud:
+                                electiveSub || getPropCI(joinedInfo, ['astC_ElectivesStudied', 'ASTC_ElectivesStudied']) || '',
+                            language_stud:
+                                langSub || getPropCI(joinedInfo, ['astC_LanguageStudied', 'ASTC_LanguageStudied']) || '',
+                            extracurricular: getPropCI(joinedInfo, ['astC_ExtraActivities', 'ASTC_ExtraActivities']) || '',
+                            subjects_stud: subjects || getPropCI(joinedInfo, ['astC_SubjectsStudied', 'ASTC_SubjectsStudied']) || '',
+                            games_played: getPropCI(joinedInfo, ['astC_ExtraActivities', 'ASTC_ExtraActivities']) || '',
 
                             // New UI Fields
-                            caste: studentInfo.imc_castename || '',
-                            mediumOfInstruction: joinedInfo?.astC_MediumOfINStruction || '',
+                            caste: getPropCI(studentInfo, ['imc_castename', 'imC_CasteName', 'IMC_CasteName']) || '',
+                            mediumOfInstruction:
+                                getPropCI(joinedInfo, ['astC_MediumOfINStruction', 'ASTC_MediumOfINStruction']) || '',
 
                             // Flags
-                            Promotion_Flag: joinedInfo?.astC_Qual_PromotionFlag || 'qualified',
-                            Fee_Due_Flag: joinedInfo?.astC_FeePaid || 'yes',
-                            Medically_Exam_Flag: joinedInfo?.astC_MedicallyExam || 'no',
-                            qual_class: joinedInfo?.astC_Qual_Class || '',
+                            Promotion_Flag: normalizedPromotionFlag,
+                            Fee_Due_Flag: normalizedFeeFlag,
+                            Medically_Exam_Flag: normalizedMedicalFlag,
+                            qual_class: getPropCI(joinedInfo, ['astC_Qual_Class', 'ASTC_Qual_Class']) || '',
                             // Personal Details (Mapping from studentInfo)
                             dob: toLocalDateInputValue(dobRaw),
-                            dob_words: studentInfo.amst_dob_words || '',
-                            bank_ifsc: studentInfo.amst_stubankifsc_code || '',
-                            birth_place: studentInfo.amst_birthplace || '',
-                            birth_cert_no: studentInfo.amst_birthcertno || '',
-                            caste_cert_no: studentInfo.amst_stucastecertino || '',
-                            age: studentInfo.pasr_age || 0,
-                            gender: studentInfo.amst_sex || '',
-                            mother_tongue: studentInfo.amst_mothertongue || '',
-                            nationality: studentInfo.amst_nationality || '',
-                            mobile: studentInfo.amst_mobileno || '',
-                            email: studentInfo.amst_emailid || '',
-                            aadhar_no: studentInfo.amst_aadharno || '',
-                            blood_group: studentInfo.amst_bloodgroup || '',
-                            bank_ac_no: studentInfo.amst_stubankaccno || '',
-                            bpl_card_no: studentInfo.amst_bplcardno || '',
+                            dob_words: getPropCI(studentInfo, ['amst_dob_words', 'amsT_DOB_Words', 'AMST_DOB_Words']) || '',
+                            bank_ifsc:
+                                getPropCI(studentInfo, ['amst_stubankifsc_code', 'amsT_StuBankIFSC_Code', 'AMST_StuBankIFSC_Code']) ||
+                                '',
+                            birth_place: getPropCI(studentInfo, ['amst_birthplace', 'amsT_BirthPlace', 'AMST_BirthPlace']) || '',
+                            birth_cert_no: getPropCI(studentInfo, ['amst_birthcertno', 'amsT_BirthCertNO', 'AMST_BirthCertNO']) || '',
+                            caste_cert_no:
+                                getPropCI(studentInfo, ['amst_stucastecertino', 'amsT_StuCasteCertiNo', 'AMST_StuCasteCertiNo']) ||
+                                '',
+                            age: Number(getPropCI(studentInfo, ['pasr_age', 'pasR_Age', 'PASR_Age']) ?? 0),
+                            gender: getPropCI(studentInfo, ['amst_sex', 'amsT_Sex', 'AMST_Sex']) || '',
+                            mother_tongue:
+                                getPropCI(studentInfo, ['amst_mothertongue', 'amsT_MotherTongue', 'AMST_MotherTongue']) || '',
+                            nationality: getPropCI(studentInfo, ['amst_nationality', 'amsT_Nationality', 'AMST_Nationality']) || '',
+                            mobile: String(getPropCI(studentInfo, ['amst_mobileno', 'amsT_MobileNo', 'AMST_MobileNo']) ?? ''),
+                            email: getPropCI(studentInfo, ['amst_emailid', 'amsT_emailId', 'AMST_emailId']) || '',
+                            aadhar_no: String(getPropCI(studentInfo, ['amst_aadharno', 'amsT_AadharNo', 'AMST_AadharNo']) ?? ''),
+                            blood_group: getPropCI(studentInfo, ['amst_bloodgroup', 'amsT_BloodGroup', 'AMST_BloodGroup']) || '',
+                            bank_ac_no:
+                                getPropCI(studentInfo, ['amst_stubankaccno', 'amsT_StuBankAccNo', 'AMST_StuBankAccNo']) || '',
+                            bpl_card_no: getPropCI(studentInfo, ['amst_bplcardno', 'amsT_BPLCardNo', 'AMST_BPLCardNo']) || '',
 
                             // Other Details (New sections)
-                            fee_concession: joinedInfo?.astC_FeeConcession || 'General',
-                            last_exam_details: joinedInfo?.astC_LastExamDetails || '',
-                            result: joinedInfo?.astC_Result || '',
-                            failed_details: joinedInfo?.astC_FailedDetails || '',
-                            ncc_cadet: joinedInfo?.astC_NCC || 'No'
+                            fee_concession: getPropCI(joinedInfo, ['astC_FeeConcession', 'ASTC_FeeConcession']) || 'General',
+                            last_exam_details: getPropCI(joinedInfo, ['astC_LastExamDetails', 'ASTC_LastExamDetails']) || '',
+                            result: getPropCI(joinedInfo, ['astC_Result', 'ASTC_Result']) || '',
+                            failed_details: getPropCI(joinedInfo, ['astC_FailedDetails', 'ASTC_FailedDetails']) || '',
+                            ncc_cadet: normalizedNccFlag
                         }));
                     }
                 } else {
@@ -734,11 +816,15 @@ export default function StudentTCApplyPage() {
             return;
         }
 
+        const primaryStudent = selectedStudentDetails?.studentList?.[0] || selectedStudentDetails?.studentListById?.[0] || {};
         const payload = {
             amst_Id: selectedStudent?.id,
             asmaY_Id: Number(asmayId),
-            asmcL_Id: selectedStudent?.classId,
-            asmS_Id: selectedStudent?.sectionId,
+            asmcL_Id: selectedStudent?.classId ?? getPropCI(primaryStudent, ['asmcl_id', 'asmcL_Id', 'ASMCL_Id']),
+            asmS_Id: selectedStudent?.sectionId ?? getPropCI(primaryStudent, ['asms_id', 'asmS_Id', 'ASMS_Id']),
+            fee_Due_Amnt: selectedStudentDetails?.fee_Due_Amnt ?? 0,
+            library_Due_Amnt: selectedStudentDetails?.library_Due_Amnt ?? 0,
+            pdA_Due: selectedStudentDetails?.pdA_Due ?? 0,
             astC_ActiveFlag: studentStatus === 'left' ? 'L' : 'S',
             astC_TemporaryFlag: isTemporaryTC ? 1 : 0,
             astC_TCNO: formData.tc_no,
@@ -1226,39 +1312,54 @@ export default function StudentTCApplyPage() {
                                     selectedStudentDetails?.studentList?.[0] ||
                                     selectedStudentDetails?.studentListById?.[0] ||
                                     {};
+                                const previewCurrentClass =
+                                    selectedStudent?.class ||
+                                    getPropCI(previewStudent, ['asmcl_classname', 'asmcL_ClassName', 'ASMCL_ClassName']) ||
+                                    (typeof formData.last_class === 'string' && formData.last_class.includes(':')
+                                        ? formData.last_class.split(':')[0].trim()
+                                        : formData.last_class) ||
+                                    '-';
                                 const previewSection =
                                     selectedStudent?.section ||
-                                    previewStudent?.asmc_sectionname ||
-                                    previewStudent?.asmC_SectionName ||
-                                    previewStudent?.ASMC_SectionName ||
-                                    previewStudent?.asms_sectionname ||
-                                    previewStudent?.asmS_SectionName ||
-                                    previewStudent?.ASMS_SectionName ||
+                                    getPropCI(previewStudent, [
+                                        'asmc_sectionname',
+                                        'asmC_SectionName',
+                                        'ASMC_SectionName',
+                                        'asms_sectionname',
+                                        'asmS_SectionName',
+                                        'ASMS_SectionName'
+                                    ]) ||
                                     (typeof formData.last_class === 'string' && formData.last_class.includes(':')
                                         ? formData.last_class.split(':').slice(1).join(':').trim()
                                         : '') ||
                                     '-';
                                 const previewFatherName =
-                                    previewStudent?.father ||
-                                    previewStudent?.amsT_FatherName ||
-                                    previewStudent?.amst_fathername ||
-                                    previewStudent?.AMST_FatherName ||
+                                    getPropCI(previewStudent, ['father', 'amsT_FatherName', 'amst_fathername', 'AMST_FatherName']) ||
                                     '-';
                                 const previewCategory =
-                                    previewStudent?.amC_Name ||
-                                    previewStudent?.amc_name ||
-                                    previewStudent?.AMC_Name ||
-                                    previewStudent?.imcC_CategoryName ||
-                                    previewStudent?.imcc_categoryname ||
-                                    previewStudent?.IMCC_CategoryName ||
-                                    previewStudent?.categoryName ||
-                                    previewStudent?.categoryname ||
+                                    getPropCI(previewStudent, [
+                                        'amC_Name',
+                                        'amc_name',
+                                        'AMC_Name',
+                                        'imcc_categorydesc',
+                                        'imcc_categoryname',
+                                        'IMCC_CategoryDesc',
+                                        'IMCC_CategoryName',
+                                        'imcc_categorycode',
+                                        'imcC_CategoryName',
+                                        'categoryName',
+                                        'categoryname'
+                                    ]) || '-';
+                                const previewAdmissionYear =
+                                    formData.academic_year_join ||
+                                    getPropCI(previewStudent, ['asmay_year', 'ASMAY_Year']) ||
                                     '-';
                                 const previewRegistrationNo =
-                                    previewStudent?.amst_registrationno ||
-                                    previewStudent?.amsT_RegistrationNo ||
-                                    previewStudent?.AMST_RegistrationNo ||
-                                    '-';
+                                    getPropCI(previewStudent, [
+                                        'amst_registrationno',
+                                        'amsT_RegistrationNo',
+                                        'AMST_RegistrationNo'
+                                    ]) || '-';
                                 const previewAdmissionDate =
                                     formData.admission_date ||
                                     toLocalDateInputValue(
@@ -1275,13 +1376,20 @@ export default function StudentTCApplyPage() {
                                         ])
                                     ) ||
                                     '-';
+                                const previewLastClass =
+                                    formData.last_class ||
+                                    getPropCI(previewStudent, ['classstudying', 'classStudying', 'asmcl_classname']) ||
+                                    '-';
                                 const previewCaste =
                                     formData.caste ||
-                                    previewStudent?.imc_castename ||
-                                    previewStudent?.imC_CasteName ||
-                                    previewStudent?.IMC_CasteName ||
+                                    getPropCI(previewStudent, ['imc_castename', 'imC_CasteName', 'IMC_CasteName']) ||
                                     '-';
-                                const previewFeeDue = previewStudent?.feetobepaid ?? selectedStudentDetails?.fee_Due_Amnt ?? 0;
+                                const previewQualifiedClass =
+                                    formData.qual_class || (formData.Promotion_Flag === 'notqualified' ? 'Not Qualified' : '-');
+                                const previewFeeDue =
+                                    selectedStudentDetails?.fee_Due_Amnt ??
+                                    getPropCI(previewStudent, ['feetobepaid', 'fss_tobepaid', 'FSS_ToBePaid']) ??
+                                    0;
 
                                 return (
                                     <div className='fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4'>
@@ -1295,57 +1403,57 @@ export default function StudentTCApplyPage() {
                                             <div className='grid grid-cols-2 gap-4 text-sm'>
                                                 {/* Row 1 */}
                                                 <div className='font-semibold'>Current Class:</div>
-                                                <div>{selectedStudent?.class || formData.last_class}</div>
+                                                <div>{previewCurrentClass}</div>
                                                 <div className='font-semibold'>TC No.:</div>
-                                                <div>{formData.tc_no}</div>
+                                                <div>{formData.tc_no || '-'}</div>
 
                                                 {/* Row 2 */}
                                                 <div className='font-semibold'>Section:</div>
                                                 <div>{previewSection}</div>
                                                 <div className='font-semibold'>TC Application Date:</div>
-                                                <div>{formData.app_date}</div>
+                                                <div>{formData.app_date || '-'}</div>
 
                                                 {/* Row 3 */}
                                                 <div className='font-semibold'>Father Name:</div>
                                                 <div>{previewFatherName}</div>
                                                 <div className='font-semibold'>Leaving Reason:</div>
-                                                <div>{formData.reason}</div>
+                                                <div>{formData.reason || '-'}</div>
 
                                                 {/* Row 4 */}
                                                 <div className='font-semibold'>Category:</div>
                                                 <div>{previewCategory}</div>
                                                 <div className='font-semibold'>TC Date:</div>
-                                                <div>{formData.tc_date}</div>
+                                                <div>{formData.tc_date || '-'}</div>
 
                                                 {/* Row 5 */}
                                                 <div className='font-semibold'>Admission Academic Year:</div>
-                                                <div>{formData.academic_year_join}</div>
+                                                <div>{previewAdmissionYear}</div>
                                                 <div className='font-semibold'>Last Date Of Attendance:</div>
-                                                <div>{formData.last_date_attendance}</div>
+                                                <div>{formData.last_date_attendance || '-'}</div>
 
                                                 {/* Row 6 */}
                                                 <div className='font-semibold'>Registration No.:</div>
                                                 <div>{previewRegistrationNo}</div>
                                                 <div className='font-semibold'>No. Of School Days:</div>
-                                                <div>{formData.working_days}</div>
+                                                <div>{formData.working_days ?? 0}</div>
 
                                                 {/* Row 7 */}
                                                 <div className='font-semibold'>Date Of Admission:</div>
                                                 <div>{previewAdmissionDate}</div>
                                                 <div className='font-semibold'>No. Of Attended Days:</div>
-                                                <div>{formData.present_days}</div>
+                                                <div>{formData.present_days ?? 0}</div>
 
                                                 {/* Row 8 */}
                                                 <div className='font-semibold'>Date Of Promotion:</div>
-                                                <div>{formData.promotion_date}</div>
+                                                <div>{formData.promotion_date || '-'}</div>
                                                 <div className='font-semibold'>Qualified for which class:</div>
-                                                <div>{formData.qual_class}</div>
+                                                <div>{previewQualifiedClass}</div>
 
                                                 {/* Row 9 */}
                                                 <div className='font-semibold'>Last Class Studied:</div>
-                                                <div>{formData.last_class}</div>
+                                                <div>{previewLastClass}</div>
                                                 <div className='font-semibold'>Conduct / Character:</div>
-                                                <div>{formData.conduct}</div>
+                                                <div>{formData.conduct || '-'}</div>
 
                                                 {/* Row 10 */}
                                                 <div className='font-semibold'>Caste:</div>

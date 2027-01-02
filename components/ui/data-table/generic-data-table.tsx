@@ -55,6 +55,8 @@ interface GenericDataTableProps<T> {
     manualPagination?: boolean;
     manualSorting?: boolean;
     manualFiltering?: boolean;
+    shallow?: boolean;
+    resetPageOnSort?: boolean;
     compact?: boolean;
     headerTheme?: 'default' | 'blue';
     // Bento-Glass Props
@@ -92,6 +94,8 @@ export const GenericDataTable = forwardRef<DataTableRef, GenericDataTableProps<a
         manualPagination,
         manualSorting,
         manualFiltering,
+        shallow = false,
+        resetPageOnSort = false,
         compact = false,
         headerTheme = 'default'
     }: GenericDataTableProps<T>,
@@ -179,6 +183,8 @@ export const GenericDataTable = forwardRef<DataTableRef, GenericDataTableProps<a
                     manualPagination={manualPagination}
                     manualSorting={effectiveManualSorting}
                     manualFiltering={effectiveManualFiltering}
+                    shallow={shallow}
+                    resetPageOnSort={resetPageOnSort}
                     compact={compact}
                     headerTheme={headerTheme}
                     onRowSelectionChange={(selectedRows) => {
@@ -209,6 +215,8 @@ export const GenericDataTable = forwardRef<DataTableRef, GenericDataTableProps<a
                 manualPagination={manualPagination}
                 manualSorting={effectiveManualSorting}
                 manualFiltering={effectiveManualFiltering}
+                shallow={shallow}
+                resetPageOnSort={resetPageOnSort}
                 showSearchColumns={showSearchColumns}
                 scrollable={scrollable}
                 maxHeight={maxHeight}

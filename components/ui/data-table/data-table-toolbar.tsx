@@ -23,6 +23,7 @@ interface DataTableToolbarProps<TData, TValue> {
     showExportOptions?: boolean;
     showViewOptions?: boolean;
     showSearchColumns?: boolean;
+    shallow?: boolean;
 }
 
 export function DataTableToolbar<TData, TValue>({
@@ -31,11 +32,12 @@ export function DataTableToolbar<TData, TValue>({
     columns,
     showExportOptions = true,
     showViewOptions = true,
-    showSearchColumns = false
+    showSearchColumns = false,
+    shallow = false
 }: DataTableToolbarProps<TData, TValue>) {
     const [searchQuery, setSearchQuery] = useQueryState(
         tableSearchVariables.search,
-        parseAsString.withOptions({ shallow: false }).withDefault('')
+        parseAsString.withOptions({ shallow }).withDefault('')
     );
 
     const [localSearchQuery, setLocalSearchQuery] = useState(searchQuery || '');
@@ -100,7 +102,7 @@ export function DataTableToolbar<TData, TValue>({
     const allCols = anyColumnHiding.map((c) => c.id).join(',');
     const [searchColumns, setSearchColumns] = useQueryState(
         tableSearchVariables.search_columns,
-        parseAsString.withOptions({ shallow: false }).withDefault(allCols)
+        parseAsString.withOptions({ shallow }).withDefault(allCols)
     );
 
     const allSearchableColumns = anyColumnHiding.map((c) => c.id);

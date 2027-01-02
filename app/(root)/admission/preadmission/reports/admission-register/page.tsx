@@ -17,7 +17,7 @@ import { getAdmissionRegister } from '@/server/admission/preadmission/reports/st
 import { zodResolver } from '@hookform/resolvers/zod';
 import { CheckSquare, FileSpreadsheet, FileText, Printer, RotateCcw, Search, Square, X } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import React, { use, useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { useReactToPrint } from 'react-to-print';
 import { toast } from 'sonner';
@@ -27,7 +27,6 @@ import { AdmissionRegisterPrint } from './_components/admission-register-print';
 import { FIELD_CONFIG, formatDate, getMasterAdmissionReportColumns } from './_components/columns';
 
 type FormFields = z.infer<typeof admissionReportSchema>;
-type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
 
 const FIELD_OPTIONS = [
     { id: 'AMST_AdmNo', label: 'Adm No', accessor: 'AMST_AdmNo' },
@@ -99,11 +98,7 @@ const FIELD_OPTIONS = [
     { id: 'IVRMMR_Name', label: 'Religion', accessor: 'IVRMMR_Name' }
 ];
 
-export default function AdmissionReportPage(props: {
-    searchParams: SearchParams;
-}) {
-    // const searchParams = (React as any).use(props.searchParams);
-    const searchParams = use(props.searchParams);
+export default function AdmissionReportPage() {
     const router = useRouter();
     const currentSearchParams = useSearchParams();
     const tableRef = useRef<DataTableRef>(null);
@@ -133,7 +128,6 @@ export default function AdmissionReportPage(props: {
         control,
         watch,
         setValue,
-        reset,
         trigger,
         formState: { errors }
     } = useForm<FormFields>({
@@ -153,13 +147,13 @@ export default function AdmissionReportPage(props: {
     const statusValue = watch('status');
 
     const apiSearchParams = useMemo(() => {
-        if (!currentSearchParams) return (searchParams as any) ?? {};
+        if (!currentSearchParams) return {};
         const entries: Record<string, string> = {};
         currentSearchParams.forEach((value, key) => {
             entries[key] = value;
         });
         return entries;
-    }, [currentSearchParams, searchParams]);
+    }, [currentSearchParams]);
 
     const classOptions = useMemo(() => {
         if (!preadmissionClass?.data) return [];
@@ -173,20 +167,14 @@ export default function AdmissionReportPage(props: {
     const {
         data: response,
         isLoading,
-        error,
-        refetch: refetchReport
+        isFetching,
+        error
     } = useAdmissionRegister(
         activeYear,
         activeStatus,
         activePayload,
         apiSearchParams
     );
-
-    useEffect(() => {
-        if (showReport && activePayload && refetchReport) {
-            refetchReport();
-        }
-    }, [activePayload, showReport, refetchReport]);
 
     const filteredClasses = useMemo(() => {
         return classOptions.filter((cls: any) => cls.asmcL_ClassName.toLowerCase().includes(classSearch.toLowerCase()));
@@ -221,7 +209,6 @@ export default function AdmissionReportPage(props: {
         };
     }, [response]);
 
-    console.log(transformedResponse, 'transformedResponse');
     const tableProps = useDataTableProps(transformedResponse);
 
     const downloadExcel = async () => {
@@ -339,9 +326,9 @@ export default function AdmissionReportPage(props: {
             setRequestPayload(payload);
             setShowReport(true);
 
-            const params = new URLSearchParams(currentSearchParams.toString());
+            const params = new URLSearchParams(currentSearchParams?.toString() ?? '');
             params.set('page', '1');
-            router.push(`?${params.toString()}`, { scroll: false });
+            router.replace(`?${params.toString()}`, { scroll: false });
 
             toast.success('Generating report...');
         } else {
@@ -723,21 +710,31 @@ export default function AdmissionReportPage(props: {
                                             <p className='text-gray-500 text-sm'>Please select at least one field to display data</p>
                                         </div>
                                     ) : (
-                                        <GenericDataTable
-                                            {...tableProps}
-                                            ref={tableRef}
-                                            columns={columns}
-                                            data={(transformedResponse?.data as any[]) || []}
-                                            isLoading={isLoading}
-                                            error={error}
-                                            showViewOptions={false}
-                                            isPaginationRequired={true}
-                                            loadingMessage='Loading Admission Reports...'
-                                            noDataTitle='No Admission Reports Found'
-                                            noDataDescription='No data available for the selected criteria'
-                                            errorTitle='Error Loading Admission Reports'
-                                            onRowSelectionChange={handleSelectStudent}
-                                        />
+                                        <div className={cn('transition-opacity duration-150', isFetching && !isLoading && 'pointer-events-none opacity-60')}>
+                                            {isFetching && !isLoading && (
+                                                <div className='mb-2 flex items-center justify-end gap-2 text-muted-foreground text-xs'>
+                                                    <RotateCcw className='h-3.5 w-3.5 animate-spin' />
+                                                    <span>Updating report...</span>
+                                                </div>
+                                            )}
+                                            <GenericDataTable
+                                                {...tableProps}
+                                                ref={tableRef}
+                                                columns={columns}
+                                                data={(transformedResponse?.data as any[]) || []}
+                                                isLoading={isLoading}
+                                                error={error}
+                                                showViewOptions={false}
+                                                isPaginationRequired={true}
+                                                shallow={true}
+                                                resetPageOnSort={false}
+                                                loadingMessage='Loading Admission Reports...'
+                                                noDataTitle='No Admission Reports Found'
+                                                noDataDescription='No data available for the selected criteria'
+                                                errorTitle='Error Loading Admission Reports'
+                                                onRowSelectionChange={handleSelectStudent}
+                                            />
+                                        </div>
                                     )}
                                 </CollapsibleSection>
                             )}

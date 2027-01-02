@@ -12,12 +12,12 @@ interface DataTableColumnHeaderProps<TData, TValue> extends React.HTMLAttributes
 }
 
 export function DataTableColumnHeader<TData, TValue>({ column, title, className }: DataTableColumnHeaderProps<TData, TValue>) {
-    // Manage sortBy and order in query state
-    const [sortBy, setSortBy] = useQueryState('sort_column', parseAsString.withOptions({ shallow: false }).withDefault(''));
-    const [order, setOrder] = useQueryState(
+    // Read sortBy and order from query state without triggering server navigations
+    const [sortBy] = useQueryState('sort_column', parseAsString.withOptions({ shallow: true }).withDefault(''));
+    const [order] = useQueryState(
         'sort_direction',
         parseAsStringLiteral(['asc', 'desc'] as const)
-            .withOptions({ shallow: false })
+            .withOptions({ shallow: true })
             .withDefault('asc')
     );
 
@@ -44,6 +44,7 @@ export function DataTableColumnHeader<TData, TValue>({ column, title, className 
     return (
         <div className={cn('flex items-center space-x-2', className)}>
             <Button
+                type='button'
                 aria-label={
                     isSortedDesc
                         ? 'Sorted descending. Click to sort ascending.'

@@ -166,7 +166,20 @@ export const useMasterChangeSectionTable = (searchParams?: ApiSearchparams, asma
                 return await getMasterChangeSectionTable(searchParams ?? {}, asmay_id, asmcl_id, asms_id);
             },
             enabled: Boolean(asmay_id && asmay_id > 0 && asmcl_id && asmcl_id > 0 && asms_id && asms_id > 0),
-            staleTime: 0
+            staleTime: 0,
+            placeholderData: (previousData, previousQuery) => {
+                const prevKey = previousQuery?.queryKey;
+                if (
+                    prevKey &&
+                    prevKey[0] === ADMISSION_QUERY_KEYS.MASTER_CHANGE_SECTION_TABLE &&
+                    prevKey[2] === (asmay_id ?? {}) &&
+                    prevKey[3] === (asmcl_id ?? {}) &&
+                    prevKey[4] === (asms_id ?? {})
+                ) {
+                    return previousData;
+                }
+                return undefined;
+            }
         }),
         refetchAll: (year?: number, emp?: number) => {
             return queryClient.invalidateQueries({

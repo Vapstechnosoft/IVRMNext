@@ -49,6 +49,8 @@ interface DataTableProps<TData, TValue> {
     manualPagination?: boolean;
     manualSorting?: boolean;
     manualFiltering?: boolean;
+    shallow?: boolean;
+    resetPageOnSort?: boolean;
     compact?: boolean;
     headerTheme?: 'default' | 'blue';
 }
@@ -83,6 +85,8 @@ function DataTableInner<TData, TValue>(
         manualPagination = true,
         manualSorting = true,
         manualFiltering = true,
+        shallow = false,
+        resetPageOnSort = false,
         compact = false,
         headerTheme = 'default'
     }: DataTableProps<TData, TValue>,
@@ -91,27 +95,27 @@ function DataTableInner<TData, TValue>(
     // Pagination state
     const [currentPage, setCurrentPage] = useQueryState(
         tableSearchVariables.page,
-        parseAsInteger.withOptions({ shallow: false }).withDefault(1)
+        parseAsInteger.withOptions({ shallow }).withDefault(1)
     );
     const [pageSize, setPageSize] = useQueryState(
         tableSearchVariables.page_size,
         parseAsInteger
-            .withOptions({ shallow: false, history: 'push' })
+            .withOptions({ shallow, history: 'push' })
             .withDefault(defaultPageSize ?? (pageSizeOptions && pageSizeOptions.length > 0 ? pageSizeOptions[0] : 10))
     );
 
     // Sorting and filtering
     const [sortBy, setSortBy] = useQueryState(
         tableSearchVariables.sort_column,
-        parseAsString.withOptions({ shallow: false }).withDefault('')
+        parseAsString.withOptions({ shallow }).withDefault('')
     );
     const [order, setOrder] = useQueryState(
         tableSearchVariables.sort_direction,
         parseAsStringLiteral(['asc', 'desc'] as const)
-            .withOptions({ shallow: false })
+            .withOptions({ shallow })
             .withDefault('asc')
     );
-    const [urlSearchQuery] = useQueryState(tableSearchVariables.search, parseAsString.withOptions({ shallow: false }).withDefault(''));
+    const [urlSearchQuery] = useQueryState(tableSearchVariables.search, parseAsString.withOptions({ shallow }).withDefault(''));
     const searchQuery = searchQueryOverride ?? urlSearchQuery;
 
     const currentSorting = sortBy ? [{ id: sortBy, desc: order === 'desc' }] : [];
@@ -131,7 +135,9 @@ function DataTableInner<TData, TValue>(
             setSortBy(null);
             setOrder(null);
         }
-        setCurrentPage(1); // Reset to first page on sort
+        if (resetPageOnSort) {
+            setCurrentPage(1);
+        }
     };
 
     // Generate a unique key for this table instance based on current page/filters
@@ -164,7 +170,9 @@ function DataTableInner<TData, TValue>(
         }
 
         setCurrentPage(pagination.pageIndex + 1);
-        setPageSize(pagination.pageSize);
+        if (pagination.pageSize !== pageSize) {
+            setPageSize(pagination.pageSize);
+        }
 
         if (onPageChange) {
             onPageChange(pagination.pageIndex + 1);
@@ -179,13 +187,14 @@ function DataTableInner<TData, TValue>(
 
     const [searchColumnsQuery] = useQueryState(
         tableSearchVariables.search_columns,
-        parseAsString.withOptions({ shallow: false }).withDefault('')
+        parseAsString.withOptions({ shallow }).withDefault('')
     );
 
     const table = useReactTable({
         data,
         columns,
         pageCount,
+        autoResetPageIndex: false,
         getRowId,
         state: {
             pagination: paginationState,
@@ -265,6 +274,7 @@ function DataTableInner<TData, TValue>(
                     showViewOptions={showViewOptions}
                     columns={columns}
                     showSearchColumns={showSearchColumns}
+                    shallow={shallow}
                 />
             )}
 

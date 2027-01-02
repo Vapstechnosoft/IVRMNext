@@ -32,7 +32,14 @@ interface Props {
     institutionDetails?: any[];
 }
 
-export default function AdmissionMonthEndReport({ reportData, month, year, implementationName, institutionDetails }: Props) {
+export default function AdmissionMonthEndReport({
+    reportData,
+    month,
+    year,
+    implementationName,
+    logoBase64,
+    institutionDetails
+}: Props) {
     const todayDate = new Date().toLocaleDateString('en-GB', {
         day: '2-digit',
         month: 'short',
@@ -45,8 +52,7 @@ export default function AdmissionMonthEndReport({ reportData, month, year, imple
     const city = inst.ivrmmcT_Name || '';
     const pincode = inst.mI_Pincode || '';
     const contact = inst.mI_ContactDetails || '';
-    const logoUrl = inst.mI_Logo;
-    console.log('logoUrl', logoUrl);
+    const logoUrl = inst.mI_Logo || inst.MI_Logo || inst.mi_logo || logoBase64 || '/school-logo.png';
     const chartData = reportData.map((x) => ({
         name: x.name,
         count: x.count || 0
@@ -119,8 +125,8 @@ export default function AdmissionMonthEndReport({ reportData, month, year, imple
 
                             <td className='border p-2 text-center'>{item.emailId ?? '---'}</td>
                             <td className='border p-2 text-center text-sm'>{item.missingphoto ?? '---'}</td>
-                            <td className='border p-2 text-center text-sm'>{item.missingphone ?? '---'}</td>
                             <td className='border p-2 text-center text-sm'>{item.missingemail ?? '---'}</td>
+                            <td className='border p-2 text-center text-sm'>{item.missingphone ?? '---'}</td>
                             <td className='border p-2 text-center'>{item.online ?? '---'}</td>
                             <td className='border p-2 text-center'>{item.offline ?? '---'}</td>
                         </tr>

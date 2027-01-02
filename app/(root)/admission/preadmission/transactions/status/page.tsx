@@ -397,7 +397,7 @@ export default function PreadmissionStatusPage() {
                                 Class <span className='text-red-500'>*</span>
                             </Label>
                             <div className='col-span-2'>
-                                <Select value={String(asmclId)} onValueChange={(v) => setAsmclId(Number(v))}>
+                                <Select allowZero value={String(asmclId)} onValueChange={(v) => setAsmclId(Number(v))}>
                                     <SelectTrigger className='bg-muted/10'>
                                         <SelectValue placeholder='Select Class' />
                                     </SelectTrigger>
@@ -418,7 +418,7 @@ export default function PreadmissionStatusPage() {
                                 <span className='text-red-500'>*</span>
                             </Label>
                             <div className='col-span-2'>
-                                <Select value={String(pamstId)} onValueChange={(v) => setPamstId(Number(v))}>
+                                <Select allowZero value={String(pamstId)} onValueChange={(v) => setPamstId(Number(v))}>
                                     <SelectTrigger className='bg-muted/10'>
                                         <SelectValue placeholder='Select Status' />
                                     </SelectTrigger>

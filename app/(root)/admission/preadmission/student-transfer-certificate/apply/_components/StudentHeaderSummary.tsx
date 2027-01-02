@@ -39,8 +39,18 @@ export const StudentHeaderSummary = ({ student }: StudentHeaderSummaryProps) => 
                             label='Joined Year / Class'
                             value={`${val(student.asmay_year || student.asmaY_Year)} / ${val(student.classstudying || student.classStudying)}`}
                         />
-                        <InfoRow label='Father Name' value={student.father || student.amsT_FatherName} />
-                        <InfoRow label='Category' value={student.imc_castename || student.casteName} />
+                        <InfoRow label='Father Name' value={student.father || student.amsT_FatherName || student.amst_fathername} />
+                        <InfoRow
+                            label='Category'
+                            value={
+                                student.amc_name ||
+                                student.amC_Name ||
+                                student.imcc_categorydesc ||
+                                student.imcc_categoryname ||
+                                student.imc_castename ||
+                                student.casteName
+                            }
+                        />
                         <InfoRow
                             label='DOB'
                             value={

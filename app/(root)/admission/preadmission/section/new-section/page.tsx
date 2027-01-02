@@ -14,7 +14,8 @@ import { masterNewSectionSchema } from '@/schemas/admission/preadmission/section
 import { addOrUpdateMasterNewSection } from '@/server/admission/preadmission/section/sections';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowLeft, ArrowRight, RefreshCw, Save } from 'lucide-react';
-import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { useEffect, useMemo, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import type { z } from 'zod';
@@ -31,12 +32,8 @@ interface Student {
     amsT_AdmNo: string | null;
 }
 
-type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
-
-export default function MasterNewSectionPage(props: {
-    searchParams: SearchParams;
-}) {
-    const searchParams = (React as any).use(props.searchParams);
+export default function MasterNewSectionPage() {
+    const currentSearchParams = useSearchParams();
 
     const [leftStudents, setLeftStudents] = useState<Student[]>([]);
     const [rightStudents, setRightStudents] = useState<Student[]>([]);
@@ -83,11 +80,20 @@ export default function MasterNewSectionPage(props: {
         isError: leftStudentsError
     } = useMasterNewSectionStudents(Number(leftAcademicYear), Number(leftClassAdmitted));
 
+    const apiSearchParams = useMemo(() => {
+        if (!currentSearchParams) return {};
+        const entries: Record<string, string> = {};
+        currentSearchParams.forEach((value, key) => {
+            entries[key] = value;
+        });
+        return entries;
+    }, [currentSearchParams]);
+
     const {
         data: rightStudentsData,
         isLoading: rightStudentsLoading,
         isError: rightStudentsError
-    } = useMasterChangeSectionTable(searchParams, Number(leftAcademicYear), Number(rightClass), Number(rightSection));
+    } = useMasterChangeSectionTable(apiSearchParams, Number(leftAcademicYear), Number(rightClass), Number(rightSection));
 
     const tableProps = useDataTableProps(rightStudentsData);
 
@@ -671,6 +677,8 @@ export default function MasterNewSectionPage(props: {
                             isLoading={rightStudentsLoading}
                             error={rightStudentsError as any}
                             showViewOptions={false}
+                            shallow={true}
+                            resetPageOnSort={false}
                             columnPinning={{ right: ['actions'] }}
                             loadingMessage='Loading Students...'
                             noDataTitle='No Students Found'
